@@ -24,6 +24,7 @@ Each section below has its own page. Link to a decision as `[slug](Decisions-<Se
 - [`persona-spoof-names`](Decisions-Personas#persona-spoof-names)
 - [`personas-as-text`](Decisions-Personas#personas-as-text)
 - [`personas-and-prompts-rulings`](Decisions-Personas#personas-and-prompts-rulings)
+- [`name-placeholder`](Decisions-Personas#name-placeholder)
 - [`no-banned-lists`](Decisions-Personas#no-banned-lists)
 
 ## [Claude](Decisions-Claude)

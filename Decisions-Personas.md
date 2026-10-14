@@ -24,3 +24,12 @@ Autumn asked on 2026-10-12 for cloning, the interview at project creation, and e
 ## `no-banned-lists`
 
 No banned-word lists, no content guardrails on the personas, and no tests of what the personas say (Autumn, 2026-10-12). Kept: the shared rules that keep steps, menu paths, shortcuts and citations exact, and their tests. Catchphrases, in-world words and franchise nods are allowed everywhere; words already removed stay removed unless Autumn asks. Reviews and smoke tests don't judge a persona's voice; a smoke test checks the persona's name and that the reply answers.
+
+## `name-placeholder`
+
+A persona can call the user by name (orchestrator, 2026-10-14, issue #114).
+- **The name lives on the account**, not in each persona: she sets it once on her account page, and every persona, built-in or cloned, uses it. It is stored normalized in `users.name` (trimmed, 1 to 60 characters, no line breaks, no `{` or `}`), or null when she has none.
+- **One literal placeholder, `{{name}}`**, not a template language. Each `{{name}}` becomes her name, or "the user" when she has none. Other braces, such as `{{ name }}` or `{{project}}`, stay as written. Parts stay plain text (`personas-as-text`), with nothing to escape and nothing that can fail to render.
+- **Substituted only in the system prompt's parts** (role, citation, interview, memory intro, empty memory, voice, shared rules, teaching rules), at prompt time for replies and chat openings. Stored parts, chat snapshots, the tool descriptions, the kickoffs and answer-now keep `{{name}}` as written (`personas-and-prompts-rulings`: the mock and `chat-kickoff.ts` recognise the kickoffs by their exact text).
+- **The cached prefix is now per user and parts** (`anthropic-prompt-caching`): two chats of one user in one persona still share it byte for byte, and another user's prompt never holds her name.
+- **Rejected:** a name field on each persona, and Mustache- or Handlebars-style templating.
