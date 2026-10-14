@@ -38,7 +38,7 @@ Each section below has its own page. Link to a decision as `[slug](Decisions-<Se
 - [`resend-for-email`](Decisions-Accounts#resend-for-email)
 - [`private-user-data`](Decisions-Accounts#private-user-data)
 - [`claude-spend-quota`](Decisions-Accounts#claude-spend-quota)
-- [`migrate-on-production-build`](Decisions-Accounts#migrate-on-production-build)
+- [`release-workflow`](Decisions-Accounts#release-workflow)
 
 ## [Site and UI](Decisions-Site-and-UI)
 
