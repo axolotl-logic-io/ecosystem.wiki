@@ -49,6 +49,10 @@ Local runs use 80% of the cores as workers, 8 on a 10-core laptop: a full `npm r
 
 A flake is a failure: fix its cause or the measurement, and never rerun until it passes (Autumn). A passing repeat adds no evidence, and a diagnosis gets two hours before it goes back to Autumn.
 
+## `biome-overload-false-positive`
+
+Biome's `noDeprecatedImports` checks imports, not calls, so it reports drizzle's `primaryKey` because one of its overloads (the variadic one) is deprecated, even where code calls the documented `primaryKey({ columns })`. Biome closed biomejs/biome#7636 as a trade-off of the rule's design, so no release will fix it (Autumn, 2026-10-14). `src/db/tables/monthly-spend.ts` calls `primaryKey({ columns })` and suppresses the rule on that one import with a `biome-ignore` that gives this reason and links the issue; `src/db/monthly-spend-table.test.ts` checks it is the only `biome-ignore` in `src/`. The rule stays on. Rejected: drizzle's undocumented `PrimaryKeyBuilder` class, turning the rule off, and waiting for a Biome release.
+
 ## `gitguardian-false-positive`
 
 GitGuardian's `NODE_CRYPTO_TOKEN` alert on `src/auth/session-token.test.ts` is a false positive: a known-answer token signed with the in-repo test secret (Autumn). Don't rotate it, rewrite history, or derive the fixture at test time.

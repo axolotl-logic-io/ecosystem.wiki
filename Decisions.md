@@ -64,5 +64,6 @@ Each section below has its own page. Link to a decision as `[slug](Decisions-<Se
 - [`use-cases-drive-tests`](Decisions-Code-and-tooling#use-cases-drive-tests)
 - [`e2e-test-database-speed`](Decisions-Code-and-tooling#e2e-test-database-speed)
 - [`flakes-are-failures`](Decisions-Code-and-tooling#flakes-are-failures)
+- [`biome-overload-false-positive`](Decisions-Code-and-tooling#biome-overload-false-positive)
 - [`gitguardian-false-positive`](Decisions-Code-and-tooling#gitguardian-false-positive)
 - [`monorepo-layout`](Decisions-Code-and-tooling#monorepo-layout)
