@@ -37,6 +37,8 @@ A reload during a reply loses the live reply (orchestrator, 2026-10-12; issue #5
 
 Themes are Gravy Falls (the default), Ghost Hasslers and Ay, Liens!, spoofs of Gravity Falls, Ghostbusters and Aliens, each with Light, Dark and System (Autumn, 2026-10-11). Components read semantic tokens; themes only define them. The choice lives in a cookie (per browser, not per account), applied by a pre-paint script, so the HTML needn't depend on it. The cookie is written by a Server Action (`saveThemeChoiceAction`) with no account check, so it is saved in every browser and on signed-out pages. Rejected: the Cookie Store API, which is missing in browsers from before 2025 and on pages not served over HTTPS or localhost (#42).
 
+Theme fonts are self-hosted from `apps/web/src/themes/fonts/<family>/` via `next/font/local`: latin, `wght`-only variable woff2 files, each with its `OFL.txt`, copied from the `@fontsource-variable` packages (#123; @axolotl-logic, 2026-10-14). Rejected: `next/font/google`, which fetches from Google Fonts at build time, and fontsource as a dependency.
+
 ## `theme-spacing-token`
 
 Each theme sets its own spacing unit, which Tailwind's `--spacing` follows (Autumn, 2026-10-11): Gravy Falls 0.25rem, Ghost Hasslers 0.28rem, Ay, Liens! 0.22rem.
