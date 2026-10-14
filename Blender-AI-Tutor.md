@@ -56,7 +56,7 @@ Issues in GitHub are authoritative; this list is as of 2026-10-13 22:50Z.
 
 - **`deploy-v1`:** #32–#36 merged. Next is #37, the deploy and real-Claude smoke test, which needs #74 first.
 - **Waiting on Autumn's answers on the issue** (`agent:needs-info`): #48 (memory size cap), #50 (Blender add-on), #53 (split `reply-test-kit.ts` only if needed), #58 (`LocalTime` placeholder width).
-- **`release-workflow`** (#74, awaiting Autumn's merge): one GitHub Actions workflow releases `main`: build without going live, migrate, go live, smoke test, open an issue on failure. The push needs a token with the `workflow` scope (`gh auth refresh -h github.com -s workflow`). Before the first release, Autumn sets the repo secrets `PRODUCTION_DATABASE_URL` and `VERCEL_TOKEN` and the variables `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`.
+- **`release-workflow`** (#74 and #148 merged): one GitHub Actions workflow releases `main` when a deploy ticket (an issue labelled `deploy`) asks: build without going live, migrate, go live, smoke test, report on the ticket. Nothing deploys automatically. Pushing workflow changes needs a token with the `workflow` scope (`gh auth refresh -h github.com -s workflow`). No release has passed yet: the first, on push of 55ac0c1, hit Vercel's daily deployment limit (#147).
 - **`definition-of-done-in-repo`** (not started; offered to Autumn): copy the Goal's version 1 list into #37 or a wiki page. #37 still says "the plan's Goal".
 - **`repo-tooling-notes`** (not started; offered to Autumn): move the operational notes under Constraints & Preferences into the README or a wiki page.
 - **Triage of the old parked issues** (2026-10-13): Autumn removed `agent:skip` from every issue, and the label is gone. The pipeline rejected #16 (retrospective) and #18 (WebKit flake, not reproduced); #22, #37, #59 and the product notes (#38–#45, #47) are queued for triage. #48 and #50 left the version 1 milestone.
@@ -75,4 +75,4 @@ Work moved from this plan to GitHub issues and the repo's docs (Autumn, 2026-10-
 
 ### `release-workflow`
 
-Production is to be released by one GitHub Actions workflow, with Vercel's own deploys of `main` off (Autumn, 2026-10-13; #74). Rejected: migrating inside the Vercel build long term, migrating after the deploy is live, the pipeline migrating at merge (it misses hand merges), and migrating at app start-up. Migrations must work with the live build. The decision is [`release-workflow`](Decisions-Accounts#release-workflow).
+Production is released by one GitHub Actions workflow, with Vercel's own Git deploys off (Autumn, 2026-10-13; #74). Since 2026-10-14 it runs only from a deploy ticket, never on push (#148). Rejected: migrating inside the Vercel build long term, migrating after the deploy is live, the pipeline migrating at merge (it misses hand merges), and migrating at app start-up. Migrations must work with the live build. The decision is [`release-workflow`](Decisions-Accounts#release-workflow).

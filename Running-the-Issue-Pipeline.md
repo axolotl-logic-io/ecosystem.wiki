@@ -83,6 +83,7 @@ Schedules copy the script when created. After editing `workflow.js`, run `/pipel
 | Answer its questions | Reply on the issue. A reply from an allowed user puts it back in the queue. |
 | Restart after a stop | Read the stop comment, fix what it names, push to the branch if you like, then remove the `agent:stopped-*` label. The next sweep starts a fresh attempt with fresh limits, reviewing what is on the branch. |
 | Finish current work but take no new issues | Set `takeNewWork: false` in the repo config (Autumn, 2026-10-14). Lanes keep working issues already labeled `agent:working` and answered questions, and skip the rest. Set it back to `true`, or remove it, to take new issues again. The next sweep reads it. |
+| Keep the pipeline off a kind of issue | List its labels in `skipLabels` in the repo config. project-buddy skips `deploy`, its deploy tickets. The next sweep reads it. |
 | See why it stopped | Read the comment it posted, then `runs/<owner>__<repo>/issue-<n>/` for logs and diffs. |
 
 ## Test `ops.mjs` without GitHub
