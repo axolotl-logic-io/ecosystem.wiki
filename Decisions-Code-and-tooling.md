@@ -16,7 +16,7 @@ Every Biome group is set to `error`, so info diagnostics also fail `npm run chec
 
 ## `biome-config-authoritative`
 
-`biome.jsonc` is authoritative (Autumn, 2026-10-10). Where a description of the lint setup differs from it, the config wins, and reviewers don't report the difference as drift. The Astro, Svelte, React Native, Turborepo, Solid, Qwik and Vue domains stay off. A new override or `biome-ignore` still follows `best-practice-over-lint`.
+The Biome config is authoritative (Autumn, 2026-10-10): the root `biome.jsonc`, which holds the policy, and `apps/web/biome.jsonc`, which extends it with the site's scoped overrides. Where a description of the lint setup differs from it, the config wins, and reviewers don't report the difference as drift. The Astro, Svelte, React Native, Turborepo, Solid, Qwik and Vue domains stay off. A new override or `biome-ignore` still follows `best-practice-over-lint`.
 
 ## `biome-drizzle-meta-exclusion`
 
@@ -52,3 +52,9 @@ A flake is a failure: fix its cause or the measurement, and never rerun until it
 ## `gitguardian-false-positive`
 
 GitGuardian's `NODE_CRYPTO_TOKEN` alert on `src/auth/session-token.test.ts` is a false positive: a known-answer token signed with the in-repo test secret (Autumn). Don't rotate it, rewrite history, or derive the fixture at test time.
+
+## `monorepo-layout`
+
+The repo is a monorepo of npm workspaces, with mise monorepo tasks across the apps (Autumn, 2026-10-14). The site lives in `apps/web/` and the issue pipeline will move into `apps/issue-pipeline/`. The root holds only the shared tooling and the top-level docs: one `package.json` that declares the `apps/*` workspaces and holds Biome and the `overrides`, the one `package-lock.json`, `mise.toml` (the monorepo root, pinning node), the Biome policy in `biome.jsonc`, `AGENTS.md`, `CONTRIBUTING.md` and the README. Each app has its own `mise.toml` with its tasks, run from anywhere as `mise //apps/web:check`, or `mise //...:check` for every app.
+
+Rejected: Turborepo, because its cache would replay the flake gate's second e2e run, its hashes miss the test database and `.env.test`, fresh pipeline worktrees never hit the cache, and two packages gain nothing from its task graph. Nx and moon, which are built for many projects and languages and have the same caching concern. Bazel, Buck2 and Pants, which need BUILD files per target and a build engineer to maintain them.

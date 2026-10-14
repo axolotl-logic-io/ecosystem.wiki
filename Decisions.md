@@ -2,6 +2,8 @@
 
 Each decision has a name, which issues and code comments use to refer to it. A decision records what was chosen and what was rejected. "Autumn" marks a decision by the project's owner; "orchestrator" marks one made by the agent that ran the build, which stands until Autumn reverses it. The rules that follow from these decisions are in the repo's `CONTRIBUTING.md`.
 
+Paths in these pages are relative to `apps/web/`, the site's folder, unless they name a root file ([`monorepo-layout`](Decisions-Code-and-tooling#monorepo-layout)).
+
 Each section below has its own page. Link to a decision as `[slug](Decisions-<Section>#slug)`; issues and code comments name it by slug alone.
 
 ## [Product](Decisions-Product)
@@ -63,3 +65,4 @@ Each section below has its own page. Link to a decision as `[slug](Decisions-<Se
 - [`e2e-test-database-speed`](Decisions-Code-and-tooling#e2e-test-database-speed)
 - [`flakes-are-failures`](Decisions-Code-and-tooling#flakes-are-failures)
 - [`gitguardian-false-positive`](Decisions-Code-and-tooling#gitguardian-false-positive)
+- [`monorepo-layout`](Decisions-Code-and-tooling#monorepo-layout)
