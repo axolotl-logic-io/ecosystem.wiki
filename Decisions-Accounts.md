@@ -16,7 +16,7 @@ No public sign-up (Autumn, 2026-10-11). This replaced the original passphrase-on
 
 ## `resend-for-email`
 
-Resend sends the login emails (Autumn, 2026-10-11) from the deployment's sender address, with the site's title as the display name (orchestrator, 2026-10-12). The sender's domain has Resend's DKIM, SPF and MX records and a DMARC `p=none`; the key is send-only. Calls use plain `fetch` with a zod-checked response, and errors are classified by status and name. In tests, `EMAIL_TRANSPORT=outbox` writes each email to a file instead: to a temporary name unique to the write, then renamed to `<key>.json`, so a reader never sees half a file (orchestrator, 2026-10-12). Rejected: one shared temporary name, and retrying parses in the reader.
+Resend sends the login emails (Autumn, 2026-10-11) from the address in `EMAIL_FROM_ADDRESS`, with the site's title as the display name (orchestrator, 2026-10-12). The sender's domain has Resend's DKIM, SPF and MX records and a DMARC `p=none`; the key is send-only. Calls use plain `fetch` with a zod-checked response, and errors are classified by status and name. In tests, `EMAIL_TRANSPORT=outbox` writes each email to a file instead: to a temporary name unique to the write, then renamed to `<key>.json`, so a reader never sees half a file (orchestrator, 2026-10-12). Rejected: one shared temporary name, and retrying parses in the reader.
 
 ## `private-user-data`
 
