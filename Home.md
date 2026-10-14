@@ -1,4 +1,8 @@
-# project-buddy wiki
+# Project Buddies Software Ecosystem
+
+This is the wiki for all software related to Project Buddies. This includes the software factory. This wiki acts as the second-brain of the agents.
+
+Agents should conform to the [[style guide]]
 
 project-buddy is a personal website that teaches Blender through each user's own projects, with a tutor that cites the Blender manual. This wiki holds the project's design decisions and the plans for building it. The code's rules are in the repo's `CONTRIBUTING.md`, and how to run the app is in its `README.md`.
 
@@ -12,7 +16,5 @@ project-buddy is a personal website that teaches Blender through each user's own
   - [Agent labels](Agent-Labels): every `agent:*` label the pipeline sets, and how to resume a stopped issue.
 
 ## Editing
-
-Write every page to the [Wiki style guide](style-guide).
 
 Edit pages here or in a clone (`git clone https://github.com/axolotl-logic/project-buddy.wiki.git wiki` from the repo root; the repo ignores `wiki/`). The issue pipeline checks this wiki out for every issue. Its spec writer reads it, and its implementer commits wiki updates, which are reviewed with the code and pushed here when the PR merges.
