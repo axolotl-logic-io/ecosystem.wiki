@@ -1,0 +1,116 @@
+A pi-subagents workflow that turns GitHub issues from the users on its config's `allowedUsers` list into merged pull requests. Each run is one sweep: it claims one issue, the oldest waiting, and takes it as far as it can. A lane is one pi session running the sweep on a schedule (see [Schedules](#schedules)). Each lane works on one issue at a time, so the number of issues in progress is the number of lanes; no setting caps it. Lanes race for issues with claim comments on GitHub (see [Claims](#claims)). Its goal, rules and design decisions are on the [Issue pipeline](Issue-Pipeline) page, and its labels on [Agent labels](Agent-Labels). Paths below are relative to `$ISSUE_PIPELINE_ROOT` (default `$ISSUE_PIPELINE_ROOT`) unless they start with `$PI_CODING_AGENT_DIR` (default `~/.pi/agent`).
+
+## Files
+
+| Path | What it is |
+|---|---|
+| `workflow.js` | The sweep. Runs in the pi-subagents sandbox and uses no model tokens itself. |
+| `ops.mjs` | The only code that runs `git` and `gh` or reads tokens. Called through the `issue-pipeline-ops` agent. |
+| `repos/<owner>__<repo>.json` | Per-repo config. `repos/example.json` lists every field. |
+| `secrets/` | Optional token files, one per repo (create it, `chmod 700`). Without one, `gh`'s own login is used. |
+| `$PI_CODING_AGENT_DIR/agents/issue-pipeline/` | The four agents: `issue-pipeline-ops` (command runner), `issue-pipeline-reader` (read-only), `issue-pipeline-specifier` (read-only plus web search), `issue-pipeline-writer`. |
+| `clones/`, `work/`, `runs/` | Created by `ops.mjs`: one clone per repo (and one of its wiki), one worktree per issue, and per-issue logs, diffs and handoffs. Disposable. |
+
+## Set up a repo
+
+1. Pick the one GitHub account that does everything: opens PRs, posts every agent's review, and merges. It can be your own. Set it as `account`. Each sweep checks that `gh` is logged in as that account and stops if not.
+2. Optionally create a fine-grained token for it, limited to the repo, and save it to `secrets/<owner>__<repo>.token` (`chmod 600`). Set `tokenFile` to that path. Without `tokenFile`, `ops.mjs` uses `gh`'s keyring login.
+3. Protect the base branch with the CI checks the pipeline should wait on. Don't require an approving review: GitHub never counts a PR author's approval, and here the author is the reviewer. If the repo needs that rule for people, either let the account bypass it or set `mergeAdmin: true` so the merge uses `--admin`.
+4. Copy `repos/example.json` to `repos/<owner>__<repo>.json` and fill it in. `commands.test` and `allowedUsers` are required; the pipeline refuses repos without them. `allowedUsers` lists the GitHub usernames whose issues it takes and whose comments its agents read; each must also be a collaborator, and the account is always allowed. `commands.setup` runs in a new worktree; `commands.teardown`, if set, runs in `runs/<repo>/issue-<n>/` when the worktree is removed after a merge or split, to free what setup made elsewhere (project-buddy drops its `pb_issue_<n>` test database and removes its `pb-issue-<n>-neon-proxy` container).
+5. Run one sweep by hand from a pi session and read the result:
+
+   ```
+   subagent({ workflow: "./workflow.js", cwd: "$ISSUE_PIPELINE_ROOT",
+              args: { config: "$ISSUE_PIPELINE_ROOT/repos/<owner>__<repo>.json" },
+              mission: false, maxSubagentSpawnsPerRun: 64 })
+   ```
+
+6. Start it with `/pipeline-start [<owner>__<repo>]` (`$PI_CODING_AGENT_DIR/prompts/pipeline-start.md`) in a pi session kept for the pipeline. The pipeline never starts on its own: only that session runs it. See [Schedules](#schedules).
+
+## Branches and PRs
+
+Each issue gets branch `agent/issue-<n>` and one PR. The PR opens as a draft as soon as triage says ready: `start-pr` pushes an empty first commit ("Start work on #N"; the squash merge drops it) and opens the draft titled "<issue title> (#N)" with a body that starts "Closes #N". That links the PR to the issue's Development section and closes the issue on merge, and the "(#N)" carries the issue number into the squash commit. After implementation, `open-pr` pushes the code, replaces the title and body with the implementer's (keeping both links), and marks the PR ready for review.
+
+## Spec and wiki
+
+After triage says ready and the draft PR opens, the spec writer reads the issue, the wiki, the code, and the web where the repo can't answer, and writes a spec: Behaviour, Out of scope, Design, Tests, Wiki updates, Assumptions and risks, Sources. It posts the spec on the issue as a signed comment. The implementer builds to it, and the acceptance check fails a change that misses one of its Behaviours or Wiki updates. A spec writer that needs an answer asks on the issue (`agent:needs-info`), and the answered issue goes back through triage.
+
+With `wiki: true` in the config (or `{ "dir", "branch", "url" }`), each issue's worktree gets the repo's GitHub wiki checked out at `wiki/`, on branch `agent/issue-<n>` of a shared clone in `clones/<slug>.wiki`, and hidden from the code repo. Wiki commits are reviewed with the code, since `prepare-review` appends them to the diff, and are pushed to the wiki after the PR merges. If that push conflicts, the commits are saved as `runs/<slug>/issue-<n>/wiki-unpushed.patch` and the issue gets a comment. A repo whose wiki has no pages yet is skipped: GitHub creates the wiki repo only when its first page is made in the browser.
+
+## Who wrote what
+
+One account posts everything, so every pipeline comment starts with a signature:
+
+```
+**🤖 issue-pipeline · reviewer (scope)**
+<sub>agent `issue-pipeline-reader` · model `claude-sonnet-5-5` · run `<run id>`</sub>
+```
+
+Roles are triage, spec writer, implementer, reviewer (correctness / tests / scope), aggregator, fixer (round n), re-reviewer (lens, round n), check fixer, check-fix reviewer, acceptance verifier, and the steps that run no model: local checks, CI, sync, merger and coordinator (stops and parent closing). The run id finds the session with `subagent({ action: "status", id })`. Agent commits end with a `Pipeline-Agent:` trailer.
+
+A hidden `<!-- agent-pipeline:comment role=... -->` marker in the signature is how the pipeline tells its own comments apart. A comment from the same account without the marker counts as a person's: if you reply to the pipeline's questions from that account, it counts as an answer.
+
+## Schedules
+
+The pipeline runs only when its operator starts it (Autumn, 2026-10-14). `/pipeline-start` creates one session-only schedule (`sessionOnly: true`, every 2m, `overlap: skip`, `catchUp: none`, `quiet`) named `issue-pipeline-<slug>-<lane>`, where `<lane>` is the first 8 characters of the session id. Every fire stays in that session, and no other pi session arms it. `/pipeline-pause` pauses it, and `/pipeline-start` in the same session resumes it. Closing the session stops the lane, and reopening it re-arms the schedule unless it was paused first. Run the pipeline in a session of its own, for example pi opened in `$ISSUE_PIPELINE_ROOT`, so its notices stay out of other work.
+
+There are no project-wide schedules. Don't create one, since any pi session in that project would fire it.
+
+For more lanes, open more pi sessions and run `/pipeline-start` in each. They can share one directory: each schedule is bound to its own session. Lanes coordinate through claim comments on GitHub, not local files, so they may also run from separate copies of the pipeline directory or on other machines. A lane on a fresh copy rebuilds an issue's worktree from its PR branch. Lanes sharing a directory share its clones and worktrees, which saves disk and setup time. The one local-only guard is the parent reservation: two lanes in separate directories may both close the same finished parent issue, which posts the closing comment twice.
+
+## Claims
+
+A lane takes a new issue like this (`raceForClaim` in `ops.mjs`):
+
+1. The sweep lists up to `claimCandidates` (default 5) waiting issues, oldest first, skipping issues another lane holds.
+2. The lane posts a claim comment on the first candidate (`<!-- agent-pipeline:claim lane=<lane> sweep=<sweep> -->`) and adds `agent:working`.
+3. It waits a random time within `claimWaitSeconds` (default `[5, 20]`), so that every racing lane's claim has landed.
+4. It lists the issue's live claims. If its own claim is the earliest (lowest comment id), it proceeds. Otherwise it edits its claim to `claim-closed` with an "Abandoned" note naming the winning lane, and tries the next candidate. A lane that sees a live claim before posting skips the issue without commenting.
+
+The winning claim stays live while its lane works the issue: each sweep that ends with the issue unfinished keeps the lease on that lane and edits the claim, so the lane's next sweep resumes the issue first and other lanes skip it. A claim closes when the issue leaves the pipeline (merged, stopped, asking questions, split). A claim or lease left by a lane that went away expires after `leaseHours` (default 3) without an edit; then any lane may take the issue.
+
+The wait must be longer than the time GitHub takes to list a new comment, which is normally well under a second. If it weren't, two lanes could each fail to see the other's claim. The pipeline's own comments skip claim comments when they build an agent's issue context.
+
+`/pipeline-start` passes the lane id in `args.lane`. A workflow run without it is a lane of its own, so it can't resume an issue an earlier run of it left unfinished until the lease expires.
+
+Schedules copy the script when created. After editing `workflow.js`, run `/pipeline-pause`, delete the schedule (`subagent({ action: "schedule.delete", id })`) after its sweep finishes, and run `/pipeline-start` again. Edits to `ops.mjs`, the agents and the configs take effect on the next sweep.
+
+## How to steer it
+
+| To | Do |
+|---|---|
+| Keep the pipeline off an issue | Close it. There is no skip label (Autumn, 2026-10-13): every open issue from an allowed user is queued, and triage asks or rejects when it can't act. |
+| Answer its questions | Reply on the issue. A reply from an allowed user puts it back in the queue. |
+| Restart after a stop | Read the stop comment, fix what it names, push to the branch if you like, then remove the `agent:stopped-*` label. The next sweep starts a fresh attempt with fresh limits, reviewing what is on the branch. |
+| See why it stopped | Read the comment it posted, then `runs/<owner>__<repo>/issue-<n>/` for logs and diffs. |
+
+## Test `ops.mjs` without GitHub
+
+Set `ISSUE_PIPELINE_ROOT` to a scratch directory, put a fake `gh` first on `PATH`, and point `cloneUrl` in a scratch config at a local bare repo. Then pipe requests in:
+
+```
+printf 'BEGIN_OPS_REQUEST\n{"op":"verify","config":"/tmp/cfg.json","number":7}\nEND_OPS_REQUEST\n' | node ops.mjs
+```
+
+## Stops
+
+A stop means the issue failed a control: a limit or check it didn't pass. The issue and its PR get `agent:stopped-<control>` and a signed coordinator comment naming the control, what it checks, the reason, details and how to resume. [Agent labels](Agent-Labels) lists every label, what triggers it and what to do. The controls are the `STOPS` table in `ops.mjs`; a new stop reason in `workflow.js` needs a matching row there and on [Agent labels](Agent-Labels).
+
+## Security review
+
+No file is off limits: agents may edit CI workflows, auth, dependencies, migrations and config when the issue needs it, and no prompt or reviewer judges a change by the kind of file it touches. The only content-based check is the security review, the last review round. After acceptance passes, a security reviewer reads the full final diff and reports only changes that would harm users (`user-harm`), violate their rights (`rights`), cause financial harm to users or the operator (`financial-harm`), or introduce a risk of abuse (`abuse-risk`). Its findings go through the usual fix rounds with fresh round counts; the fixed branch then goes back through sync, checks, acceptance and the security review. A security finding still open when the fix rounds run out, or found again after `maxFixRounds` security reviews, stops the issue with `agent:stopped-<category>`.
+
+## Run one issue now
+
+To take one issue right away, including a stopped one, launch one run for it:
+
+```
+subagent({ workflow: "$ISSUE_PIPELINE_ROOT/workflow.js", async: true,
+  args: { config: "<abs path to repos/<owner>__<repo>.json>", issue: 19 } })
+```
+
+The run takes only that issue, but refuses an issue another live sweep holds.
+
+## Rebase conflicts
+
+When rebasing onto the base branch conflicts, `sync-base` leaves the rebase stopped in the worktree and a writer (the conflict resolver) finishes it, keeping both sides' intent, then runs the type check and the touched unit tests. `finish-sync` checks that the rebase finished on the current base with no conflict markers left, and pushes. The resolved head then goes through every check again, and acceptance reads the final diff; it is not re-reviewed. Conflicts don't stop the issue on their own: when sides contradict, the resolver keeps what the base now does and re-applies the branch's change on top, and if it can't finish the rebase at all, a fresh resolver tries next sweep. Only `maxConflictFixes` (default 2; project-buddy 100) and the issue's token budget bound it. A PR someone merged by hand is treated as merged at the next merge step.

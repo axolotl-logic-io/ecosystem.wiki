@@ -12,4 +12,5 @@
   - [Retrospectives](Retrospectives)
 - [Issue pipeline](Issue-Pipeline)
   - [Agent labels](Agent-Labels)
+  - [Running the issue pipeline](Running-the-Issue-Pipeline)
 - [Wiki style guide](style-guide)
