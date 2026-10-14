@@ -1,0 +1,54 @@
+# Decisions: Code and tooling
+
+Part of [Decisions](Decisions). Each decision has a name, which issues and code comments use to refer to it.
+
+## `aposd-and-strict-typing`
+
+Ousterhout's *A Philosophy of Software Design*, and the strictest available TypeScript and Biome settings (Autumn, 2026-10-10). Both are written out in `CONTRIBUTING.md`, and reviews check every change against them.
+
+## `biome-for-lint-and-format`
+
+Biome lints and formats instead of ESLint and Prettier, because `eslint-config-next` pulled in `braces@3.0.3` (GHSA-vfj7-8cjw-p6xm), which had no patched release.
+
+## `biome-infos-fail`
+
+Every Biome group is set to `error`, so info diagnostics also fail `npm run check`. Autumn ruled (2026-10-10) that no rule is turned off, the UI may be redesigned to satisfy the rules, and tests get no looser rules. Rules for other frameworks stay off.
+
+## `biome-config-authoritative`
+
+`biome.jsonc` is authoritative (Autumn, 2026-10-10). Where a description of the lint setup differs from it, the config wins, and reviewers don't report the difference as drift. The Astro, Svelte, React Native, Turborepo, Solid, Qwik and Vue domains stay off. A new override or `biome-ignore` still follows `best-practice-over-lint`.
+
+## `biome-drizzle-meta-exclusion`
+
+`drizzle/meta/` stays excluded from Biome, because drizzle-kit rewrites it on every generate (Autumn, 2026-10-10).
+
+## `best-practice-over-lint`
+
+Autumn, 2026-10-10: "Go with the stricter option, especially if it causes a rewrite that improves the general design. Don't hack around the failing rules, design a better system. Default exports are okay, as it is the prevailing setup. Best practices overrule having a lint rule."
+- `noDefaultExport` has a scoped override for Next's special files and the tool configs.
+- Next's Metadata API exports (`metadata`, `generateMetadata`, `viewport`) are allowed through `useComponentExportOnlyModules`' `allowExportNames` (orchestrator's reading).
+- `noNodejsModules`, `noProcessEnv` and `noConsole` are confined to the smallest platform boundaries, which alone get scoped overrides: `src/env.ts`, `error-log.ts`, CLI entry points, and the email outbox (`src/email/outbox.ts`, `e2e/outbox.ts`). Anthropic's snake_case usage keys get a `useNamingConvention` override on `src/quota/anthropic-usage.ts`, its test and `spend-meter-test-kit.ts` only.
+- `as const` stays on the `<SECTION>_COPY` objects in `src/ui/copy/`, as every copy module already does; everywhere else annotates the type (orchestrator, 2026-10-12). Rejected: annotating every copy section.
+- No lint dodges: no computed keys, bracket reads or `process.getBuiltinModule` to slip past a rule. A Biome bug with no supported fix goes back to Autumn.
+
+## `biome-css-class-rules`
+
+Biome's `noUndeclaredClasses` and `noUnusedClasses` follow imports, and pages escape both because nothing imports them. Roles are plain classes in layered CSS files (`page-roles.css`, `chat.css`). Autumn approved (2026-10-11) a scoped override of both rules on the root layout, the site frame it imports (header, footer, theme picker) and the global CSS files, so the layout can use Tailwind utilities.
+
+## `use-cases-drive-tests`
+
+`use-cases/` (one file per area, conventions in its `README.md`) is the source of the end-to-end tests. `use-cases/use-cases.test.ts` checks that every case has a test titled exactly its slug, or is pending in `e2e/pending-cases.ts`; that every slug title names a case; that every e2e test outside `e2e/visual/` sits under a slug title; and that every link resolves. Version 1 is not done until every case has a passing test. Tests use the mock model against a non-production database; only smoke tests use real Claude.
+
+## `e2e-test-database-speed`
+
+The test database's password is hashed with one SCRAM iteration, in `compose.test-db.yml` only, because the local Neon proxy authenticates every HTTP query (about 8 ms per query instead of 76) (orchestrator, 2026-10-12). The visual projects run in parallel, and the chat screenshots are built from stored rows. Rejected: switching the tests to the websocket `Pool`, which production doesn't use; and dropping the second full run at merges, which is the flake gate.
+
+Local runs use 80% of the cores as workers, 8 on a 10-core laptop: a full `npm run test:e2e` took 69–70 s instead of 80–81 s with the default of half the cores, and 73 s with 10 (issue #20, 2026-10-13). CI keeps half the cores, unmeasured there. Rejected, as neither moved the full run's wall time: halving `MOCK_SLOW_DELAY_MS` to 4 s (70–72 s; the slow test isn't on the critical path, and 4 s is only twice the slowest second-tab exchange seen, 1.9 s), and polling `toPass()` every 100 ms (71 s; the summed test time stayed at about 472 s). Locator assertions such as `toHaveText` poll on a fixed schedule Playwright 1.64 doesn't let a config change.
+
+## `flakes-are-failures`
+
+A flake is a failure: fix its cause or the measurement, and never rerun until it passes (Autumn). A passing repeat adds no evidence, and a diagnosis gets two hours before it goes back to Autumn.
+
+## `gitguardian-false-positive`
+
+GitGuardian's `NODE_CRYPTO_TOKEN` alert on `src/auth/session-token.test.ts` is a false positive: a known-answer token signed with the in-repo test secret (Autumn). Don't rotate it, rewrite history, or derive the fixture at test time.

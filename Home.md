@@ -1,1 +1,18 @@
-Welcome to the project-buddy wiki!
+# project-buddy wiki
+
+project-buddy is a personal website that teaches Blender through each user's own projects, with a tutor that cites the Blender manual. This wiki holds the project's design decisions and the plans for building it. The code's rules are in the repo's `CONTRIBUTING.md`, and how to run the app is in its `README.md`.
+
+## Pages
+
+- [Decisions](Decisions): every design decision and what it rejected, one page per area. Issues and code comments name a decision by its slug, such as `claude-spend-quota`.
+- [Blender AI tutor](Blender-AI-Tutor): the product's goal, its version 1 definition of done, and where the build stands.
+  - [How the build runs](How-the-Build-Runs): how the build was run before the issue pipeline took over.
+  - [Retrospectives](Retrospectives): one entry per finished build stage.
+- [Issue pipeline](Issue-Pipeline): the agent pipeline that turns GitHub issues into merged PRs, and its decisions.
+  - [Agent labels](Agent-Labels): every `agent:*` label the pipeline sets, and how to resume a stopped issue.
+
+## Editing
+
+Write every page to the [Wiki style guide](style-guide).
+
+Edit pages here or in a clone (`git clone https://github.com/axolotl-logic/project-buddy.wiki.git wiki` from the repo root; the repo ignores `wiki/`). The issue pipeline checks this wiki out for every issue. Its spec writer reads it, and its implementer commits wiki updates, which are reviewed with the code and pushed here when the PR merges.

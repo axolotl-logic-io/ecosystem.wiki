@@ -1,0 +1,52 @@
+# Decisions: Product
+
+Part of [Decisions](Decisions). Each decision has a name, which issues and code comments use to refer to it.
+
+## `manual-only`
+
+The tutor indexes only the Blender Reference Manual. On 2026-10-09 Autumn dropped the developer docs, the Python API guide pages, Blender Studio training and screenshot check-ins.
+
+## `manual-via-git-clone`
+
+The index comes from a git clone of the manual source at `projects.blender.org`, which works over HTTPS although the web UI is behind a Cloudflare challenge. The repo holds about 2,400 RST files under CC BY-SA 4.0. Blender has no official GitHub mirror, and unofficial copies are not used. Use plain `git clone`; `gh repo clone` fails there with HTTP 405.
+
+## `latest-stable-manual`
+
+Index only the latest stable release branch (`blender-v5.3-release` as of 2026-10-09) and cite `latest` URLs (`docs.blender.org/manual/en/latest/...`, matching the branch's `html_baseurl`). Version-pinned `/5.3/` URLs also resolve, but Autumn chose `latest`. Re-index when a new stable release ships.
+
+## `keyword-search-agentic`
+
+Search uses keywords only, with no embeddings. Claude writes the queries and refines them across several searches, using Postgres full-text search in Neon. Add hybrid search with Voyage embeddings only if the tutor misses relevant sections.
+
+## `project-memory-shared-text`
+
+Project state lives in one editable Markdown document per project, shared by all of the project's chats and injected into their prompts. The tutor edits it directly, and the edits are visible, versioned and reversible.
+
+## `use-case-behavior-rulings`
+
+Orchestrator, 2026-10-11:
+1. A question outside Blender gets a brief in-persona answer, with no manual links and an offer to return to the project.
+2. When the manual lacks a topic, the tutor says so, gives no uncited Blender steps, and may link a related section it looked up.
+3. Undo restores an earlier version as a new version, and every version stays.
+4. A save based on an outdated version is refused. The newer version is shown, and the user's unsaved text stays on screen.
+5. Each memory version records when it was made and whether the user or the tutor made it.
+6. Only the tutor's replies render as Markdown. The user's messages show exactly as typed.
+
+## `project-interview-rulings`
+
+- **New Project** offers a persona choice (built-in or her own) behind the `interview-persona` extra, off by default (Autumn, issue #108). Hidden, the form sends Hippy. A user persona's interview chat is saved under `hippy` with its name and parts snapshot.
+- **Openings:** Claude writes every new chat's opening in the persona's voice, in one awaited call (30 s timeout), before any row is created. With empty memory it is the interview's first question; otherwise a synopsis of the project and what's next.
+- **No fallback** (Autumn, 2026-10-12): if the opening call fails, nothing is created, and the form keeps the input and says Claude is unavailable. Replies in an existing chat keep their error message under the reply; no status check and no locked composer.
+- **The interview** asks for goal, skill level and purpose, one question at a time, then milestones, saving to memory after every answer. `personas-and-prompts-rulings` narrows it to the project's creation chat.
+
+## `haiku-chat-names`
+
+Claude Haiku names each chat after the user's 1st, 3rd, 5th, 7th and 14th message (their messages only). A user can rename a chat by hand, and then Haiku stops renaming it. These calls count toward the quota. Tests use the mock.
+
+## `working-notes-quiet`
+
+Text in a reply that isn't meant for the user shows as a quiet note (Autumn, 2026-10-11). A text part is a working note when a later inline tool part in the same reply is a lookup (Autumn, 2026-10-12): text before `search_manual` is a note; text before `update_memory` or `cite_manual` is not. Each `TOOL_PARTS` entry says which. The rule is presentational only, applies to saved chats on reload, and a note is smaller, muted and labelled.
+
+## `not-found-is-200`
+
+A Not found page answers HTTP 200, not 404 (Autumn, 2026-10-12; issue #46). `loading.tsx` on the id routes streams the shell before `notFound()` runs, and the page carries `noindex`. The loading skeletons stay. Rejected: an ownership check in `proxy.ts`; dropping `loading.tsx` on the id routes; a lookup in a layout above the loading boundary.
