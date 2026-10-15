@@ -139,7 +139,7 @@ Autumn (2026-10-15) chose moving the pipeline's code, agents and prompts into `a
 
 ### spec-reads-practices
 
-Autumn (2026-10-15): the spec writer reads the project's coding practices in full before the code, rather than only the wiki pages it judges relevant, since the practices cover all code (`practices-cover-all-code` in Decisions-Code-and-tooling). The config's `practices` lists the files, relative to the worktree (default `AGENTS.md` and `CONTRIBUTING.md`). The spec's Design names the practices that bear on the work and its Tests meet their test rules. Work that needs an exception only the maintainer can grant goes to `agent:needs-info`.
+Autumn (2026-10-15): the spec writer reads the project's coding practices in full before the code, rather than only the wiki pages it judges relevant, since the practices cover all code (`practices-cover-all-code` in Decisions-Code-and-tooling). The config's `practices` lists the files, relative to the worktree (default `AGENTS.md` and `CONTRIBUTING.md`). The spec's Design names the practices that bear on the work and its Tests meet their test rules. Work that needs an exception only the maintainer can grant goes to `agent:needs-info`. Since PR #164 (Autumn, 2026-10-15) the implementer, the review fixer, the check fixer and the three first-review lenses read the same files in full. Writers must follow them or say which rule they couldn't and why. Reviewers mark a change that breaks a written rule `blocking`, quoting the rule; preferences the practices don't settle stay `nit`. Triage, the aggregator, re-reviewers, the conflict resolver, acceptance and security don't read them.
 
 ### base-branch-may-differ-from-default
 
