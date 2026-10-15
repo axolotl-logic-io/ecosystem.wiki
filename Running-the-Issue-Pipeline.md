@@ -149,6 +149,30 @@ The run takes only that issue, but refuses an issue another live sweep holds.
 
 To run an issue only up to a stage, add `through: "<stage>"` (#210). The run begins no stage after that one, then releases the issue at its next stage with its state saved, and a later sweep continues from there. For example, `{ issue: 19, through: "spec" }` triages #19, opens its draft PR, writes its spec and stops at `implement`. The stages, in order, are `triage`, `spec`, `implement`, `open-pr`, `review`, `fix`, `sync`, `checks`, `accept`, `security` and `merge`. A pinned run doesn't check the issue's `after` marks.
 
+## Stage jobs
+
+A stage job runs one stage of one issue outside pi-subagents (#232, #233):
+
+```
+node $ISSUE_PIPELINE_ROOT/job.mjs --config <repos/<owner>__<repo>.json> --issue N --stage <stage> [--lane L] [--resume]
+```
+
+It claims #N, runs only that stage, releases the issue and prints the sweep's summary as one JSON line. Ops run the installed `ops.mjs`; each model session runs `pi --mode rpc` as its installed agent, with its JSONL in `runs/<slug>/issue-N/sessions/<launch key>.jsonl`.
+
+**`job.json`.** While a job runs, `runs/<slug>/issue-N/job.json` holds its `pid`, `issue`, `stage`, `lane`, `startedAt`, the steer `socket` and its `outcome` (null while it runs), and one record per launch it started: `key`, `kind` (`session` or `ops`), `pid`, `session` (the JSONL path, null for ops), `startedAt`, `lastEventAt`, `toolFailures` (consecutive failed tool calls; a success resets it), `usage` (summed from its assistant messages), `resumed` and `outcome` (null until its result goes back to the sweep, then `ok` or `failed`). The job rewrites it atomically (a temp file renamed over it) on every record a session prints and whenever a launch starts or ends. When the job ends, `outcome` is `{"kind":"finished"}`, `{"kind":"stopped","signal":…}` or `{"kind":"failed","error":…}`, with `endedAt`. A job whose file can't be written runs on and says why on stderr.
+
+**Stop.** `kill <pid>` (SIGTERM) or Ctrl-C (SIGINT) stops a job. It starts no more launches, sends `abort` to each live session, kills any still running after 5 s, and lets ops already running finish. If it holds the claimed, open issue during its stages, it saves the issue's state at its current stage with no lease (`save-state`, never `release`, which would renew the lease), so the next job for that stage starts from the saved state. It then exits 128 + the signal (143 or 130) with nothing on stdout. A claim in flight when the stop comes is left to expire after `leaseHours`.
+
+**Resume.** Run the same stage with `--resume` to carry on a stopped job's sessions. A session launch with no outcome in the earlier `job.json` whose file is still on disk reopens with `pi --session <that file>` and a prompt saying the session was interrupted; its tokens are its recorded `usage` plus the new process's, so each counts once. Any other launch starts fresh, as does every launch when there is no readable earlier `job.json`. Ops launches are never resumed.
+
+**Steer.** Send a message to a live session of a running job:
+
+```
+node $ISSUE_PIPELINE_ROOT/job.mjs --config <…> --issue N --steer <launch key> --message "<text>"
+```
+
+The job listens on the socket `job.json` names (`runs/<slug>/issue-N/job.sock`, or a hashed name in the temp folder when that path is too long for a socket) and passes the message to pi as an RPC `steer`. The command exits 0 when pi accepted it, and 1 with the reason when there is no running job, the key is not a live session, or pi refused.
+
 ## Rebase conflicts
 
 When rebasing onto the base branch conflicts, `sync-base` leaves the rebase stopped in the worktree and a writer (the conflict resolver) finishes it, keeping both sides' intent, then runs the type check and the touched unit tests. `finish-sync` checks that the rebase finished on the current base with no conflict markers left, and pushes. The resolved head then goes through every check again, and acceptance reads the final diff; it is not re-reviewed. Conflicts don't stop the issue on their own: when sides contradict, the resolver keeps what the base now does and re-applies the branch's change on top, and if it can't finish the rebase at all, a fresh resolver tries next sweep. Only `maxConflictFixes` (default 2; project-buddy 100) and `rebaseTokenBudget` bound it. The resolver, and every session of the re-checks after a rebase the merge stage asked for (check fixes, acceptance and the security review), are charged to `rebaseTokenBudget` (default 500000), not to `issueTokenBudget`, and that allowance resets when the issue merges or restarts (#201). A resolver that doesn't fit it stops the issue with `agent:stopped-budget`; only used-up attempts or a rejected resolution stop it with `agent:stopped-conflict`. A PR someone merged by hand is treated as merged at the next merge step.
