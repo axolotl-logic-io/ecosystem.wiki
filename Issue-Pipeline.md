@@ -41,7 +41,7 @@ State lives in a hidden comment on the issue, not on the PR, because no PR exist
 
 ### labels
 
-`agent:working`, `agent:needs-info`, `agent:split`, `agent:merged`, and the stop labels `agent:stopped-<control>` (see `stop-labels`). There is no opt-out label (`no-skip-label`). Finer stages live in the state comment. A sweep picks up unlabeled issues, `agent:needs-info` issues with a newer collaborator reply, and `agent:working` issues whose lease has expired or was released.
+`agent:working`, `agent:needs-info`, `agent:split`, `agent:merged`, and the stop labels `agent:stopped-<control>` (see `stop-labels`). There is no opt-out label (`no-skip-label`). Finer stages live in the state comment. A sweep picks up unlabeled issues, `agent:needs-info` issues with a newer collaborator reply, and `agent:working` issues whose lease has expired or was released. A run named by issue number waits too: the claim of an `agent:needs-info` issue with no reply from an allowed user after the questions returns `waiting`, posting no claim comment and changing no label, and the sweep's summary reports `waiting-for-answer` until such a reply arrives (#243).
 
 ### stop-labels
 
@@ -53,7 +53,7 @@ Claiming an issue writes a lease with the sweep id and time. Each sweep releases
 
 ### worktrees-and-branches
 
-One clone per repo under `clones/`, one worktree per issue under `work/`, on branch `agent/issue-<n>` from the configured base. Agents run with the worktree as cwd and only commit. A pre-push hook in the clone refuses pushes except from `ops.mjs`. Worktrees and branches are deleted after merge or split, and the config's optional `commands.teardown` then runs in the issue's run dir to free what setup made elsewhere. Each sweep also removes a closed, unclaimed issue's worktree, branches and teardown resources once nothing local is unsaved, holding `<clone>.lock` for one issue at a time; open and stopped issues keep theirs (#174, see Running-the-Issue-Pipeline's Cleanup). Git operations that touch shared clone state (worktree add and remove, `git config`, fetch) take `<clone>.lock`.
+One clone per repo under `clones/`, one worktree per issue under `work/`, on branch `agent/issue-<n>` from the configured base. Agents run with the worktree as cwd and only commit. A pre-push hook in the clone refuses pushes except from `ops.mjs`. Worktrees and branches are deleted after merge or split, and the config's optional `commands.teardown` then runs in the issue's run dir to free what setup made elsewhere. Each sweep also removes a closed, unclaimed issue's worktree, branches and teardown resources once nothing local is unsaved, holding `<clone>.lock` for one issue at a time; open and stopped issues keep theirs (#174, see Running-the-Issue-Pipeline's Cleanup). Git operations that touch shared clone state (worktree add and remove, `git config`, fetch) take `<clone>.lock`. At a start (new work, answered questions, a removed stop label), an issue with no branch on GitHub whose worktree has no commits past the base has its worktree reset to the fetched `origin/<base>` and cleaned; a worktree with commits of its own is kept (#243).
 
 ### triage
 
