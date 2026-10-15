@@ -4,7 +4,7 @@ This is the wiki for all software related to Project Buddies. This includes the 
 
 Agents should conform to the [[style guide]]
 
-project-buddy is a personal website that teaches Blender through each user's own projects, with a tutor that cites the Blender manual. This wiki holds the project's design decisions and the plans for building it. The code's rules are in the repo's `CONTRIBUTING.md`, and how to run the app is in its `README.md`.
+project-buddy is a personal website that teaches Blender through each user's own projects, with a tutor that cites the Blender manual. This wiki holds the project's design decisions and the plans for building it. The coding practices are in the repo's `CONTRIBUTING.md` and the [Code and tooling](Decisions-Code-and-tooling) decisions. They cover all code in the ecosystem: the site, the issue pipeline and every tool beside them ([`practices-cover-all-code`](Decisions-Code-and-tooling#practices-cover-all-code)). How to run the app is in the `README.md`.
 
 ## Pages
 

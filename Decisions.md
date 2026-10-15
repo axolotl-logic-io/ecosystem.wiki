@@ -1,6 +1,6 @@
 # Decisions
 
-Each decision has a name, which issues and code comments use to refer to it. A decision records what was chosen and what was rejected. "Autumn" marks a decision by the project's owner; "orchestrator" marks one made by the agent that ran the build, which stands until Autumn reverses it. The rules that follow from these decisions are in the repo's `CONTRIBUTING.md`.
+Each decision has a name, which issues and code comments use to refer to it. A decision records what was chosen and what was rejected. "Autumn" marks a decision by the project's owner; "orchestrator" marks one made by the agent that ran the build, which stands until Autumn reverses it. The rules that follow from these decisions are in the repo's `CONTRIBUTING.md`. The coding practices on these pages and in `CONTRIBUTING.md` cover all code in the software ecosystem, not only the site ([`practices-cover-all-code`](Decisions-Code-and-tooling#practices-cover-all-code)).
 
 Paths in these pages are relative to `apps/web/`, the site's folder, unless they name a root file ([`monorepo-layout`](Decisions-Code-and-tooling#monorepo-layout)).
 
@@ -56,6 +56,7 @@ Each section below has its own page. Link to a decision as `[slug](Decisions-<Se
 
 ## [Code and tooling](Decisions-Code-and-tooling)
 
+- [`practices-cover-all-code`](Decisions-Code-and-tooling#practices-cover-all-code)
 - [`aposd-and-strict-typing`](Decisions-Code-and-tooling#aposd-and-strict-typing)
 - [`biome-for-lint-and-format`](Decisions-Code-and-tooling#biome-for-lint-and-format)
 - [`biome-infos-fail`](Decisions-Code-and-tooling#biome-infos-fail)

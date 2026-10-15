@@ -137,6 +137,10 @@ Each repo's config is a JSON file on the Mac, outside the target repo and never 
 
 Autumn (2026-10-15) chose moving the pipeline's code, agents and prompts into `apps/issue-pipeline/` over a local git repo outside project-buddy, so changes get review and tests as well as history (#160, PR #161). The pipeline runs from an installed copy, which changes only when the operator runs `mise //apps/issue-pipeline:install` from a checkout of a merged commit, never when a PR merges, so an agent's PR can't change the code that checks its own work. The install refuses uncommitted changes and the pipeline's own worktrees, backs up each file it replaces, fills in the local paths in the agents and prompts, and records the commit in `INSTALLED.json`. Rejected with the move: running the pipeline straight from a checkout that follows `integration`, since a merged change, possibly the pipeline's own, would then run on the next sweep with no human step.
 
+### spec-reads-practices
+
+Autumn (2026-10-15): the spec writer reads the project's coding practices in full before the code, rather than only the wiki pages it judges relevant, since the practices cover all code (`practices-cover-all-code` in Decisions-Code-and-tooling). The config's `practices` lists the files, relative to the worktree (default `AGENTS.md` and `CONTRIBUTING.md`). The spec's Design names the practices that bear on the work and its Tests meet their test rules. Work that needs an exception only the maintainer can grant goes to `agent:needs-info`.
+
 ### base-branch-may-differ-from-default
 
 Autumn (2026-10-14): a repo's `baseBranch` may be a branch other than its default branch. project-buddy's is `integration` (decision `integration-branch` in the repo's Decisions pages). GitHub then never closes the issue from the PR's "Closes #N", so after merging, `ops.mjs` closes the issue itself with a comment naming the PR. The writer, specifier and reader prompts say that the PR merges into the base branch, not into production, and that releasing is never part of an issue's work.

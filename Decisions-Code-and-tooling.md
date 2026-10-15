@@ -2,9 +2,13 @@
 
 Part of [Decisions](Decisions). Each decision has a name, which issues and code comments use to refer to it.
 
+## `practices-cover-all-code`
+
+The coding practices cover all code in the Project Buddies software ecosystem, not only the project-buddy site (Autumn, 2026-10-15). That includes the site in `apps/web/`, the issue pipeline in `apps/issue-pipeline/`, the software factory's agents and prompts, and every script and tool beside them. Each decision on this page applies to all of that code unless it names the site's files or frameworks. The general rules in `CONTRIBUTING.md` (Design, Types, Lint, and test-first, flake-free tests) apply to every app. Its Product, UI, Data and Prompts sections describe the site. Code that doesn't meet the practices yet is tracked as an issue, as the issue pipeline is in #162, and isn't exempt from them.
+
 ## `aposd-and-strict-typing`
 
-Ousterhout's *A Philosophy of Software Design*, and the strictest available TypeScript and Biome settings (Autumn, 2026-10-10). Both are written out in `CONTRIBUTING.md`, and reviews check every change against them.
+Ousterhout's *A Philosophy of Software Design*, and the strictest available TypeScript and Biome settings (Autumn, 2026-10-10), for all code (`practices-cover-all-code`). Both are written out in `CONTRIBUTING.md`, and reviews check every change against them.
 
 ## `biome-for-lint-and-format`
 
