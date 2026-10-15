@@ -33,3 +33,10 @@ A persona can call the user by name (orchestrator, 2026-10-14, issue #114).
 - **Substituted only in the system prompt's parts** (role, citation, interview, memory intro, empty memory, voice, shared rules, teaching rules), at prompt time for replies and chat openings. Stored parts, chat snapshots, the tool descriptions, the kickoffs and answer-now keep `{{name}}` as written (`personas-and-prompts-rulings`: the mock and `chat-kickoff.ts` recognise the kickoffs by their exact text).
 - **The cached prefix is now per user and parts** (`anthropic-prompt-caching`): two chats of one user in one persona still share it byte for byte, and another user's prompt never holds her name.
 - **Rejected:** a name field on each persona, and Mustache- or Handlebars-style templating.
+
+## `buddies-schema-rename`
+
+The database names follow the buddy rename (owner, 2026-10-15, #117, part of #109).
+- **The names:** the table is `buddies` (key `buddies_pkey`, foreign key `buddies_user_id_users_id_fk`, index `buddies_user_id_idx`), and a chat's buddy columns are `chats.buddy_id`, `buddy_name` and `buddy_parts`. Migration `0010_buddies` renames them in place, with no `DROP` or `CREATE`, so every row and value stays. Stored flag ids such as `persona-mechanics` and `interview-persona`, and the `/personas` redirect, keep their names.
+- **An exception to the live-build rule** (`CONTRIBUTING.md`, "A migration must work with the build that is live", and `release-workflow`): the owner accepted the momentary breakage, as a one-off; the rule itself stands. From migrate until go-live, the old build fails on buddy and chat queries, and so does any Vercel rollback to a build before #117, because a rollback never reverts the schema. The integration preview shares the production database, so it fails the same way from the merge into `integration` until a release runs, and may open `ops` issues meanwhile. Giving the integration preview its own database is a separate ticket.
+- **Rejected:** expand-then-contract, with a `personas` compatibility view and both column sets written until the old build is gone. The owner chose to go straight to `buddies`.
