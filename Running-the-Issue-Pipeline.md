@@ -119,6 +119,8 @@ subagent({ workflow: "$ISSUE_PIPELINE_ROOT/workflow.js", async: true,
 
 The run takes only that issue, but refuses an issue another live sweep holds.
 
+To run an issue only up to a stage, add `through: "<stage>"` (#210). The run begins no stage after that one, then releases the issue at its next stage with its state saved, and a later sweep continues from there. For example, `{ issue: 19, through: "spec" }` triages #19, opens its draft PR, writes its spec and stops at `implement`. The stages, in order, are `triage`, `spec`, `implement`, `open-pr`, `review`, `fix`, `sync`, `checks`, `accept`, `security` and `merge`. A pinned run doesn't check the issue's `after` marks.
+
 ## Rebase conflicts
 
 When rebasing onto the base branch conflicts, `sync-base` leaves the rebase stopped in the worktree and a writer (the conflict resolver) finishes it, keeping both sides' intent, then runs the type check and the touched unit tests. `finish-sync` checks that the rebase finished on the current base with no conflict markers left, and pushes. The resolved head then goes through every check again, and acceptance reads the final diff; it is not re-reviewed. Conflicts don't stop the issue on their own: when sides contradict, the resolver keeps what the base now does and re-applies the branch's change on top, and if it can't finish the rebase at all, a fresh resolver tries next sweep. Only `maxConflictFixes` (default 2; project-buddy 100) and the issue's token budget bound it. A PR someone merged by hand is treated as merged at the next merge step.
