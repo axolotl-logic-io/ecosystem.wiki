@@ -17,7 +17,7 @@ A pi-subagents workflow that turns GitHub issues from the users on its config's 
 1. Pick the one GitHub account that does everything: opens PRs, posts every agent's review, and merges. It can be your own. Set it as `account`. Each sweep checks that `gh` is logged in as that account and stops if not.
 2. Optionally create a fine-grained token for it, limited to the repo, and save it to `secrets/<owner>__<repo>.token` (`chmod 600`). Set `tokenFile` to that path. Without `tokenFile`, `ops.mjs` uses `gh`'s keyring login.
 3. Protect the base branch with the CI checks the pipeline should wait on. Don't require an approving review: GitHub never counts a PR author's approval, and here the author is the reviewer. If the repo needs that rule for people, either let the account bypass it or set `mergeAdmin: true` so the merge uses `--admin`.
-4. Copy `repos/example.json` to `repos/<owner>__<repo>.json` and fill it in. `commands.test` and `allowedUsers` are required; the pipeline refuses repos without them. `allowedUsers` lists the GitHub usernames whose issues it takes and whose comments its agents read; each must also be a collaborator, and the account is always allowed. `commands.setup` runs in a new worktree; `commands.teardown`, if set, runs in `runs/<repo>/issue-<n>/` when the worktree is removed after a merge or split, to free what setup made elsewhere (project-buddy drops its `pb_issue_<n>` test database and removes its `pb-issue-<n>-neon-proxy` container).
+4. Copy `repos/example.json` to `repos/<owner>__<repo>.json` and fill it in. `commands.test` and `allowedUsers` are required; the pipeline refuses repos without them. `allowedUsers` lists the GitHub usernames whose issues it takes and whose comments its agents read; each must also be a collaborator, and the account is always allowed. `commands.setup` runs in a new worktree; `commands.teardown`, if set, runs in `runs/<repo>/issue-<n>/` when the worktree is removed, after a merge or split or by the end-of-sweep [cleanup](#cleanup), to free what setup made elsewhere (project-buddy drops its `pb_issue_<n>` test database and removes its `pb-issue-<n>-neon-proxy` container).
 5. Run one sweep by hand from a pi session and read the result:
 
    ```
@@ -37,6 +37,21 @@ Each issue gets branch `agent/issue-<n>` and one PR. The PR opens as a draft as 
 After triage says ready and the draft PR opens, the spec writer reads the issue, the project's coding practices, the wiki, the code, and the web where the repo can't answer, and writes a spec: Behaviour, Out of scope, Design, Tests, Wiki updates, Assumptions and risks, Sources. It reads each file in the config's `practices` list in full (default `AGENTS.md` and `CONTRIBUTING.md`; project-buddy adds `wiki/Decisions-Code-and-tooling.md`), and the spec must follow them or name each rule it can't and why. The implementer, both fixers and the first reviewers read the same files (decision `spec-reads-practices`). It posts the spec on the issue as a signed comment. The implementer builds to it, and the acceptance check fails a change that misses one of its Behaviours or Wiki updates. The review lenses, the fixer and the re-reviewers get the spec too: a finding must not ask for a change the spec forbids, and the fixer disputes a finding that can only be met by breaking the spec, quoting the spec line. A spec writer that needs an answer asks on the issue (`agent:needs-info`), and the answered issue goes back through triage, or to review if its branch already holds work.
 
 With `wiki: true` in the config (or `{ "dir", "branch", "url" }`), each issue's worktree gets the repo's GitHub wiki checked out at `wiki/`, on branch `agent/issue-<n>` of a shared clone in `clones/<slug>.wiki`, and hidden from the code repo. Wiki commits are reviewed with the code, since `prepare-review` appends them to the diff, and are pushed to the wiki after the PR merges. If that push conflicts, the commits are saved as `runs/<slug>/issue-<n>/wiki-unpushed.patch` and the issue gets a comment. A repo whose wiki has no pages yet is skipped: GitHub creates the wiki repo only when its first page is made in the browser.
+
+## Cleanup
+
+Every sweep ends with the `cleanup` op, which uses no model (#174). It runs after the issue's release and queued comments, and also when the sweep had no issue. It looks at each `issue-<n>` directory under `work/<slug>/` and frees that issue's worktree, wiki worktree, both local `agent/issue-<n>` branches and `commands.teardown` resources when every check passes. The checks run in this order and stop at the first that fails:
+
+1. It isn't the sweep's own issue.
+2. GitHub says the issue is closed. Open issues, including stopped ones, are never touched, so a restart continues from the worktree. An unreadable answer also keeps it.
+3. No lane holds a live claim on it.
+4. Neither the worktree nor its wiki checkout has uncommitted changes.
+5. Every local commit is on GitHub: on the base branch, the issue's remote branch, or its PR's head (`refs/pull/<pr>/head`), which keeps a squash-merged PR's commits after its branch is deleted.
+6. The wiki checkout has no commit missing from the wiki's branch, so a saved `wiki-unpushed.patch` keeps it.
+
+Each issue is checked and removed while holding `<clone>.lock`, one issue at a time, so two lanes never clean up the same issue at once. A check that fails or errors keeps the worktree: nothing is removed when there is doubt, and one issue's error doesn't stop the others. Run logs in `runs/` and remote branches stay.
+
+The log is the op's reply, `{ worktrees: [{ issue, outcome: "removed" }, { issue, outcome: "kept", why }] }`, which the sweep's summary repeats as `cleanup.worktrees`, with `cleanup.error` set when the op itself failed. A worktree kept because of local work that is truly unwanted must be removed by hand: `git -C clones/<slug> worktree remove --force work/<slug>/issue-<n>`, delete the `agent/issue-<n>` branches in both clones, and run the teardown command in `runs/<slug>/issue-<n>/`.
 
 ## Who wrote what
 

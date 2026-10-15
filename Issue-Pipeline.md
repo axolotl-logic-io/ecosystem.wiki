@@ -53,7 +53,7 @@ Claiming an issue writes a lease with the sweep id and time. Each sweep releases
 
 ### worktrees-and-branches
 
-One clone per repo under `clones/`, one worktree per issue under `work/`, on branch `agent/issue-<n>` from the configured base. Agents run with the worktree as cwd and only commit. A pre-push hook in the clone refuses pushes except from `ops.mjs`. Worktrees and branches are deleted after merge or split, and the config's optional `commands.teardown` then runs in the issue's run dir to free what setup made elsewhere. Git operations that touch shared clone state (worktree add and remove, `git config`, fetch) take `<clone>.lock`.
+One clone per repo under `clones/`, one worktree per issue under `work/`, on branch `agent/issue-<n>` from the configured base. Agents run with the worktree as cwd and only commit. A pre-push hook in the clone refuses pushes except from `ops.mjs`. Worktrees and branches are deleted after merge or split, and the config's optional `commands.teardown` then runs in the issue's run dir to free what setup made elsewhere. Each sweep also removes a closed, unclaimed issue's worktree, branches and teardown resources once nothing local is unsaved, holding `<clone>.lock` for one issue at a time; open and stopped issues keep theirs (#174, see Running-the-Issue-Pipeline's Cleanup). Git operations that touch shared clone state (worktree add and remove, `git config`, fetch) take `<clone>.lock`.
 
 ### triage
 
