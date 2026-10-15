@@ -57,7 +57,7 @@ One clone per repo under `clones/`, one worktree per issue under `work/`, on bra
 
 ### triage
 
-One read-only session decides ready (with short notes for the spec writer), needs-info (posts up to 5 questions and labels `agent:needs-info`), split (2 to 5 GitHub sub-issues, with an order where one depends on another), or reject (`agent:stopped-triage-rejected`). Sub-issues can't split again. The parent closes when all its sub-issues have closed. Triage gives up after 3 attempts on the same issue.
+One read-only session decides ready (with short notes for the spec writer), needs-info (posts up to 5 questions and labels `agent:needs-info`), split (2 to 5 GitHub sub-issues, with an order where one depends on another), or reject (`agent:stopped-triage-rejected`). Triage cuts a split along file boundaries and names each sub-issue's files, because sub-issues with no order run in parallel and each merge makes the rest rebase. Sub-issues that must edit the same file are ordered so they run in turn (Autumn, 2026-10-15, #208; #162's parallel parts each spent about an hour on conflicts). Sub-issues can't split again. The parent closes when all its sub-issues have closed. Triage gives up after 3 attempts on the same issue.
 
 ### implementer-handoff
 
