@@ -14,7 +14,7 @@ These are the labels the [issue pipeline](Issue-Pipeline) uses. `ops.mjs` create
 
 A stop means the issue failed a control: a limit or check it didn't pass. The issue and its PR get `agent:stopped-<control>`. Each stop also posts a coordinator comment on both, naming the control, what it checks, the reason, details, and how to resume. Sweeps leave a stopped issue alone.
 
-**To resume any stop**, do what the comment says, then remove the label. You may push to the branch first. The next sweep starts a fresh attempt with fresh limits and reviews what is on the branch. To run it right away, see [Run one issue now](Running-the-Issue-Pipeline#run-one-issue-now).
+**To resume any stop**, do what the comment says, then remove the label. You may push to the branch first. The next sweep starts a fresh attempt with fresh limits and reviews what is on the branch, except after a `budget` stop with nobody's push since: then it continues at the stage that stopped, with a fresh budget. To run it right away, see [Run one issue now](Running-the-Issue-Pipeline#run-one-issue-now).
 
 ### Security stops
 
@@ -33,7 +33,7 @@ If you judge a finding wrong, merge the PR by hand. The next merge step treats a
 
 | Label | Control | What you do |
 |---|---|---|
-| `agent:stopped-budget` | The next session would take the issue past `issueTokenBudget` (1M tokens). Each sub-issue has its own budget. | Narrow or split the issue, then remove the label. Removing it resets the budget. |
+| `agent:stopped-budget` | The next session would take the issue past `issueTokenBudget` (1M tokens). Each sub-issue has its own budget. | Remove the label to continue, or narrow or split the issue first. If nobody pushed to the branch, the next sweep continues at the stage that stopped (for example the security review) with the full budget again; after a push it starts a fresh attempt. |
 | `agent:stopped-review-rounds` | Blocking review findings were still open after `maxFixRounds` (2) fix rounds. | Fix or answer the findings listed in the comment. |
 | `agent:stopped-fix-loop` | A fixed review finding came back, so the fixes are undoing each other. | Decide which way the code should go, and say so on the issue or push it. |
 | `agent:stopped-check-fixes` | Checks still failed after `maxCiFixes` (2) check-fix attempts. | Fix the failing check. |
