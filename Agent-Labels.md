@@ -33,12 +33,12 @@ If you judge a finding wrong, merge the PR by hand. The next merge step treats a
 
 | Label | Control | What you do |
 |---|---|---|
-| `agent:stopped-budget` | The next session would take the issue past `issueTokenBudget` (1M tokens). Each sub-issue has its own budget. | Remove the label to continue, or narrow or split the issue first. The next sweep continues from the branch with the full budget again. |
+| `agent:stopped-budget` | The next session would take the issue past `issueTokenBudget` (1M tokens), or a conflict fix or a re-check after a rebase the merge stage asked for past `rebaseTokenBudget` (500k tokens, #201). Each sub-issue has its own budgets. | Remove the label to continue, or narrow or split the issue first. The next sweep continues from the branch with both budgets full again. |
 | `agent:stopped-review-rounds` | Blocking review findings were still open after `maxFixRounds` (2) fix rounds. | Fix or answer the findings listed in the comment. |
 | `agent:stopped-fix-loop` | A fixed review finding came back, so the fixes are undoing each other. | Decide which way the code should go, and say so on the issue or push it. |
 | `agent:stopped-check-fixes` | Checks still failed after `maxCiFixes` (2) check-fix attempts. | Fix the failing check. |
 | `agent:stopped-sync-limit` | The base branch kept moving, and the branch was rebased `maxSyncs` times without merging. | Remove the label; merge order usually clears this. |
-| `agent:stopped-conflict` | The conflict resolver's attempts (`maxConflictFixes`) or the budget ran out. | Rebase the branch by hand, or remove the label to retry. |
+| `agent:stopped-conflict` | The conflict resolver's attempts (`maxConflictFixes`) ran out, or its resolution was rejected. A resolver refused for budget stops with `agent:stopped-budget` instead (#201). | Rebase the branch by hand, or remove the label to retry. |
 | `agent:stopped-triage-limit` | Triage ran `maxTriages` (3) times without a decision the pipeline can act on. | Make the issue clearer. |
 | `agent:stopped-too-large` | The implementer ran out of room in its session and its one continuation. | Split the issue. |
 
