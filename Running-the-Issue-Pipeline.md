@@ -5,7 +5,7 @@ A pi-subagents workflow that turns GitHub issues from the users on its config's 
 | Path | What it is |
 |---|---|
 | `workflow.js` | The sweep. Runs in the pi-subagents sandbox and uses no model tokens itself. |
-| `ops.mjs` | The only code that runs `git` and `gh` or reads tokens. Called through the `issue-pipeline-ops` agent. Built into one file from `apps/issue-pipeline/src/ops.mjs`, the CLI, and the strict-TS modules it imports from `src/**/*.ts` (#166; the moved ops in `src/ops/`, #186). |
+| `ops.mjs` | The only code that runs `git` and `gh` or reads tokens. Called through the `issue-pipeline-ops` agent. Built into one file from `apps/issue-pipeline/src/ops.ts`, the CLI entry, and the strict-TS modules it imports from `src/**/*.ts` (#166; the ops in `src/ops/`, #186; the entry itself, #187). |
 | `repos/<owner>__<repo>.json` | Per-repo config. `repos/example.json` lists every field. |
 | `secrets/` | Optional token files, one per repo (create it, `chmod 700`). Without one, `gh`'s own login is used. |
 | `$PI_CODING_AGENT_DIR/agents/issue-pipeline/` | The four agents: `issue-pipeline-ops` (command runner), `issue-pipeline-reader` (read-only), `issue-pipeline-specifier` (read-only plus web search), `issue-pipeline-writer`. |
