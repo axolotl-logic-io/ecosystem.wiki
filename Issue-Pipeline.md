@@ -105,7 +105,7 @@ Autumn (2026-10-14): a sweep works on one issue, and running more issues at once
 
 ### claim-comments
 
-Autumn (2026-10-14), so that concurrent workers can scale up: a lane marks an issue claimed, comments, waits a random time, and proceeds only if its claim is the first; otherwise it notes that it is abandoning the issue and takes another. In `src/claims.ts` (`raceForClaim`, run by `ops.mjs`'s `claim` op):
+Autumn (2026-10-14), so that concurrent workers can scale up: a lane marks an issue claimed, comments, waits a random time, and proceeds only if its claim is the first; otherwise it notes that it is abandoning the issue and takes another. In `src/claims.ts` (`raceForClaim`, run by the `claim` op, which lives in `src/ops/claim.ts`):
 
 - The sweep returns up to `claimCandidates` (default 5) waiting issues, oldest first. It skips issues whose live lease belongs to another lane, and puts this lane's own leased issue first. The workflow claims them in order until one wins, and lists the lost ones in its result as `abandoned`.
 - A claim is a pipeline comment carrying `<!-- agent-pipeline:claim lane=<lane> sweep=<sweep> -->`. Posting it also adds `agent:working`. The lane then waits a random `claimWaitSeconds` (default `[5, 20]`) and lists the issue's live claims. The earliest by comment id wins. A loser edits its claim to `claim-closed` with "Abandoned …: lane `X` claimed this issue first". A lane that sees a live claim before posting skips the issue without commenting, and a lane whose own claim is already the live one keeps the issue without a new comment.
