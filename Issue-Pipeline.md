@@ -133,6 +133,10 @@ Autumn (2026-10-13): project docs live in the repo's GitHub wiki, not in `docs/`
 
 Each repo's config is a JSON file on the Mac, outside the target repo, so collaborators and agents can't change the rules used to check their own work. It names the repo, base branch, the account and its optional token file, commands, glob lists, lockfile and migration commands, limits, and model and budget overrides.
 
+### base-branch-may-differ-from-default
+
+Autumn (2026-10-14): a repo's `baseBranch` may be a branch other than its default branch. project-buddy's is `integration` (decision `integration-branch` in the repo's Decisions pages). GitHub then never closes the issue from the PR's "Closes #N", so after merging, `ops.mjs` closes the issue itself with a comment naming the PR. The writer, specifier and reader prompts say that the PR merges into the base branch, not into production, and that releasing is never part of an issue's work.
+
 ### spawn-cap
 
 pi-subagents caps a run at `maxSubagentSpawnsPerRun` children (default 64), and ops steps count. The workflow counts its launches and holds the issue at a stage boundary when the rest of the stage might not fit (`fits`). A held issue keeps its stage and continues next sweep.

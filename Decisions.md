@@ -39,6 +39,7 @@ Each section below has its own page. Link to a decision as `[slug](Decisions-<Se
 - [`private-user-data`](Decisions-Accounts#private-user-data)
 - [`claude-spend-quota`](Decisions-Accounts#claude-spend-quota)
 - [`release-workflow`](Decisions-Accounts#release-workflow)
+- [`integration-branch`](Decisions-Accounts#integration-branch)
 
 ## [Site and UI](Decisions-Site-and-UI)
 
