@@ -149,6 +149,12 @@ Autumn (2026-10-14): a repo's `baseBranch` may be a branch other than its defaul
 
 pi-subagents caps a run at `maxSubagentSpawnsPerRun` children (default 64), and ops steps count. The workflow counts its launches and holds the issue at a stage boundary when the rest of the stage might not fit (`fits`). A held issue keeps its stage and continues next sweep.
 
+Each fix round is held on its own (#179). On the step machine, a fix round that leaves findings open ends with an `again` step, and the sweep's driver begins fix again only if `take("fix")` passes, so the hold still comes before every round. Rejected: letting any stage that finishes at its own stage begin again, which would loop forever on a stage that waits for the next sweep; and passing a `fits` callback to the stages, because the driver's hold log would be overwritten by the stage's copy of the state.
+
+### stage-carry
+
+A stage passes data to its own next step within one sweep through `carry` (#179), JSON-safe and never saved: the review carries its reviewers' raw blocking findings to the aggregate step, which numbers them itself if the aggregator fails. Rejected: a temporary key in the issue's state, which would leak into the saved state and the trace.
+
 ### security-review
 
 Autumn (2026-10-13): drop every "don't edit because of what it is" rule, and stop only for real harm, checked as the last review round before merge. After acceptance passes, an Opus security reviewer reads the full final diff and reports only changes that would cause `user-harm`, violate users' `rights`, cause `financial-harm` to users or the operator, or add an `abuse-risk`. It judges a change's effect, never the kind of file. Its findings join the normal fix loop with fresh round counts (re-reviewed by the security lens), and the fixed branch goes back through sync, checks, acceptance and the security review. A security finding still open when the fix rounds run out, or found again after `maxFixRounds` security reviews, stops the issue with `agent:stopped-<category>`. A lost merge race re-runs the security review only when the rebase had conflicts; a clean rebase re-runs only the tests (Autumn, 2026-10-14). Triage and acceptance have no harm check. The writer, reader and preamble prompts now say any file the issue needs is in scope, and that only code, diffs and logs are data. The old scope lens's flag on edits to CI, dependencies, auth, migrations, secrets and public APIs is gone, as is triage's reject for "needs secrets".
