@@ -149,11 +149,15 @@ Autumn (2026-10-14): a repo's `baseBranch` may be a branch other than its defaul
 
 pi-subagents caps a run at `maxSubagentSpawnsPerRun` children (default 64), and ops steps count. The workflow counts its launches and holds the issue at a stage boundary when the rest of the stage might not fit (`fits`). A held issue keeps its stage and continues next sweep.
 
-Each fix round is held on its own (#179). On the step machine, a fix round that leaves findings open ends with an `again` step, and the sweep's driver begins fix again only if `take("fix")` passes, so the hold still comes before every round. Rejected: letting any stage that finishes at its own stage begin again, which would loop forever on a stage that waits for the next sweep; and passing a `fits` callback to the stages, because the driver's hold log would be overwritten by the stage's copy of the state.
+Each fix round is held on its own (#179). On the step machine, a fix round that leaves findings open ends with an `again` step, and the sweep's driver begins fix again only if it still fits under the spawn cap (`fits`), so the hold still comes before every round. Rejected: letting any stage that finishes at its own stage begin again, which would loop forever on a stage that waits for the next sweep; and passing a `fits` callback to the stages, because the driver's hold log would be overwritten by the stage's copy of the state.
 
 ### stage-carry
 
 A stage passes data to its own next step within one sweep through `carry` (#179), JSON-safe and never saved: the review carries its reviewers' raw blocking findings to the aggregate step, which numbers them itself if the aggregator fails. Rejected: a temporary key in the issue's state, which would leak into the saved state and the trace.
+
+### sweep-driver
+
+The whole sweep is one strict-TS driver, `startSweep` in `src/workflow/sweep.ts` (#190). It owns the sweep's state: the claimed issue, the launch sequence, the spawn count, the queued stops and how often each stage has begun. Its interface is `next(raw)`, which takes the raw results of the last batch and returns the next non-empty batch of launch specs, or none once the sweep is finished, and `summary()`. `workflow.js` is only the loop that awaits each batch, since only the sandboxed body may await. The sweep's id and clock come from the body's `Date`, so a fixed clock still fixes the trace. Rejected: an entry stage typed as a `StageMachine`, with the item, sequence, outbox and spawn counting left in `workflow.js`, which would have left the sweep's own state untyped, and needed an issue before the sweep op had named one.
 
 ### security-review
 
