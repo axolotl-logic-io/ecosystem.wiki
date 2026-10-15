@@ -5,7 +5,7 @@ A pi-subagents workflow that turns GitHub issues from the users on its config's 
 | Path | What it is |
 |---|---|
 | `workflow.js` | The sweep. Runs in the pi-subagents sandbox and uses no model tokens itself. |
-| `ops.mjs` | The only code that runs `git` and `gh` or reads tokens. Called through the `issue-pipeline-ops` agent. |
+| `ops.mjs` | The only code that runs `git` and `gh` or reads tokens. Called through the `issue-pipeline-ops` agent. Built into one file from `apps/issue-pipeline/src/ops.mjs`, the CLI, and the strict-TS modules it imports from `src/*.ts` (#166). |
 | `repos/<owner>__<repo>.json` | Per-repo config. `repos/example.json` lists every field. |
 | `secrets/` | Optional token files, one per repo (create it, `chmod 700`). Without one, `gh`'s own login is used. |
 | `$PI_CODING_AGENT_DIR/agents/issue-pipeline/` | The four agents: `issue-pipeline-ops` (command runner), `issue-pipeline-reader` (read-only), `issue-pipeline-specifier` (read-only plus web search), `issue-pipeline-writer`. |
@@ -61,7 +61,7 @@ For more lanes, open more pi sessions and run `/pipeline-start` in each. They ca
 
 ## Claims
 
-A lane takes a new issue like this (`raceForClaim` in `ops.mjs`):
+A lane takes a new issue like this (`raceForClaim` in `src/claims.ts`):
 
 1. The sweep lists up to `claimCandidates` (default 5) waiting issues, oldest first, skipping issues another lane holds.
 2. The lane posts a claim comment on the first candidate (`<!-- agent-pipeline:claim lane=<lane> sweep=<sweep> -->`) and adds `agent:working`.
@@ -102,7 +102,7 @@ printf 'BEGIN_OPS_REQUEST\n{"op":"verify","config":"/tmp/cfg.json","number":7}\n
 
 ## Stops
 
-A stop means the issue failed a control: a limit or check it didn't pass. The issue and its PR get `agent:stopped-<control>` and a signed coordinator comment naming the control, what it checks, the reason, details and how to resume. [Agent labels](Agent-Labels) lists every label, what triggers it and what to do. The controls are the `STOPS` table in `ops.mjs`; a new stop reason in `workflow.js` needs a matching row there and on [Agent labels](Agent-Labels).
+A stop means the issue failed a control: a limit or check it didn't pass. The issue and its PR get `agent:stopped-<control>` and a signed coordinator comment naming the control, what it checks, the reason, details and how to resume. [Agent labels](Agent-Labels) lists every label, what triggers it and what to do. The controls are the `STOPS` table in `src/stops.ts`; a new stop reason in `workflow.js` needs a matching row there and on [Agent labels](Agent-Labels).
 
 ## Security review
 

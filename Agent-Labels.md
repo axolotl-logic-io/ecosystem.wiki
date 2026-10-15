@@ -1,4 +1,4 @@
-These are the labels the [issue pipeline](Issue-Pipeline) uses. `ops.mjs` creates these labels on each repo it runs on (`ensureLabels`). It puts them on issues and their PRs. The status labels are in its `LABELS` table and the stop labels in its `STOPS` table. When either table changes, update this page.
+These are the labels the [issue pipeline](Issue-Pipeline) uses. `ops.mjs` creates these labels on each repo it runs on (`ensureLabels`). It puts them on issues and their PRs. The status labels are in the `LABELS` table (`apps/issue-pipeline/src/labels.ts`) and the stop labels in the `STOPS` table (`src/stops.ts`); `test/labels.test.mjs` pins their exact text, so a change to either updates that test too. When either table changes, update this page.
 
 ## Status labels
 
@@ -63,4 +63,4 @@ If you judge a finding wrong, merge the PR by hand. The next merge step treats a
 
 ## How stops get their label
 
-The workflow sends `ops.mjs` a free-text reason, and for security stops a category too. `ops.mjs` uses the category when given, and otherwise takes the first `STOPS` row whose pattern matches the reason. `agent:stopped-error` catches everything else. A new stop reason in `workflow.js` needs a matching row in `STOPS`, on this page, and on GitHub (`ensureLabels` creates missing labels on the next stop).
+The workflow sends `ops.mjs` a free-text reason, and for security stops a category too. `ops.mjs` uses the category when given, and otherwise takes the first `STOPS` row (`stopFor`) whose pattern matches the reason. `agent:stopped-error` catches everything else. A new stop reason in `workflow.js` needs a matching row in `STOPS`, on this page, and on GitHub (`ensureLabels` creates missing labels on the next stop).
