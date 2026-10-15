@@ -6,7 +6,7 @@ These are the labels the [issue pipeline](Issue-Pipeline) uses. `ops.mjs` create
 |---|---|---|
 | (no `agent:` label) | The issue is queued. Each lane takes the oldest waiting issue, one at a time. | Nothing. Close the issue to keep the pipeline off it. |
 | `agent:working` | A lane has claimed the issue, or is racing other lanes for it (see the claim comments and [Claims](Running-the-Issue-Pipeline#claims)). Its stage and lease are in the state comment on the issue. | Nothing. Don't push to its branch while it works. |
-| `agent:needs-info` | Triage posted questions it needs answered before work can start. | Answer on the issue. A reply from an allowed user (`allowedUsers`) puts it back in the queue. |
+| `agent:needs-info` | Triage posted questions it needs answered before work can start. | Answer on the issue. A reply from an allowed user (`allowedUsers`) puts it back in the queue. If the PR's branch already holds work, the answered issue goes to review with every limit reset; otherwise it goes back through triage. |
 | `agent:split` | Triage split the issue into 2 to 5 sub-issues. The pipeline closes the parent once every sub-issue merges. | Nothing. Each sub-issue is worked on separately. |
 | `agent:merged` | The pipeline merged the PR (or found it merged) and finished its cleanup. | Nothing. |
 
@@ -14,7 +14,7 @@ These are the labels the [issue pipeline](Issue-Pipeline) uses. `ops.mjs` create
 
 A stop means the issue failed a control: a limit or check it didn't pass. The issue and its PR get `agent:stopped-<control>`. Each stop also posts a coordinator comment on both, naming the control, what it checks, the reason, details, and how to resume. Sweeps leave a stopped issue alone.
 
-**To resume any stop**, do what the comment says, then remove the label. You may push to the branch first. The next sweep starts a fresh attempt with fresh limits and reviews what is on the branch, except after a `budget` stop with nobody's push since: then it continues at the stage that stopped, with a fresh budget. To run it right away, see [Run one issue now](Running-the-Issue-Pipeline#run-one-issue-now).
+**To resume any stop**, do what the comment says, then remove the label. You may push to the branch first. The next sweep finds the issue's open PR by its branch name (`agent/issue-<n>`). If the branch holds work, it continues from that branch at review with every limit reset, the token budget included; if nobody pushed since the last review and no blocking finding is open, the review stands and it goes straight to rebase and verify. The plan and spec carry over. With no open PR, or only the draft PR's empty start commit, it goes back to triage and the implementer builds on the branch as it is (Autumn, 2026-10-15). To run it right away, see [Run one issue now](Running-the-Issue-Pipeline#run-one-issue-now).
 
 ### Security stops
 
@@ -33,7 +33,7 @@ If you judge a finding wrong, merge the PR by hand. The next merge step treats a
 
 | Label | Control | What you do |
 |---|---|---|
-| `agent:stopped-budget` | The next session would take the issue past `issueTokenBudget` (1M tokens). Each sub-issue has its own budget. | Remove the label to continue, or narrow or split the issue first. If nobody pushed to the branch, the next sweep continues at the stage that stopped (for example the security review) with the full budget again; after a push it starts a fresh attempt. |
+| `agent:stopped-budget` | The next session would take the issue past `issueTokenBudget` (1M tokens). Each sub-issue has its own budget. | Remove the label to continue, or narrow or split the issue first. The next sweep continues from the branch with the full budget again. |
 | `agent:stopped-review-rounds` | Blocking review findings were still open after `maxFixRounds` (2) fix rounds. | Fix or answer the findings listed in the comment. |
 | `agent:stopped-fix-loop` | A fixed review finding came back, so the fixes are undoing each other. | Decide which way the code should go, and say so on the issue or push it. |
 | `agent:stopped-check-fixes` | Checks still failed after `maxCiFixes` (2) check-fix attempts. | Fix the failing check. |
