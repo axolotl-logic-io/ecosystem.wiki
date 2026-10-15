@@ -4,7 +4,7 @@ This page holds its goal, rules and design decisions. "(Autumn, date)" marks a d
 
 ## Goal
 
-A reusable pi-subagents workflow that watches a repo's GitHub issues and, on its own, takes each allowed user's issue through branch, PR, agent review, fixes, verification and merge. It works on any repo that has a config file. The code lives outside this repo, in `$ISSUE_PIPELINE_ROOT` (default `~/.pi/agent/issue-pipeline`) and `$PI_CODING_AGENT_DIR/agents/issue-pipeline/` (`$PI_CODING_AGENT_DIR` defaults to `~/.pi/agent`).
+A reusable pi-subagents workflow that watches a repo's GitHub issues and, on its own, takes each allowed user's issue through branch, PR, agent review, fixes, verification and merge. It works on any repo that has a config file. The code lives in `apps/issue-pipeline/` and runs from an installed copy in `$ISSUE_PIPELINE_ROOT` (default `~/.pi/agent/issue-pipeline`) and `$PI_CODING_AGENT_DIR/agents/issue-pipeline/` (`$PI_CODING_AGENT_DIR` defaults to `~/.pi/agent`); see `installed-not-merged`.
 
 ## Rules
 
@@ -131,7 +131,11 @@ Autumn (2026-10-13): project docs live in the repo's GitHub wiki, not in `docs/`
 
 ### per-repo-config-kept-local
 
-Each repo's config is a JSON file on the Mac, outside the target repo, so collaborators and agents can't change the rules used to check their own work. It names the repo, base branch, the account and its optional token file, commands, glob lists, lockfile and migration commands, limits, and model and budget overrides.
+Each repo's config is a JSON file on the Mac, outside the target repo and never installed from `apps/issue-pipeline/` (only `repos/example.json` is), so collaborators and agents can't change the rules used to check their own work. It names the repo, base branch, the account and its optional token file, commands, glob lists, lockfile and migration commands, limits, and model and budget overrides.
+
+### installed-not-merged
+
+Autumn (2026-10-15) chose moving the pipeline's code, agents and prompts into `apps/issue-pipeline/` over a local git repo outside project-buddy, so changes get review and tests as well as history (#160, PR #161). The pipeline runs from an installed copy, which changes only when the operator runs `mise //apps/issue-pipeline:install` from a checkout of a merged commit, never when a PR merges, so an agent's PR can't change the code that checks its own work. The install refuses uncommitted changes and the pipeline's own worktrees, backs up each file it replaces, fills in the local paths in the agents and prompts, and records the commit in `INSTALLED.json`. Rejected with the move: running the pipeline straight from a checkout that follows `integration`, since a merged change, possibly the pipeline's own, would then run on the next sweep with no human step.
 
 ### base-branch-may-differ-from-default
 

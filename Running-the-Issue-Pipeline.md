@@ -1,4 +1,4 @@
-A pi-subagents workflow that turns GitHub issues from the users on its config's `allowedUsers` list into merged pull requests. Each run is one sweep: it claims one issue, the oldest waiting, and takes it as far as it can. A lane is one pi session running the sweep on a schedule (see [Schedules](#schedules)). Each lane works on one issue at a time, so the number of issues in progress is the number of lanes; no setting caps it. Lanes race for issues with claim comments on GitHub (see [Claims](#claims)). Its goal, rules and design decisions are on the [Issue pipeline](Issue-Pipeline) page, and its labels on [Agent labels](Agent-Labels). Paths below are relative to `$ISSUE_PIPELINE_ROOT` (default `$ISSUE_PIPELINE_ROOT`) unless they start with `$PI_CODING_AGENT_DIR` (default `~/.pi/agent`).
+A pi-subagents workflow that turns GitHub issues from the users on its config's `allowedUsers` list into merged pull requests. Each run is one sweep: it claims one issue, the oldest waiting, and takes it as far as it can. A lane is one pi session running the sweep on a schedule (see [Schedules](#schedules)). Each lane works on one issue at a time, so the number of issues in progress is the number of lanes; no setting caps it. Lanes race for issues with claim comments on GitHub (see [Claims](#claims)). Its goal, rules and design decisions are on the [Issue pipeline](Issue-Pipeline) page, and its labels on [Agent labels](Agent-Labels). The code lives in the repo's `apps/issue-pipeline/` and runs from the copy that `mise //apps/issue-pipeline:install` puts in `$ISSUE_PIPELINE_ROOT` (see [Change the pipeline](#change-the-pipeline)). Paths below are relative to `$ISSUE_PIPELINE_ROOT` (default `~/.pi/agent/issue-pipeline`) unless they start with `$PI_CODING_AGENT_DIR` (default `~/.pi/agent`).
 
 ## Files
 
@@ -9,6 +9,7 @@ A pi-subagents workflow that turns GitHub issues from the users on its config's 
 | `repos/<owner>__<repo>.json` | Per-repo config. `repos/example.json` lists every field. |
 | `secrets/` | Optional token files, one per repo (create it, `chmod 700`). Without one, `gh`'s own login is used. |
 | `$PI_CODING_AGENT_DIR/agents/issue-pipeline/` | The four agents: `issue-pipeline-ops` (command runner), `issue-pipeline-reader` (read-only), `issue-pipeline-specifier` (read-only plus web search), `issue-pipeline-writer`. |
+| `INSTALLED.json` | The commit and time of the last install. |
 | `clones/`, `work/`, `runs/` | Created by `ops.mjs`: one clone per repo (and one of its wiki), one worktree per issue, and per-issue logs, diffs and handoffs. Disposable. |
 
 ## Set up a repo
@@ -86,6 +87,10 @@ Schedules copy the script when created. After editing `workflow.js`, run `/pipel
 | Merge into a branch other than the default | Set `baseBranch` in the repo config and retarget the open PRs with `gh pr edit <n> --base <branch>`. The pipeline closes each issue after its PR merges, since GitHub doesn't for a non-default base. project-buddy uses `integration`; `scripts/deploy.sh` moves `main`. The next sweep reads it. |
 | Keep the pipeline off a kind of issue | List its labels in `skipLabels` in the repo config. project-buddy skips `deploy`, its deploy tickets. The next sweep reads it. |
 | See why it stopped | Read the comment it posted, then `runs/<owner>__<repo>/issue-<n>/` for logs and diffs. |
+
+## Change the pipeline
+
+Change `apps/issue-pipeline/` through a PR into `integration`, like any code; `mise //apps/issue-pipeline:check` runs its tests. Merging changes nothing that runs. To run it, check out the merged commit and run `mise //apps/issue-pipeline:install:dry-run`, then `mise //apps/issue-pipeline:install`, between sweeps or with the lanes paused (`/pipeline-pause`). Each op reads `ops.mjs` fresh, but a schedule keeps the `workflow.js` text it was created with, so recreate the lanes after a change to `workflow.js`. The install backs up each file it replaces to `$ISSUE_PIPELINE_ROOT-backups/<timestamp>-install/`; to roll back, install an older commit or copy the backup back. Don't edit the installed files: the next install overwrites them. Per-repo configs, setup and teardown scripts and `secrets/` are local and are edited in place.
 
 ## Test `ops.mjs` without GitHub
 
