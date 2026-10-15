@@ -119,6 +119,19 @@ printf 'BEGIN_OPS_REQUEST\n{"op":"verify","config":"/tmp/cfg.json","number":7}\n
 
 A stop means the issue failed a control: a limit or check it didn't pass. The issue and its PR get `agent:stopped-<control>` and a signed coordinator comment naming the control, what it checks, the reason, details and how to resume. [Agent labels](Agent-Labels) lists every label, what triggers it and what to do. The controls are the `STOPS` table in `src/stops.ts`; a new stop reason in `workflow.js` needs a matching row there and on [Agent labels](Agent-Labels).
 
+## Network errors and the pipeline's own pushes
+
+A network outage doesn't stop an issue (#204). When one of these ops fails with a network error, the stage ends for the sweep with the issue still at it, and the next sweep runs the stage again:
+
+- `prepare-review` at the start of acceptance and of the security review
+- `sync-base` in sync
+- `verify` and `ci-status` in checks
+- `merge` in merge
+
+A network error is a DNS failure (`Could not resolve host`), `error connecting to api.github.com`, `Connection timed out`, `Connection reset`, or an HTTP 502, 503 or 504 from gh or git (`isNetworkError` in `src/workflow/stages/network.ts`). The issue's log gets `deferred: network error during <op>; will retry next sweep`, and the deferral charges no tokens: acceptance and the security review charge their session only once the diff is ready. Every other op error still stops the issue as before, and so does a network error in any other op, such as `prepare-review` in a review round, `push` in a fix, `finish-sync` or `open-pr`, where a paid session has already run.
+
+Every op that pushes the PR branch (`start-pr`, `open-pr`, `push`, `sync-base` and `finish-sync`) first records the head it is pushing in `runs/<slug>/issue-N/pushed.json`, as `{ "sha", "op", "at" }`, replacing the last record. A `sync-base` whose push fails puts the worktree back at its head before the rebase. If a push lands but the state save after it fails, the next claim finds the branch's head differs from the saved one. When that head equals the record, the claim adopts it: it sets the head, clears the passed head, logs `adopted the pipeline's own push <sha8>; its state save had failed` and continues at sync, so the head goes through checks, acceptance and the security review again. Any other head, or a missing or unreadable record, still stops the issue with `agent:stopped-branch-changed`. The record is kept only on the machine that pushed, so a lane on another machine still stops (see [Agent labels](Agent-Labels)).
+
 ## Security review
 
 No file is off limits: agents may edit CI workflows, auth, dependencies, migrations and config when the issue needs it, and no prompt or reviewer judges a change by the kind of file it touches. The only content-based check is the security review, the last review round. After acceptance passes, a security reviewer reads the full final diff and reports only changes that would harm users (`user-harm`), violate their rights (`rights`), cause financial harm to users or the operator (`financial-harm`), or introduce a risk of abuse (`abuse-risk`). Its findings go through the usual fix rounds with fresh round counts; the fixed branch then goes back through sync, checks, acceptance and the security review. A security finding still open when the fix rounds run out, or found again after `maxFixRounds` security reviews, stops the issue with `agent:stopped-<category>`.
