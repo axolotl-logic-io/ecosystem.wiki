@@ -70,3 +70,4 @@ Each section below has its own page. Link to a decision as `[slug](Decisions-<Se
 - [`biome-overload-false-positive`](Decisions-Code-and-tooling#biome-overload-false-positive)
 - [`gitguardian-false-positive`](Decisions-Code-and-tooling#gitguardian-false-positive)
 - [`monorepo-layout`](Decisions-Code-and-tooling#monorepo-layout)
+- [`sandbox-ready-jobs`](Decisions-Code-and-tooling#sandbox-ready-jobs)

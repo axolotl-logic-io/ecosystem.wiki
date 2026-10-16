@@ -25,6 +25,17 @@ A reusable pi-subagents workflow that watches a repo's GitHub issues and, on its
 - To replace a schedule (needed after every `workflow.js` edit, since a schedule runs a copy), run `/pipeline-pause` in its session, delete it after its sweep-finished notice, and run `/pipeline-start` again. `ops.mjs`, configs and agents are read fresh on every step.
 - project-buddy issues: don't park an issue without stating what it waits on.
 
+## Job boundaries
+
+Each stage job declares the boundary a sandbox will later enforce ([`sandbox-ready-jobs`](Decisions-Code-and-tooling#sandbox-ready-jobs), #249). Nothing enforces it yet; only the agents' environment changes.
+
+- **Roles.** A stage job runs as one of three roles (`src/job/roles.ts`): `reader` for triage, spec, review, accept and security; `writer` for implement, fix, open-pr, sync (its conflict resolver writes) and checks (its CI fixer writes); `merger` for merge.
+- **Sessions.** A model session runs as `writer` when its agent is `issue-pipeline-writer` (implement, fix, the conflict resolver and the CI fixer), and as `reader` otherwise, including the re-reviewers in fix and the check-fix reviewers in checks. No session runs as `merger`, since the merge stage launches only the `merge` op, so no model holds merge credentials.
+- **Credentials.** Each `pi --mode rpc` gets the job's environment less `GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN`, `GITHUB_ENTERPRISE_TOKEN` and every variable a role's `jobRoles.<role>.tokenEnv` names. A writer or merger whose `tokenEnv` names a set, non-empty variable gets its value as `GH_TOKEN`; a reader never gets a token. An unset `tokenEnv` variable means no token, not an error.
+- **Ops** (`ops.mjs`) keep the job's full environment.
+- **Network.** Each role has a list of hosts, recorded only: reader `api.anthropic.com`; writer `api.anthropic.com` and `registry.npmjs.org`; merger `api.github.com`. A config's `jobRoles.<role>.network` replaces a role's list.
+- **`--print-boundary`** prints a stage job's `role`, `checkout` (today's shared `issue-N` worktree), `env` (the sorted names, never values, of the env its role's sessions get) and `network` as one JSON line, and starts nothing.
+
 ## Design
 
 ### allow-listed-input
@@ -171,4 +182,4 @@ Autumn (2026-10-13): drop every "don't edit because of what it is" rule, and sto
 
 ### credential-isolation-limit
 
-Agents with bash can still run `gh` and `git push` using Autumn's own keyring login, and `--no-verify` skips the pre-push hook. The pre-push hook and prompts only guard against accidents. Real isolation needs the pipeline to run as a separate macOS user, or in a container, with no GitHub credentials besides the token file. With one account that may be Autumn's own, an agent that misuses `gh` acts with her full access, not a bot's narrower one.
+Agents no longer inherit GitHub tokens through their environment: each session's env drops gh's token variables, and only a writer gets the token its role's config names (#249, `## Job boundaries`). Agents with bash can still run `gh` and `git push` using Autumn's own keyring login, and `--no-verify` skips the pre-push hook. The pre-push hook and prompts only guard against accidents. Real isolation needs the pipeline to run as a separate macOS user, or in a container, with no GitHub credentials besides the token file. With one account that may be Autumn's own, an agent that misuses `gh` acts with her full access, not a bot's narrower one.

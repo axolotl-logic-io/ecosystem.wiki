@@ -173,6 +173,14 @@ node $ISSUE_PIPELINE_ROOT/job.mjs --config <…> --issue N --steer <launch key> 
 
 The job listens on the socket `job.json` names (`runs/<slug>/issue-N/job.sock`, or a hashed name in the temp folder when that path is too long for a socket) and passes the message to pi as an RPC `steer`. The command exits 0 when pi accepted it, and 1 with the reason when there is no running job, the key is not a live session, or pi refused.
 
+**Boundary.** Print what a stage job would run with, starting nothing (no claim, ops, pi, `job.json` or socket):
+
+```
+node $ISSUE_PIPELINE_ROOT/job.mjs --config <…> --issue N --stage <stage> --print-boundary
+```
+
+It prints one JSON line, `{"role","checkout","env","network"}`, where `env` lists the names, never the values, of the environment its role's sessions get, and exits 0. It can't be combined with `--steer`. The repo config's optional `jobRoles` key sets each role's (`reader`, `writer`, `merger`) `tokenEnv`, the job variable whose value that role's sessions get as `GH_TOKEN`, and `network`, the hosts it may reach (recorded only), for example `"jobRoles": {"writer": {"tokenEnv": "PIPELINE_WRITER_TOKEN"}}`. A malformed `jobRoles` fails the job with exit 1. See [Job boundaries](Issue-Pipeline#job-boundaries).
+
 ## Rebase conflicts
 
 When rebasing onto the base branch conflicts, `sync-base` leaves the rebase stopped in the worktree and a writer (the conflict resolver) finishes it, keeping both sides' intent, then runs the type check and the touched unit tests. `finish-sync` checks that the rebase finished on the current base with no conflict markers left, and pushes. The resolved head then goes through every check again, and acceptance reads the final diff; it is not re-reviewed. Conflicts don't stop the issue on their own: when sides contradict, the resolver keeps what the base now does and re-applies the branch's change on top, and if it can't finish the rebase at all, a fresh resolver tries next sweep. Only `maxConflictFixes` (default 2; project-buddy 100) and `rebaseTokenBudget` bound it. The resolver, and every session of the re-checks after a rebase the merge stage asked for (check fixes, acceptance and the security review), are charged to `rebaseTokenBudget` (default 500000), not to `issueTokenBudget`, and that allowance resets when the issue merges or restarts (#201). A resolver that doesn't fit it stops the issue with `agent:stopped-budget`; only used-up attempts or a rejected resolution stop it with `agent:stopped-conflict`. A PR someone merged by hand is treated as merged at the next merge step.
