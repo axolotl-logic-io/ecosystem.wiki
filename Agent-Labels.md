@@ -59,6 +59,7 @@ If you judge a finding wrong, merge the PR by hand. The next merge step treats a
 | `agent:stopped-no-ci` | `requireCi` is set and the PR has no required CI checks. | Add required checks, or turn off `requireCi`. |
 | `agent:stopped-push-rejected` | GitHub rejected a push of the PR branch, for example a workflow file pushed without the token's `workflow` scope. In a fix round or a CI fix, a push op that fails before git pushes (for example, `ops.mjs` couldn't read its request) is retried once in the same sweep, and a second such failure stops as `agent:stopped-error` (#263). | Fix the cause the comment names, such as `gh auth refresh -h github.com -s workflow`. |
 | `agent:stopped-merge-refused` | GitHub refused the merge, for example because of branch protection. | Fix the cause, or merge by hand. |
+| `agent:stopped-job` | The issue's stage job died with no outcome (or after the orchestrator stopped it for silence) once more after the orchestrator's watchdog had restarted it `maxResumes` (2) times for that stage (#235). | Read the job's `runs/<owner>__<repo>/issue-<n>/job.log` and session logs, fix the cause, then remove the label; the restarts count from zero again. |
 | `agent:stopped-error` | A pipeline step or agent session failed. | Read the error and the run's logs under `runs/<owner>__<repo>/issue-<n>/`. |
 
 ## How stops get their label
