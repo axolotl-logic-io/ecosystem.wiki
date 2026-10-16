@@ -87,14 +87,14 @@ Every session's tokens and context are logged when it finishes, so the points wh
 
 - **Where:** one usage comment per issue, signed by the pipeline account and edited in place, found by its marker `<!-- issue-pipeline:<issue>:usage -->` (Axlog, 2026-10-16: public is fine, with nothing sensitive or personal in it). The records sit inside an HTML comment as JSON lines, under one visible line: "Issue pipeline usage records (hidden; see the wiki)". Editing doesn't notify the issue's subscribers, and the log lives on GitHub, so it works from any machine.
 - **Size:** a comment holds 65,536 characters, roughly 100 to 200 records. When the next record wouldn't fit, the runner starts a new comment with the marker `usage-2`, then `usage-3`, and so on.
-- **Writes:** the runner reads the comment, appends and edits it. Only the job holding the issue's lease writes, and the runner writes one record at a time, so writes never race. A failed write is retried once, then logged and dropped: usage is never worth stopping an issue.
+- **Writes:** the runner sends each record line to the ops `usage` op, since only the ops CLI runs gh; the op reads the comment, appends the line and edits it, or posts the next comment when it is full. Only the job holding the issue's lease writes, and the runner writes one record at a time, so writes never race. A failed write is retried once, then logged and dropped: usage is never worth stopping an issue.
 - **When:** the runner appends one `session` record whenever a session ends: a reply, a handoff, a context steer or stop, an error, or an abort on SIGTERM. A killed job writes nothing for its unfinished sessions. Their tokens still count in the issue's budget, and those records are accepted as lost.
 - **Public, so nothing sensitive or personal:** `usageRecord` builds every record from an allow-list of fields, and:
   - holds only numbers, booleans, timestamps and names from fixed sets: roles, stages, machine states, session names, agents, model ids, tool names, the end kinds and reply decisions;
   - never holds the text of prompts, tasks, replies, summaries, tool calls or tool output, nor error messages, which can quote code, paths or secrets;
   - names input files only by their path in the repo or wiki, or by their run-dir file name (`issue.md`, `spec.md`), never by an absolute path, so no user name or machine layout appears;
   - holds no host name, user name, process id, lane or pi session id. The job id is a random id.
-  The serializer refuses a string that matches none of these, and refuses `-->`, so a record can't break out of the HTML comment.
+  The serializer refuses a string that matches none of these, and refuses `-->`, so a record can't break out of the HTML comment. State, session, agent, model and tool names must match `^[A-Za-z0-9][\w.:-]{0,99}$`; a tool name that doesn't is counted under `other`.
 - **A `session` record:**
 
 ```ts
@@ -117,10 +117,11 @@ Every session's tokens and context are logged when it finishes, so the points wh
     first: number;         // the first turn's context: what the session loads before doing anything
     peak: number;
     atFinish: number;      // the last turn's context
-    soft: number; hard: number; window: number; // the limits and the model's window
+    soft: number; hard: number; // the limits
+    window: number | null;  // the model's window; null until a module knows it
     steered: boolean;      // passed `soft`
   };
-  task: { chars: number; files: Record<string, number> }; // the task's size, and each input file's, in bytes, keyed by repo path or run-dir name
+  task: { chars: number; files: Record<string, number> }; // the task's size, and each input file's, in bytes, keyed by repo path or run-dir name; `files` is {} until roles name their input files
   tools: Record<string, { calls: number; outputChars: number }>; // per tool, from tool_execution_end
   largestToolOutput: { tool: string; chars: number } | null;
 }
@@ -129,8 +130,8 @@ Every session's tokens and context are logged when it finishes, so the points wh
 - **A `job` record,** appended to the same comment when a job ends: the issue, the role, the stages it went through, its outcome, its seconds, the sum of its sessions' tokens, and the issue's token total so far, against its budget.
 - **Context at a turn** is measured as `contextLimits` measures it today (`context-watch.ts`): one assistant message's input, cache-read and cache-write tokens.
 
-**Finding bloat:** `node report.mjs usage [--since <date>] [--role <role>] [--issue <n>]` lists the repo's issue comments changed since the date (`GET /repos/{owner}/{repo}/issues/comments?since=`, 100 per page), keeps the pipeline account's comments with a usage marker, parses their records, and prints, by script:
-- per role, state and model: count, and the median, 90th percentile and maximum of `context.first`, `context.peak` and total tokens;
+**Finding bloat:** `node report.mjs usage --config <path> [--since <date>] [--role <role>] [--issue <n>]` lists the repo's issue comments changed since the date (`GET /repos/{owner}/{repo}/issues/comments?since=`, 100 per page), keeps the pipeline account's comments with a usage marker, parses their records, drops those whose `at` is before `--since`, and prints, by script:
+- per role, state and model: count, and the median, 90th percentile and maximum of `context.first`, `context.peak` and total tokens, by nearest rank (the value at index ⌈p·n⌉−1 of the sorted values);
 - sessions flagged, each with its reason:
   - `context.first` above `usageFlags.firstContext` (default 40,000): the task, the prompts or the input files are heavy before any work;
   - `context.peak` past `soft`;
@@ -216,8 +217,8 @@ The flag thresholds are in the config under `usageFlags`. They only label the re
 | `pipeline_commit` tool | pi extension tool | new, `pipeline-commit.mjs` | proposed |
 | the job's push request over the control socket | socket message | `src/job/control.ts` | proposed |
 | `job.json` steps and pushes | file | `src/job/status.ts` | steps built; pushes proposed |
-| the usage comment, and `usageRecord(launch, context)` building a record from a finished launch | GitHub comment and pure function | new, `src/job/usage-log.ts` | proposed |
-| `report.mjs usage` | CLI over the usage comments | new, `src/report/usage.ts` | proposed |
+| the usage comment, and `usageRecord(launch, context)` building a record from a finished launch | GitHub comment and pure function | new, `src/job/usage-log.ts`, with the comment in `src/job/usage-comment.ts` and the write in the ops `usage` op (`src/ops/usage.ts`) | built |
+| `report.mjs usage` | CLI over the usage comments | new, `src/report.ts` and `src/report/usage.ts` | built |
 | each role's `locate(durable) → state` | pure function over the issue's state, GitHub and the remotes' heads | new, in each role's module | proposed |
 | each op's check before it acts | ops replies | `src/ops/*` | proposed |
 | ops replies | CLI and functions | `ops.mjs`, `src/ops/*` | today, unchanged |

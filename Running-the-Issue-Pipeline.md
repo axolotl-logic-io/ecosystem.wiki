@@ -6,6 +6,7 @@ A pi-subagents workflow that turns GitHub issues from the users on its config's 
 |---|---|
 | `workflow.js` | The sweep. Runs in the pi-subagents sandbox and uses no model tokens itself. |
 | `ops.mjs` | The only code that runs `git` and `gh` or reads tokens. Called through the `issue-pipeline-ops` agent. Built into one file from `apps/issue-pipeline/src/ops.ts`, the CLI entry, and the strict-TS modules it imports from `src/**/*.ts` (#166; the ops in `src/ops/`, #186; the entry itself, #187). |
+| `report.mjs` | The reports (#302): `node report.mjs usage --config <path>` prints what the usage log says about how roles spend context. See [Usage report](#usage-report). Built into one file from `apps/issue-pipeline/src/report.ts` and `src/report/`. |
 | `repos/<owner>__<repo>.json` | Per-repo config. `repos/example.json` lists every field. |
 | `secrets/` | Optional token files, one per repo (create it, `chmod 700`). Without one, `gh`'s own login is used. |
 | `$PI_CODING_AGENT_DIR/agents/issue-pipeline/` | The four agents: `issue-pipeline-ops` (command runner), `issue-pipeline-reader` (read-only), `issue-pipeline-specifier` (read-only plus web search), `issue-pipeline-writer`. |
@@ -251,6 +252,22 @@ What the watchdog remembers between ticks (restart counts, steers, the jobs it s
 **The log.** Every decision is one JSON line in `runs/<slug>/orchestrator.log`: `{"at","issue","stage","action","reason"}`, with `action` `started` (reason `free`, or `merge-first` for a merge) or `held`, with one of `global-cap`, `stage-cap`, `rate-limit`, `files-overlap:#M`, `merge-order:#M`, `after:#M` (the issue comes after open #M), `after:#M:stopped` (its prerequisite #M is stopped), `after:#M:closed-unmerged` (the issue it is stacked on was closed without merging), `stacked-on:#M` (a stacked issue's merge waits for open #M) or `lane:<lane>` (another lane holds a live lease on it). The watchdog's actions are lines of the same form: `resumed` (reason `dead`), `stopped` (reason `max-resumes` or `budget`), `steered` and `killed` (reason `silent:<launch key>`), `killed` (reason `budget:<launch key>`), `steered` (reason `failures:<launch key>`) and `escalated` (reason `unexpected-stop`, `acceptance-fail` or `needs-info`). The escalation agent's lines are `recommended` (reason `steer`, `resume`, `stop:<code>` or `none`) and `agent-failed` (reason `no-definition`, `timed-out`, `failed` or `bad-reply`), and, with acting on, `steered` (reason `agent:<launch key>`), `resumed` (reason `agent`), `stopped` (reason `agent:<code>`) and `held` (reason `no-live-session`, `live`, `no-job` or the start gate's reason). Read it with `tail -f`, or `grep '"issue":12,'` for one issue.
 
 Lanes and `/pipeline-start` still work, and a lane's live lease holds the orchestrator off that issue (`lane:<lane>`). Run one or the other on a repo, not both, since a lane's sweep doesn't see the orchestrator's caps or file sets.
+
+## Usage report
+
+Each role session and job leaves a record in its issue's hidden usage comment (see "Usage log" in [Pipeline roles: shared](Pipeline-Roles-Shared#usage-log-proposed-log-usage-at-finish)). To see where context bloats, run:
+
+```bash
+node ~/.pi/agent/issue-pipeline/report.mjs usage --config ~/.pi/agent/issue-pipeline/repos/<owner>__<repo>.json [--since <date>] [--role <role>] [--issue <n>]
+```
+
+It reads the repo's issue comments in one paged listing (changed at or after `--since`, when given), keeps the config account's usage comments, and leaves out records from before `--since`. It prints:
+
+- per role, state and model, the session count and the median, 90th percentile and maximum of the first turn's context, the peak context and the total tokens, by nearest rank;
+- the flagged sessions, each with its reasons: `first-context` (the first turn's context passed `usageFlags.firstContext`), `past-soft` (the peak passed `soft`), `tool-output` (the largest tool output passed `usageFlags.toolOutputShare` of the peak) and `first-grew` (the first turn's context grew from the previous attempt's at the same issue and state);
+- each role's five tools with the most output.
+
+`usageFlags` in the repo config sets the thresholds (defaults: `firstContext` 40000 tokens, `toolOutputShare` 0.25, which must be above 0 and at most 1). The flags only label the report: they stop nothing. A missing `--config`, an unknown flag or a bad date, role or issue exits 1 with the reason.
 
 ## Rebase conflicts
 
