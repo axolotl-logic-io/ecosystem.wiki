@@ -52,7 +52,7 @@ State lives in a hidden comment on the issue, not on the PR, because no PR exist
 
 ### labels
 
-`agent:working`, `agent:needs-info`, `agent:split`, `agent:merged`, and the stop labels `agent:stopped-<control>` (see `stop-labels`). There is no opt-out label (`no-skip-label`). Finer stages live in the state comment. A sweep picks up unlabeled issues, `agent:needs-info` issues with a newer collaborator reply, and `agent:working` issues whose lease has expired or was released. A run named by issue number waits too: the claim of an `agent:needs-info` issue with no reply from an allowed user after the questions returns `waiting`, posting no claim comment and changing no label, and the sweep's summary reports `waiting-for-answer` until such a reply arrives (#243).
+`agent:working`, `agent:needs-info`, `agent:split`, `agent:merged`, and the stop labels `agent:stopped-<control>` (see `stop-labels`). There is no opt-out label (`no-skip-label`). Finer stages live in the state comment. A sweep picks up unlabeled issues, `agent:needs-info` issues with a newer collaborator reply, and `agent:working` issues whose lease has expired or was released. A run named by issue number waits too: the claim of an `agent:needs-info` issue with no reply from an allowed user after the questions returns `waiting`, posting no claim comment and changing no label, and the sweep's summary reports `waiting-for-answer` until such a reply arrives (#243). A run named by issue number also leaves an issue with a stop label alone, reporting it as `left-stopped`, unless launched with `takeStopped: true` (#251).
 
 ### stop-labels
 

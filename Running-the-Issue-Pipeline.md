@@ -138,7 +138,7 @@ No file is off limits: agents may edit CI workflows, auth, dependencies, migrati
 
 ## Run one issue now
 
-To take one issue right away, including a stopped one, launch one run for it:
+To take one issue right away, launch one run for it:
 
 ```
 subagent({ workflow: "$ISSUE_PIPELINE_ROOT/workflow.js", async: true,
@@ -146,6 +146,8 @@ subagent({ workflow: "$ISSUE_PIPELINE_ROOT/workflow.js", async: true,
 ```
 
 The run takes only that issue, but refuses an issue another live sweep holds.
+
+A named run, and so a pinned schedule, leaves an issue with an `agent:stopped-*` label alone: it claims nothing, and its summary reports the issue as `left-stopped`, with the label as its reason. This keeps a pin from redoing a stopped issue every interval, as it did for #236 (#251). For a deliberate one-shot on a stopped issue, add `takeStopped: true` to `args`; its claim clears the label. Removing the label resumes the issue on the next run.
 
 To run an issue only up to a stage, add `through: "<stage>"` (#210). The run begins no stage after that one, then releases the issue at its next stage with its state saved, and a later sweep continues from there. For example, `{ issue: 19, through: "spec" }` triages #19, opens its draft PR, writes its spec and stops at `implement`. The stages, in order, are `triage`, `spec`, `implement`, `open-pr`, `review`, `fix`, `sync`, `checks`, `accept`, `security` and `merge`. A pinned run doesn't check the issue's `after` marks.
 
@@ -157,7 +159,7 @@ A stage job runs one stage of one issue outside pi-subagents (#232, #233):
 node $ISSUE_PIPELINE_ROOT/job.mjs --config <repos/<owner>__<repo>.json> --issue N --stage <stage> [--lane L] [--resume]
 ```
 
-It claims #N, runs only that stage, releases the issue and prints the sweep's summary as one JSON line. Ops run the installed `ops.mjs`; each model session runs `pi --mode rpc` as its installed agent, with its JSONL in `runs/<slug>/issue-N/sessions/<launch key>.jsonl`.
+It claims #N, runs only that stage, releases the issue and prints the sweep's summary as one JSON line. A job for an issue with an `agent:stopped-*` label claims nothing and prints a summary that reports the issue as `left-stopped` (#251); remove the label first. Ops run the installed `ops.mjs`; each model session runs `pi --mode rpc` as its installed agent, with its JSONL in `runs/<slug>/issue-N/sessions/<launch key>.jsonl`.
 
 **`job.json`.** While a job runs, `runs/<slug>/issue-N/job.json` holds its `pid`, `issue`, `stage`, `lane`, `startedAt`, the steer `socket` and its `outcome` (null while it runs), and one record per launch it started: `key`, `kind` (`session` or `ops`), `pid`, `session` (the JSONL path, null for ops), `startedAt`, `lastEventAt`, `toolFailures` (consecutive failed tool calls; a success resets it), `usage` (summed from its assistant messages), `resumed` and `outcome` (null until its result goes back to the sweep, then `ok` or `failed`). The job rewrites it atomically (a temp file renamed over it) on every record a session prints and whenever a launch starts or ends. When the job ends, `outcome` is `{"kind":"finished"}`, `{"kind":"stopped","signal":…}` or `{"kind":"failed","error":…}`, with `endedAt`. A job whose file can't be written runs on and says why on stderr.
 
