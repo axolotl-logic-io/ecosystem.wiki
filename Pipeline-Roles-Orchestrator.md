@@ -55,7 +55,7 @@ Restart (proposed: `every-role-resumes`): an interrupted tick runs again from a 
 
 1. **Snapshot:** the open issues through `openIssues` and `classify`, each issue's saved state, and its `job.json`.
 2. **Ledger:** add what the jobs spent since the last tick.
-3. **Watchdog:** restart dead jobs, steer silent or failing sessions, kill and stop jobs over budget.
+3. **Watchdog:** restart dead jobs, steer silent or failing sessions, kill and stop jobs whose writer session went over budget.
 4. **Escalations:** write what the rules can't settle.
 5. **Escalation agent** (optional, read-only): recommend, and act only with `escalationAgentActs`.
 6. **Schedule:** decide which stage jobs start and why the others are held. Proposed: only for the roles chosen.
@@ -153,7 +153,7 @@ Restart (proposed: `every-role-resumes`): an interrupted tick runs again from a 
 - **Dead job:** restarted as the same stage (today with `--resume`; proposed: a plain start, since every start finds what is done), through the same start gate as a start. A held restart isn't counted. Once a stage's restarts reach `maxResumes` (default 2; proposed renamed `maxRestarts`), the issue stops with `agent:stopped-job`. A job that finished, failed or was stopped by someone else is never restarted.
 - **Silent session:** after `silentMinutes` (default 30) with no event, it is steered once. If it stays silent as long again, its job gets SIGTERM and is started again next tick, counted as a restart. Ops launches are never checked.
 - **Repeated failures:** at `failureStreak` (default 3) failures in a row of one tool, the session is steered once per streak. The steer quotes the last error in a fence it can't close, as data.
-- **Over budget:** a session whose live context passes its token budget gets SIGTERM once. After the job exits, the issue stops with `agent:stopped-budget` and is never restarted.
+- **Over budget:** a writer session (implementer, fixer, CI fixer or conflict resolver) whose live context passes its token budget gets SIGTERM once. After the job exits, the issue stops with `agent:stopped-budget` and is never restarted. Other sessions have no watchdog max: the job records their `tokenBudget` as null (Axlog, 2026-10-16).
 - What it remembers is saved only once every action of the tick is done, so a failed action is worked out again next tick.
 
 ### Escalations and the escalation agent (today)

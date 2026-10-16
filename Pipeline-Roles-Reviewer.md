@@ -216,7 +216,7 @@ The re-review and check-fix review sessions run in the implementor's machine tod
 - **Pure modules:** `src/workflow/findings.ts` (numbering, clipping, open findings, stop reasons) called directly.
 - **Built sweep:** `runWorkflow` with an issue claimed at `review` or `accept`, scripting the lens, aggregator, re-review, acceptance and security sessions. Assert with `opsRequests`, `releasedState` and `sessionAgents`.
 - **Ops CLI:** `prepare-review` with `runOps` against `ops-fixture.mjs` repos, checking the diff file's content.
-- **Stage job:** `runJob` with `--stage review`, `accept` or `security`, checking the reader boundary: no gh token in pi's env, no push on exit, and the context retry for a reader past `hard`.
+- **Stage job:** `runJob` with `--stage review`, `accept` or `security`, checking the reader boundary: no gh token in pi's env, no push on exit, and no steer or stop for a reader past `contextLimits` (Axlog, 2026-10-16).
 
 ## Test plan
 
@@ -237,7 +237,7 @@ Rows marked `step machine` test today's stages. With `role-state-machines` they 
 | Acceptance | step machine | diff before charge; pass to security; fail to fix with an acceptance finding; moved diff stops; network defers; rebase pool | `workflow-stages-finish-next.test.mjs`, `workflow-stages-accept-fix.test.mjs` |
 | Security | step machine | full diff with the rules; none to merge; finding to fix; past the rounds stops with its category; ends a re-check; rebase pool | `workflow-stages-security-next.test.mjs` |
 | Diff | ops CLI | merge base, `sinceSha`, rebased-away fallback, wiki commits, stacked branch | `sync-ops-prepare-review.test.mjs` |
-| Reader boundary | stage job | no gh token; context retry once, then fails | `job-boundary.test.mjs`, `job-context-retry.test.mjs` |
+| Reader boundary | stage job | no gh token; a reader past `soft` and `hard` is neither steered nor stopped | `job-boundary.test.mjs`, `job-context-limit.test.mjs` |
 | Role isolation (new) | lint or unit | the role's modules import nothing from the other roles' modules | none yet |
 | Kill anywhere (new) | `locate`, runner, fake `gh` | killed before and after each state and started again, the reviewer ends as an uninterrupted run, with one comment per lens and the same numbered findings | none yet |
 
