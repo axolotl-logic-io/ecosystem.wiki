@@ -4,11 +4,11 @@ Part of [Decisions](Decisions). Each decision has a name, which issues and code 
 
 ## `practices-cover-all-code`
 
-The coding practices cover all code in the Project Buddies software ecosystem, not only the project-buddy site (Autumn, 2026-10-15). That includes the site in `apps/web/`, the issue pipeline in `apps/issue-pipeline/`, the software factory's agents and prompts, and every script and tool beside them. Each decision on this page applies to all of that code unless it names the site's files or frameworks. The general rules in `CONTRIBUTING.md` (Design, Types, Lint, and test-first, flake-free tests) apply to every app. Its Product, UI, Data and Prompts sections describe the site. Code that doesn't meet the practices yet is tracked as an issue, as the issue pipeline is in #162, and isn't exempt from them.
+The coding practices cover all code in the Project Buddies software ecosystem, not only the project-buddy site (Axlog, 2026-10-15). That includes the site in `apps/web/`, the issue pipeline in `apps/issue-pipeline/`, the software factory's agents and prompts, and every script and tool beside them. Each decision on this page applies to all of that code unless it names the site's files or frameworks. The general rules in `CONTRIBUTING.md` (Design, Types, Lint, and test-first, flake-free tests) apply to every app. Its Product, UI, Data and Prompts sections describe the site. Code that doesn't meet the practices yet is tracked as an issue, as the issue pipeline is in #162, and isn't exempt from them.
 
 ## `aposd-and-strict-typing`
 
-Ousterhout's *A Philosophy of Software Design*, and the strictest available TypeScript and Biome settings (Autumn, 2026-10-10), for all code (`practices-cover-all-code`). Both are written out in `CONTRIBUTING.md`, and reviews check every change against them.
+Ousterhout's *A Philosophy of Software Design*, and the strictest available TypeScript and Biome settings (Axlog, 2026-10-10), for all code (`practices-cover-all-code`). Both are written out in `CONTRIBUTING.md`, and reviews check every change against them.
 
 ## `biome-for-lint-and-format`
 
@@ -16,28 +16,28 @@ Biome lints and formats instead of ESLint and Prettier, because `eslint-config-n
 
 ## `biome-infos-fail`
 
-Every Biome group is set to `error`, so info diagnostics also fail `npm run check`. Autumn ruled (2026-10-10) that no rule is turned off, the UI may be redesigned to satisfy the rules, and tests get no looser rules. Rules for other frameworks stay off.
+Every Biome group is set to `error`, so info diagnostics also fail `npm run check`. Axlog ruled (2026-10-10) that no rule is turned off, the UI may be redesigned to satisfy the rules, and tests get no looser rules. Rules for other frameworks stay off.
 
 ## `biome-config-authoritative`
 
-The Biome config is authoritative (Autumn, 2026-10-10): the root `biome.jsonc`, which holds the policy, and `apps/web/biome.jsonc`, which extends it with the site's scoped overrides. Where a description of the lint setup differs from it, the config wins, and reviewers don't report the difference as drift. The Astro, Svelte, React Native, Turborepo, Solid, Qwik and Vue domains stay off. A new override or `biome-ignore` still follows `best-practice-over-lint`.
+The Biome config is authoritative (Axlog, 2026-10-10): the root `biome.jsonc`, which holds the policy, and `apps/web/biome.jsonc`, which extends it with the site's scoped overrides. Where a description of the lint setup differs from it, the config wins, and reviewers don't report the difference as drift. The Astro, Svelte, React Native, Turborepo, Solid, Qwik and Vue domains stay off. A new override or `biome-ignore` still follows `best-practice-over-lint`.
 
 ## `biome-drizzle-meta-exclusion`
 
-`drizzle/meta/` stays excluded from Biome, because drizzle-kit rewrites it on every generate (Autumn, 2026-10-10).
+`drizzle/meta/` stays excluded from Biome, because drizzle-kit rewrites it on every generate (Axlog, 2026-10-10).
 
 ## `best-practice-over-lint`
 
-Autumn, 2026-10-10: "Go with the stricter option, especially if it causes a rewrite that improves the general design. Don't hack around the failing rules, design a better system. Default exports are okay, as it is the prevailing setup. Best practices overrule having a lint rule."
+Axlog, 2026-10-10: "Go with the stricter option, especially if it causes a rewrite that improves the general design. Don't hack around the failing rules, design a better system. Default exports are okay, as it is the prevailing setup. Best practices overrule having a lint rule."
 - `noDefaultExport` has a scoped override for Next's special files and the tool configs.
 - Next's Metadata API exports (`metadata`, `generateMetadata`, `viewport`) are allowed through `useComponentExportOnlyModules`' `allowExportNames` (orchestrator's reading).
-- `noNodejsModules`, `noProcessEnv` and `noConsole` are confined to the smallest platform boundaries, which alone get scoped overrides: `src/env.ts`, `error-log.ts`, CLI entry points, and the email outbox (`src/email/outbox.ts`, `e2e/outbox.ts`). Anthropic's snake_case usage keys get a `useNamingConvention` override on `src/quota/anthropic-usage.ts`, its test and `spend-meter-test-kit.ts` only. In the issue pipeline (`apps/issue-pipeline/biome.jsonc`, #166), the boundary is the CLI entry points (`install.mjs`, `build.ts`, and the ops CLI's entry `src/ops.ts`, #187) and the ops CLI's modules that run git, gh and commands or keep files on disk (`pipeline-root`, `process`, `config`, `comment-only`, `locks`, `checkouts`, `wiki`, `issue-context`, and the ops `ops/sweep` and `ops/claim`, #183), and the orchestrator's entry `src/orchestrate.ts` with its modules that spawn jobs, check pids or keep files (`orchestrator/args`, `orchestrator/snapshot`, `orchestrator/ledger` and `orchestrator/log`, #234, and `orchestrator/escalation-consult`, which keeps the escalation agent's reply schema and session folder and gives its pi the orchestrator's environment less the gh tokens, #282); its pure modules get no exception. GitHub's snake_case comment times (`created_at`, `updated_at`) get the same `useNamingConvention` override on `src/comments.ts` and on `test/fake-gh.mjs`, the fake gh that answers in that wire format (#219), only. The tests and their kits (`test/**`) and the installer (`install.mjs`) also get the pipeline's Node-API override, because they need `node:test`, `node:fs`, `child_process` and `process` (Autumn, 2026-10-15, #219).
+- `noNodejsModules`, `noProcessEnv` and `noConsole` are confined to the smallest platform boundaries, which alone get scoped overrides: `src/env.ts`, `error-log.ts`, CLI entry points, and the email outbox (`src/email/outbox.ts`, `e2e/outbox.ts`). Anthropic's snake_case usage keys get a `useNamingConvention` override on `src/quota/anthropic-usage.ts`, its test and `spend-meter-test-kit.ts` only. In the issue pipeline (`apps/issue-pipeline/biome.jsonc`, #166), the boundary is the CLI entry points (`install.mjs`, `build.ts`, and the ops CLI's entry `src/ops.ts`, #187) and the ops CLI's modules that run git, gh and commands or keep files on disk (`pipeline-root`, `process`, `config`, `comment-only`, `locks`, `checkouts`, `wiki`, `issue-context`, and the ops `ops/sweep` and `ops/claim`, #183), and the orchestrator's entry `src/orchestrate.ts` with its modules that spawn jobs, check pids or keep files (`orchestrator/args`, `orchestrator/snapshot`, `orchestrator/ledger` and `orchestrator/log`, #234, and `orchestrator/escalation-consult`, which keeps the escalation agent's reply schema and session folder and gives its pi the orchestrator's environment less the gh tokens, #282); its pure modules get no exception. GitHub's snake_case comment times (`created_at`, `updated_at`) get the same `useNamingConvention` override on `src/comments.ts` and on `test/fake-gh.mjs`, the fake gh that answers in that wire format (#219), only. The tests and their kits (`test/**`) and the installer (`install.mjs`) also get the pipeline's Node-API override, because they need `node:test`, `node:fs`, `child_process` and `process` (Axlog, 2026-10-15, #219).
 - `as const` stays on the `<SECTION>_COPY` objects in `src/ui/copy/`, as every copy module already does; everywhere else annotates the type (orchestrator, 2026-10-12). Rejected: annotating every copy section.
-- No lint dodges: no computed keys, bracket reads or `process.getBuiltinModule` to slip past a rule. A Biome bug with no supported fix goes back to Autumn.
+- No lint dodges: no computed keys, bracket reads or `process.getBuiltinModule` to slip past a rule. A Biome bug with no supported fix goes back to Axlog.
 
 ## `biome-css-class-rules`
 
-Biome's `noUndeclaredClasses` and `noUnusedClasses` follow imports, and pages escape both because nothing imports them. Roles are plain classes in layered CSS files (`page-roles.css`, `chat.css`). Autumn approved (2026-10-11) a scoped override of both rules on the root layout, the site frame it imports (header, footer, theme picker) and the global CSS files, so the layout can use Tailwind utilities.
+Biome's `noUndeclaredClasses` and `noUnusedClasses` follow imports, and pages escape both because nothing imports them. Roles are plain classes in layered CSS files (`page-roles.css`, `chat.css`). Axlog approved (2026-10-11) a scoped override of both rules on the root layout, the site frame it imports (header, footer, theme picker) and the global CSS files, so the layout can use Tailwind utilities.
 
 ## `use-cases-drive-tests`
 
@@ -55,19 +55,19 @@ Local runs use 80% of the cores as workers, 8 on a 10-core laptop: a full `npm r
 
 ## `flakes-are-failures`
 
-A flake is a failure: fix its cause or the measurement, and never rerun until it passes (Autumn). A passing repeat adds no evidence, and a diagnosis gets two hours before it goes back to Autumn.
+A flake is a failure: fix its cause or the measurement, and never rerun until it passes (Axlog). A passing repeat adds no evidence, and a diagnosis gets two hours before it goes back to Axlog.
 
 ## `biome-overload-false-positive`
 
-Biome's `noDeprecatedImports` checks imports, not calls, so it reports drizzle's `primaryKey` because one of its overloads (the variadic one) is deprecated, even where code calls the documented `primaryKey({ columns })`. Biome closed biomejs/biome#7636 as a trade-off of the rule's design, so no release will fix it (Autumn, 2026-10-14). `src/db/tables/monthly-spend.ts` calls `primaryKey({ columns })` and suppresses the rule on that one import with a `biome-ignore` that gives this reason and links the issue; `src/db/monthly-spend-table.test.ts` checks it is the only `biome-ignore` in `src/`. The rule stays on. Rejected: drizzle's undocumented `PrimaryKeyBuilder` class, turning the rule off, and waiting for a Biome release.
+Biome's `noDeprecatedImports` checks imports, not calls, so it reports drizzle's `primaryKey` because one of its overloads (the variadic one) is deprecated, even where code calls the documented `primaryKey({ columns })`. Biome closed biomejs/biome#7636 as a trade-off of the rule's design, so no release will fix it (Axlog, 2026-10-14). `src/db/tables/monthly-spend.ts` calls `primaryKey({ columns })` and suppresses the rule on that one import with a `biome-ignore` that gives this reason and links the issue; `src/db/monthly-spend-table.test.ts` checks it is the only `biome-ignore` in `src/`. The rule stays on. Rejected: drizzle's undocumented `PrimaryKeyBuilder` class, turning the rule off, and waiting for a Biome release.
 
 ## `gitguardian-false-positive`
 
-GitGuardian's `NODE_CRYPTO_TOKEN` alert on `src/auth/session-token.test.ts` is a false positive: a known-answer token signed with the in-repo test secret (Autumn). Don't rotate it, rewrite history, or derive the fixture at test time.
+GitGuardian's `NODE_CRYPTO_TOKEN` alert on `src/auth/session-token.test.ts` is a false positive: a known-answer token signed with the in-repo test secret (Axlog). Don't rotate it, rewrite history, or derive the fixture at test time.
 
 ## `monorepo-layout`
 
-The repo is a monorepo of npm workspaces, with mise monorepo tasks across the apps (Autumn, 2026-10-14). The site lives in `apps/web/` and the issue pipeline in `apps/issue-pipeline/` (#160). The root holds only the shared tooling and the top-level docs: one `package.json` that declares the `apps/*` workspaces and holds Biome and the `overrides`, the one `package-lock.json`, `mise.toml` (the monorepo root, pinning node), the Biome policy in `biome.jsonc`, `AGENTS.md`, `CONTRIBUTING.md` and the README. Each app has its own `mise.toml` with its tasks, run from anywhere as `mise //apps/web:check`, or `mise //...:check` for every app.
+The repo is a monorepo of npm workspaces, with mise monorepo tasks across the apps (Axlog, 2026-10-14). The site lives in `apps/web/` and the issue pipeline in `apps/issue-pipeline/` (#160). The root holds only the shared tooling and the top-level docs: one `package.json` that declares the `apps/*` workspaces and holds Biome and the `overrides`, the one `package-lock.json`, `mise.toml` (the monorepo root, pinning node), the Biome policy in `biome.jsonc`, `AGENTS.md`, `CONTRIBUTING.md` and the README. Each app has its own `mise.toml` with its tasks, run from anywhere as `mise //apps/web:check`, or `mise //...:check` for every app.
 
 Rejected: Turborepo, because its cache would replay the flake gate's second e2e run, its hashes miss the test database and `.env.test`, fresh pipeline worktrees never hit the cache, and two packages gain nothing from its task graph. Nx and moon, which are built for many projects and languages and have the same caching concern. Bazel, Buck2 and Pants, which need BUILD files per target and a build engineer to maintain them.
 

@@ -5,20 +5,20 @@ Copied as it stood on 2026-10-12 from the [Blender AI tutor](Blender-AI-Tutor) p
 ## How the build runs
 
 - **The orchestrator only updates this plan, the retrospective log and the briefs, and delegates.** Short-lived subagents do all implementation, tests, merges, migrations, deploys and reviews. The orchestrator briefs them, reads their reports and records the results here. This plan holds all the state, so record results here before moving on. A session may be compacted (`/compact`) or reset (`/new`) at any time when no async workflow is running; while one runs, only compact, because a new session can't receive its results or steer it. A new session starts by reading this plan, the retrospective log and the stage's briefs.
-- **Autumn decides** (Autumn, 2026-10-12, replacing autonomous mode). The orchestrator doesn't decide questions for her and doesn't start work on its own.
+- **Axlog decides** (Axlog, 2026-10-12, replacing autonomous mode). The orchestrator doesn't decide questions for her and doesn't start work on its own.
   - **Questions:** design choices, lanes' out-of-path requests, failed gates and rule conflicts go to her in full: context, options and a recommendation. Work that depends on the answer waits, and the question is listed under Blocked.
   - **Starting work:** a round, workflow, deploy or stage starts only when she says so.
   - **Production data may be lost** (no one uses the site yet). Schema changes go only through migrations.
-  - **Marking decisions:** Autumn's rulings are marked "(Autumn, <date>)", with the options she rejected. Earlier rulings marked "(orchestrator, <date>; Autumn can reverse)" stand until she reverses them.
-- **Retrospective between stages** (Autumn, 2026-10-12): after each stage's cleanup and before the next briefs, write a retrospective to [Retrospectives](Retrospectives) (newest first): what cost time, the code that changed again (refactoring candidates), rule changes (removed, modified, added, aiming for balance), queued refactors, and the orchestrator's decisions. Apply its rule changes here and in the next briefs.
+  - **Marking decisions:** Axlog's rulings are marked "(Axlog, <date>)", with the options she rejected. Earlier rulings marked "(orchestrator, <date>; Axlog can reverse)" stand until she reverses them.
+- **Retrospective between stages** (Axlog, 2026-10-12): after each stage's cleanup and before the next briefs, write a retrospective to [Retrospectives](Retrospectives) (newest first): what cost time, the code that changed again (refactoring candidates), rule changes (removed, modified, added, aiming for balance), queued refactors, and the orchestrator's decisions. Apply its rule changes here and in the next briefs.
 - **When a stage closes,** collapse its entry to the outcome, the deploy and any result that still constrains later work, in the same edit that writes its retrospective. Supervisor rulings live in the stage's briefs and reports; this plan keeps the ones that govern later work. Test counts and commit lists stay in the reports.
 - **Stages and lanes:**
   - Lanes are grouped by the context they need and how likely they are to conflict, not by feature. A stage's lanes run in parallel, each a `worker` in a fresh context and its own worktree at `../project-buddy-worktrees/<lane>`, on branch `<stage>/<lane>`, with a real `node_modules` from `npm ci`.
-  - **Thin lanes** (Autumn, 2026-10-12): cut along file lines, never by use case; up to 6 lanes at once; about 5 items per lane.
+  - **Thin lanes** (Axlog, 2026-10-12): cut along file lines, never by use case; up to 6 lanes at once; about 5 items per lane.
   - **Tolerated conflicts:** two lanes may make small edits to one file (registry entries, a few lines of a `src/ui/copy/` area module or a `use-cases/` area file, an import and a call) when each brief names the file and the lines. The merge keeps both sides of a registry or list, with imports in Biome's order, and reports each conflict. A lane may not rewrite a module another lane depends on.
   - **Moves and renames** are the costly conflicts. A lane that moves, renames or deletes a shared file runs alone, or beside lanes that don't import it.
   - **Tables:** one lane per stage changes tables, and only it runs `db:generate`. `drizzle/meta` is never merged by hand; `package-lock.json` takes `main`'s and is regenerated with `npm install`.
-  - Any other edit outside a lane's owned paths needs approval. The lane asks through `contact_supervisor`, and the orchestrator takes the request to Autumn.
+  - Any other edit outside a lane's owned paths needs approval. The lane asks through `contact_supervisor`, and the orchestrator takes the request to Axlog.
   - **Rounds inside a stage:** a round-merge worker (`accounts-briefs/round-merge.md`) merges each round on local `main`, predicts conflicts with `git merge-tree --write-tree` first, regenerates the baselines and runs every check twice. Nothing is pushed between rounds. The stage's after-merge workflow runs once, after the last round.
 - **Lane habits:**
   - Settle policy questions before a lane starts and put the answers in the brief.
@@ -49,7 +49,7 @@ All roles are pi's built-in native subagents, with `codemode` added through `"de
 - **`evidence-auditor`:** checks a researcher brief only when a lane would bet its design on one claim.
 - **`worker`** (the only writer): each lane, merge, fix lane, after-merge step and `deploy-v1`. Uses `contact_supervisor` for decisions outside its brief.
 - **`reviewer`** (read-only): design and rules reviewers after each stage, reporting findings with file and line. At `deploy-v1`, a third reviewer audits each item of the version 1 definition of done against the evidence. The runtime saves their inline output.
-- **`oracle`** (forks the orchestrator's context, read-only): only when a lane's question touches a Key Decision or one of Autumn's rulings.
+- **`oracle`** (forks the orchestrator's context, read-only): only when a lane's question touches a Key Decision or one of Axlog's rulings.
 - **Unused:** `delegate`, and the external CLI agents. A failed native launch is reported, never silently replaced by an external CLI.
 - **Running them:** async workflows, with the script written to a file, passed by path and checked with `subagent({action:"validate"})` first. Don't poll; reply to supervisor requests with `subagent_supervisor`. Steer a running child with `mode: "steer"` (delivered after its current tool call); `follow_up` waits until it idles, which may be never. A workflow saves each child's final message over its output file, so a child that writes its report file must also return the report as its final message. A "bash open 240s" alert is usually a 3–8 minute Playwright run: check `pgrep -f "playwright/test/cli.js test"` and its cwd before acting.
 
@@ -57,4 +57,4 @@ All roles are pi's built-in native subagents, with `codemode` added through `"de
 
 ### `delegated-staged-build`
 
-Since 2026-10-10 the system is built by short-lived subagents in staged parallel lanes, with the main session only maintaining this plan (Autumn). See "How the build runs".
+Since 2026-10-10 the system is built by short-lived subagents in staged parallel lanes, with the main session only maintaining this plan (Axlog). See "How the build runs".

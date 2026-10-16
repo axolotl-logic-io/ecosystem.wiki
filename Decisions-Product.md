@@ -4,7 +4,7 @@ Part of [Decisions](Decisions). Each decision has a name, which issues and code 
 
 ## `manual-only`
 
-The tutor indexes only the Blender Reference Manual. On 2026-10-09 Autumn dropped the developer docs, the Python API guide pages, Blender Studio training and screenshot check-ins.
+The tutor indexes only the Blender Reference Manual. On 2026-10-09 Axlog dropped the developer docs, the Python API guide pages, Blender Studio training and screenshot check-ins.
 
 ## `manual-via-git-clone`
 
@@ -12,7 +12,7 @@ The index comes from a git clone of the manual source at `projects.blender.org`,
 
 ## `latest-stable-manual`
 
-Index only the latest stable release branch (`blender-v5.3-release` as of 2026-10-09) and cite `latest` URLs (`docs.blender.org/manual/en/latest/...`, matching the branch's `html_baseurl`). Version-pinned `/5.3/` URLs also resolve, but Autumn chose `latest`. Re-index when a new stable release ships.
+Index only the latest stable release branch (`blender-v5.3-release` as of 2026-10-09) and cite `latest` URLs (`docs.blender.org/manual/en/latest/...`, matching the branch's `html_baseurl`). Version-pinned `/5.3/` URLs also resolve, but Axlog chose `latest`. Re-index when a new stable release ships.
 
 ## `keyword-search-agentic`
 
@@ -34,9 +34,9 @@ Orchestrator, 2026-10-11:
 
 ## `project-interview-rulings`
 
-- **New Project** offers a persona choice (built-in or her own) behind the `interview-persona` extra, off by default (Autumn, issue #108). Hidden, the form sends Hippy. A user persona's interview chat is saved under `hippy` with its name and parts snapshot.
+- **New Project** offers a persona choice (built-in or her own) behind the `interview-persona` extra, off by default (Axlog, issue #108). Hidden, the form sends Hippy. A user persona's interview chat is saved under `hippy` with its name and parts snapshot.
 - **Openings:** Claude writes every new chat's opening in the persona's voice, in one awaited call (30 s timeout), before any row is created. With empty memory it is the interview's first question; otherwise a synopsis of the project and what's next.
-- **No fallback** (Autumn, 2026-10-12): if the opening call fails, nothing is created, and the form keeps the input and says Claude is unavailable. Replies in an existing chat keep their error message under the reply; no status check and no locked composer.
+- **No fallback** (Axlog, 2026-10-12): if the opening call fails, nothing is created, and the form keeps the input and says Claude is unavailable. Replies in an existing chat keep their error message under the reply; no status check and no locked composer.
 - **The interview** asks for goal, skill level and purpose, one question at a time, then milestones, saving to memory after every answer. `personas-and-prompts-rulings` narrows it to the project's creation chat.
 
 ## `haiku-chat-names`
@@ -45,8 +45,8 @@ Claude Haiku names each chat after the user's 1st, 3rd, 5th, 7th and 14th messag
 
 ## `working-notes-quiet`
 
-Text in a reply that isn't meant for the user shows as a quiet note (Autumn, 2026-10-11). A text part is a working note when a later inline tool part in the same reply is a lookup (Autumn, 2026-10-12): text before `search_manual` is a note; text before `update_memory` or `cite_manual` is not. Each `TOOL_PARTS` entry says which. The rule is presentational only, applies to saved chats on reload, and a note is smaller, muted and labelled.
+Text in a reply that isn't meant for the user shows as a quiet note (Axlog, 2026-10-11). A text part is a working note when a later inline tool part in the same reply is a lookup (Axlog, 2026-10-12): text before `search_manual` is a note; text before `update_memory` or `cite_manual` is not. Each `TOOL_PARTS` entry says which. The rule is presentational only, applies to saved chats on reload, and a note is smaller, muted and labelled.
 
 ## `not-found-is-200`
 
-A Not found page answers HTTP 200, not 404 (Autumn, 2026-10-12; issue #46). `loading.tsx` on the id routes streams the shell before `notFound()` runs, and the page carries `noindex`. The loading skeletons stay. Rejected: an ownership check in `proxy.ts`; dropping `loading.tsx` on the id routes; a lookup in a layout above the loading boundary.
+A Not found page answers HTTP 200, not 404 (Axlog, 2026-10-12; issue #46). `loading.tsx` on the id routes streams the shell before `notFound()` runs, and the page carries `noindex`. The loading skeletons stay. Rejected: an ownership check in `proxy.ts`; dropping `loading.tsx` on the id routes; a lookup in a layout above the loading boundary.

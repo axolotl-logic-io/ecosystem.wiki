@@ -81,7 +81,7 @@ A hidden `<!-- agent-pipeline:comment role=... -->` marker in the signature is h
 
 ## Schedules
 
-The pipeline runs only when its operator starts it (Autumn, 2026-10-14). `/pipeline-start` creates one session-only schedule (`sessionOnly: true`, every 2m, `overlap: skip`, `catchUp: none`, `quiet`) named `issue-pipeline-<slug>-<lane>`, where `<lane>` is the first 8 characters of the session id. Every fire stays in that session, and no other pi session arms it. `/pipeline-pause` pauses it, and `/pipeline-start` in the same session resumes it. Closing the session stops the lane, and reopening it re-arms the schedule unless it was paused first. Run the pipeline in a session of its own, for example pi opened in `$ISSUE_PIPELINE_ROOT`, so its notices stay out of other work.
+The pipeline runs only when its operator starts it (Axlog, 2026-10-14). `/pipeline-start` creates one session-only schedule (`sessionOnly: true`, every 2m, `overlap: skip`, `catchUp: none`, `quiet`) named `issue-pipeline-<slug>-<lane>`, where `<lane>` is the first 8 characters of the session id. Every fire stays in that session, and no other pi session arms it. `/pipeline-pause` pauses it, and `/pipeline-start` in the same session resumes it. Closing the session stops the lane, and reopening it re-arms the schedule unless it was paused first. Run the pipeline in a session of its own, for example pi opened in `$ISSUE_PIPELINE_ROOT`, so its notices stay out of other work.
 
 There are no project-wide schedules. Don't create one, since any pi session in that project would fire it.
 
@@ -108,10 +108,10 @@ Schedules copy the script when created. After editing `workflow.js`, run `/pipel
 
 | To | Do |
 |---|---|
-| Keep the pipeline off an issue | Close it. There is no skip label (Autumn, 2026-10-13): every open issue from an allowed user is queued, and triage asks or rejects when it can't act. |
+| Keep the pipeline off an issue | Close it. There is no skip label (Axlog, 2026-10-13): every open issue from an allowed user is queued, and triage asks or rejects when it can't act. |
 | Answer its questions | Reply on the issue. A reply from an allowed user puts it back in the queue. |
 | Restart after a stop | Read the stop comment, fix what it names, push to the branch if you like, then remove the `agent:stopped-*` label. The next sweep finds the open PR by branch name and, if the branch holds work, continues from it at review with every limit reset, the token budget and the rebase allowance (`rebaseTokenBudget`) included. A stop during implement pushes the implementer's unpushed commits to `agent/issue-<n>` (and the wiki checkout's to the wiki's), or says in the stop comment that they are only local, with the SHA. A claim never drops local commits the branch lacks: it keeps HEAD, or resets after someone else pushed, and saves it as `refs/pipeline/rescue/<n>/<stamp>` in the worktree. A kept HEAD restarts at review, never straight at sync, since no review saw its commits. A `too-large` restart goes to triage, which reads the handoff and continues from the branch (#283). See [Agent labels](Agent-Labels). |
-| Finish current work but take no new issues | Set `takeNewWork: false` in the repo config (Autumn, 2026-10-14). Lanes keep working issues already labeled `agent:working` and answered questions, and skip the rest. Set it back to `true`, or remove it, to take new issues again. The next sweep reads it. |
+| Finish current work but take no new issues | Set `takeNewWork: false` in the repo config (Axlog, 2026-10-14). Lanes keep working issues already labeled `agent:working` and answered questions, and skip the rest. Set it back to `true`, or remove it, to take new issues again. The next sweep reads it. |
 | Merge into a branch other than the default | Set `baseBranch` in the repo config and retarget the open PRs with `gh pr edit <n> --base <branch>`. The pipeline closes each issue after its PR merges, since GitHub doesn't for a non-default base. project-buddy uses `integration`; `scripts/deploy.sh` moves `main`. The next sweep reads it. |
 | Keep the pipeline off a kind of issue | List its labels in `skipLabels` in the repo config. project-buddy skips `deploy`, its deploy tickets. The next sweep reads it. |
 | See why it stopped | Read the comment it posted, then `runs/<owner>__<repo>/issue-<n>/` for logs and diffs. |

@@ -10,7 +10,7 @@ Each entry has:
   - modified;
   - added.
 - **Refactors queued:** lanes added to the next stage, or "none".
-- **Orchestrator's decisions this stage,** each with the question posed, the options and the choice, marked "Autumn can reverse".
+- **Orchestrator's decisions this stage,** each with the question posed, the options and the choice, marked "Axlog can reverse".
 
 ---
 
@@ -74,7 +74,7 @@ Balance: 1 removed, 3 modified, 3 added.
 - **Smoke reply cache:** `cacheRead` 39.6k, `cacheWrite` 7.5k of 47.2k input. The reply searched 5 times, so the input was bigger than `lane-splitting`'s 26k.
 - **Opening:** 3.55 s, down from 4.9 s.
 
-### Orchestrator's decisions this stage (Autumn can reverse)
+### Orchestrator's decisions this stage (Axlog can reverse)
 All are recorded in the plan under `chat-ui-and-mobile` ("Supervisor approvals" and the after-merge notes), each with the question posed and the rejected options:
 - the hide rules in a last cascade layer `extras`;
 - the failed-tool tag in `chat-parts.tsx`;
@@ -118,8 +118,8 @@ Commits touching each file since 2026-10-09 (non-merge, `src` and `e2e`):
 ### Rule changes
 **Removed**
 - "Lanes save screenshots; fresh agents view them", throwaway screenshot scripts and script pixel comparisons (with the RGB note): replaced by the visual baselines.
-- The 175k "commit, hand off and end" rule and the `context-handoff` add-on: replaced by compaction at 175k (Autumn).
-- "A fresh session per stage": one long session with compaction (Autumn).
+- The 175k "commit, hand off and end" rule and the `context-handoff` add-on: replaced by compaction at 175k (Axlog).
+- "A fresh session per stage": one long session with compaction (Axlog).
 - The `visual-baselines` lane's "don't import `COPY`" limit: it ended with the merge.
 
 **Modified**
@@ -131,7 +131,7 @@ Commits touching each file since 2026-10-09 (non-merge, `src` and `e2e`):
 **Added**
 - **A failing check isn't the end of a run.** Common brief line: "A failing command is information. Fix it within your rules, or ask with `contact_supervisor`; never end your run on a failed check."
 - **Visual pages wait for a settled page and real masks.** `describeVisualPage` waits until no loading skeleton (`aria-busy`) remains, and asserts every mask locator matches at least one element (rules R-L2; the skeleton baselines).
-- **Mobile is reviewed every stage** (Autumn): device projects in the visual tests and a mobile reviewer.
+- **Mobile is reviewed every stage** (Axlog): device projects in the visual tests and a mobile reviewer.
 
 Balance: 4 removed, 4 modified, 3 added.
 
@@ -146,7 +146,7 @@ Balance: 4 removed, 4 modified, 3 added.
 ### Measured
 - Smoke reply cache: `cacheRead` 19.7k, `cacheWrite` 6.3k of 26.0k input. The baseline for `personas-and-prompts`' cache-cost check.
 
-### Orchestrator's decisions this stage (Autumn can reverse)
+### Orchestrator's decisions this stage (Axlog can reverse)
 - **`site-header.tsx` conflict:** take theme-polish's side, then convert `COPY` (rejected: hand-merging the two lines). Standing rule for the same pattern.
 - **Diff pathspec:** `':!e2e/visual/*-snapshots/**'`.
 - **Compaction numbers:** `reserveTokens` 825000 for Opus 5.5 (trigger at 175k, matching the old limit), `keepRecentTokens` 30000 (rejected: the default 20000, a little short for lane state).
