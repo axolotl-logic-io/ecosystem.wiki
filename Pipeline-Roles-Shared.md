@@ -210,12 +210,12 @@ The flag thresholds are in the config under `usageFlags`. They only label the re
 | Interface | Kind | Where | Status |
 |---|---|---|---|
 | each role's wiki access per stage | data in the role's module | proposed, per role |
-| a machine's `TABLE` and `transition(state, result)` | data and pure function | new, one module per machine role (`src/roles/<role>/machine.ts`) | proposed |
-| the runner: `runMachine(machine, entry, effects)` | function, with effects injectable | new, `src/job/runner.ts` | proposed |
+| a machine's `TABLE` and `transition(state, result)` | data and pure function | new, one module per machine role (`src/roles/<role>/machine.ts`) | built (shared types in `src/roles/machine.ts`; each role's table comes with its part) |
+| the runner: `runMachine(machine, entry, effects)` | function, with effects injectable | new, `src/job/runner.ts` | built |
 | `commitArgsOf(args, wikiDir)` → `{ code, wiki }` argv, or the refusal | pure function | new, `src/job/pipeline-commit.ts` | proposed |
 | `pipeline_commit` tool | pi extension tool | new, `pipeline-commit.mjs` | proposed |
 | the job's push request over the control socket | socket message | `src/job/control.ts` | proposed |
-| `job.json` steps and pushes | file | `src/job/status.ts` | proposed |
+| `job.json` steps and pushes | file | `src/job/status.ts` | steps built; pushes proposed |
 | the usage comment, and `usageRecord(launch, context)` building a record from a finished launch | GitHub comment and pure function | new, `src/job/usage-log.ts` | proposed |
 | `report.mjs usage` | CLI over the usage comments | new, `src/report/usage.ts` | proposed |
 | each role's `locate(durable) → state` | pure function over the issue's state, GitHub and the remotes' heads | new, in each role's module | proposed |
