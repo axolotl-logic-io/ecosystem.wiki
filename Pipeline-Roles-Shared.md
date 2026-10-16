@@ -1,6 +1,6 @@
 # `pipeline_commit` and wiki provisioning: spec (draft)
 
-Draft, 2026-10-16. Proposed for `split-pipeline-roles` (decisions `ops-in-role-lifecycles`, `pipeline-commit` and `wiki-provisioned-by-role`), from the owner's asks:
+Draft, 2026-10-16. Proposed for `split-pipeline-roles` (decisions `ops-in-role-lifecycles`, `pipeline-commit` and `wiki-provisioned-by-role`), from Axlog's asks:
 - move the ops into a deterministic lifecycle;
 - limit each agent's git use to a custom commit tool with `git commit`'s contract that also pushes;
 - provision the wiki as part of the lifecycle for roles that need it;
@@ -55,7 +55,7 @@ The spec writer, the implementor and the reviewer each run as an explicit state 
 
 ### Restart from what is done (proposed: `every-role-resumes`)
 
-Every role, machine or linear script, and the orchestrator, can be interrupted at any point and simply started again. There is no `--resume` and no resume mode: every start works out what is already done and carries on after it. Some lost or repeated work is accepted where avoiding it would make the design less simple (the owner, 2026-10-16).
+Every role, machine or linear script, and the orchestrator, can be interrupted at any point and simply started again. There is no `--resume` and no resume mode: every start works out what is already done and carries on after it. Some lost or repeated work is accepted where avoiding it would make the design less simple (Axlog, 2026-10-16).
 
 - **Interruptions covered:** SIGTERM or SIGINT; SIGKILL, a crash or a reboot, with no cleanup; a lost network; the orchestrator restarting; a pi session dying.
 - **Only durable state counts:** the issue's saved state, GitHub (the issue, its comments and labels, the PR), and the code and wiki remotes. The checkout, the pi session files and `job.json` are disposable. `job.json` reports what a job did, for people and the orchestrator, and no start reads it to decide anything.
@@ -85,7 +85,7 @@ Every role, machine or linear script, and the orchestrator, can be interrupted a
 
 Every session's tokens and context are logged when it finishes, so the points where context bloats can be found. The log feeds `context-bloat-pass`, and nothing in the pipeline reads it to decide anything.
 
-- **Where:** one usage comment per issue, signed by the pipeline account and edited in place, found by its marker `<!-- issue-pipeline:<issue>:usage -->` (the owner, 2026-10-16: public is fine, with nothing sensitive or personal in it). The records sit inside an HTML comment as JSON lines, under one visible line: "Issue pipeline usage records (hidden; see the wiki)". Editing doesn't notify the issue's subscribers, and the log lives on GitHub, so it works from any machine.
+- **Where:** one usage comment per issue, signed by the pipeline account and edited in place, found by its marker `<!-- issue-pipeline:<issue>:usage -->` (Axlog, 2026-10-16: public is fine, with nothing sensitive or personal in it). The records sit inside an HTML comment as JSON lines, under one visible line: "Issue pipeline usage records (hidden; see the wiki)". Editing doesn't notify the issue's subscribers, and the log lives on GitHub, so it works from any machine.
 - **Size:** a comment holds 65,536 characters, roughly 100 to 200 records. When the next record wouldn't fit, the runner starts a new comment with the marker `usage-2`, then `usage-3`, and so on.
 - **Writes:** the runner reads the comment, appends and edits it. Only the job holding the issue's lease writes, and the runner writes one record at a time, so writes never race. A failed write is retried once, then logged and dropped: usage is never worth stopping an issue.
 - **When:** the runner appends one `session` record whenever a session ends: a reply, a handoff, a context steer or stop, an error, or an abort on SIGTERM. A killed job writes nothing for its unfinished sessions. Their tokens still count in the issue's budget, and those records are accepted as lost.
@@ -194,7 +194,7 @@ The flag thresholds are in the config under `usageFlags`. They only label the re
 - **The prompts:** writer prompts say to commit only through `pipeline_commit`, and that the session must not run `git commit`, `push`, `rebase`, `reset`, `checkout` or `merge` itself.
 - **A pre-commit hook:** it refuses commits except from `pipeline_commit` (`ISSUE_PIPELINE_COMMIT=1`), in the code checkout and the wiki checkout both. The pre-push hook stays.
 - **No token in sessions:** writer sessions no longer get `GH_TOKEN`. That changes `sandbox-ready-jobs`: only jobs, never sessions, hold a token.
-- **What is still possible:** with bash, a session can still set the variable, run git itself, or push with the owner's keyring login. Like today, the hooks only stop accidents until the sandbox comes. See the first open question.
+- **What is still possible:** with bash, a session can still set the variable, run git itself, or push with Axlog's keyring login. Like today, the hooks only stop accidents until the sandbox comes. See the first open question.
 
 ## Done looks like
 

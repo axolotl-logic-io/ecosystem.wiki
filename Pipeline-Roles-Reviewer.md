@@ -197,7 +197,7 @@ The re-review and check-fix review sessions run in the implementor's machine tod
 
 ### Sessions
 
-- Sonnet sessions (the scope lens, the aggregator, the acceptance verifier) keep the default compaction setting. The pipeline sets no Sonnet override, because the setting is global and would also change the owner's interactive Sonnet sessions.
+- Sonnet sessions (the scope lens, the aggregator, the acceptance verifier) keep the default compaction setting. The pipeline sets no Sonnet override, because the setting is global and would also change Axlog's interactive Sonnet sessions.
 
 ## Done looks like
 

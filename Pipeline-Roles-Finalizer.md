@@ -6,7 +6,7 @@ Draft from `integration` c1797bd (2026-10-16). It describes today's code; adjust
 
 ## Purpose
 
-The finalizer takes an issue that is reviewed and approved, merges the base into its branch, retests it, and then either sends findings back to the implementor or merges and closes the PR (the owner, 2026-10-16: "The merger should be reimagined as the "finalizer". It does the merge, retests, and kicks back findings to the implementor or merges and closes the PR").
+The finalizer takes an issue that is reviewed and approved, merges the base into its branch, retests it, and then either sends findings back to the implementor or merges and closes the PR (Axlog, 2026-10-16: "The merger should be reimagined as the "finalizer". It does the merge, retests, and kicks back findings to the implementor or merges and closes the PR").
 
 - It runs no model session and repairs nothing. A conflict or a failed retest becomes a finding for the implementor.
 - It takes over the implementor's `sync` stage: bringing the branch up to date with the base now happens here, once, right before the merge.
@@ -34,7 +34,7 @@ The finalizer has three entries: `finalize`, `land` and `publish`. Each is a lin
 
 Stage `finalize` replaces today's `sync` and `merge`. The reviewer's first security pass saves the issue at `finalize`.
 
-The security review runs again as the last check, on the merged head (the owner, 2026-10-16: "The security review should happen again as the final step after the merge. If a conflict occurs after the security review, the process returns to the merge."). So the order is: merge the base in, retest, final security review, land.
+The security review runs again as the last check, on the merged head (Axlog, 2026-10-16: "The security review should happen again as the final step after the merge. If a conflict occurs after the security review, the process returns to the merge."). So the order is: merge the base in, retest, final security review, land.
 
 **`finalize`** (merge the base in and retest)
 1. **Claim** the issue, and check out the PR's head and the issue's wiki branch.
@@ -100,7 +100,7 @@ The finalizer reads these, but trusts none of them just because the issue is at 
 
 ### Ready check (proposed: `merge-only-when-ready`, `finalizer-role`)
 
-The finalizer works only on an issue that is reviewed and approved (the owner, 2026-10-16: "The merge should operate on approved and reviewed."). A script checks, before any other step, reading GitHub, git and the issue's state and never a model. At the PR's current head:
+The finalizer works only on an issue that is reviewed and approved (Axlog, 2026-10-16: "The merge should operate on approved and reviewed."). A script checks, before any other step, reading GitHub, git and the issue's state and never a model. At the PR's current head:
 - **there is a PR,** open, for `agent/issue-N` (none needed on the wiki-only path);
 - **reviewed:** the head's diff was reviewed (`reviewedSha`, through the fix rounds), and no blocking finding is open;
 - **approved:** acceptance passed at the head (`acceptedSha`), and the security review passed at it (`passedSha`).

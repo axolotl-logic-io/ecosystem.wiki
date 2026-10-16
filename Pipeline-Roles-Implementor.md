@@ -8,7 +8,7 @@ The implementor turns a spec into commits on the issue's branch and keeps that b
 
 Proposed (`spec-writes-failing-tests`, `implementor-reads-wiki`):
 - it starts from the spec writer's stubs and failing tests, and its job is to make them pass;
-- it may write tests of its own (the owner changed her mind, 2026-10-16), but the spec writer's tests must still pass as written;
+- it may write tests of its own (Axlog changed her mind, 2026-10-16), but the spec writer's tests must still pass as written;
 - it reads the wiki but doesn't write it;
 - it opens no PR and never edits one (`spec-writer-opens-pr`). The spec writer creates the branch and opens the PR.
 
@@ -61,7 +61,7 @@ From `src/workflow/schemas.ts` and `review-schemas.ts`. Every object is closed (
 ```
 
 Changed from today:
-- **`tests-added-derived`** (the owner, 2026-10-16): `IMPL_SCHEMA` drops `testsAdded`. The tests a change adds or edits are derived from its diff: the files changed since the base that match the config's `testPathGlobs`, which `fails-before-fix` already computes. The implementer doesn't report them. Today the field is required, `implReplyOf` checks it, and no stage reads it.
+- **`tests-added-derived`** (Axlog, 2026-10-16): `IMPL_SCHEMA` drops `testsAdded`. The tests a change adds or edits are derived from its diff: the files changed since the base that match the config's `testPathGlobs`, which `fails-before-fix` already computes. The implementer doesn't report them. Today the field is required, `implReplyOf` checks it, and no stage reads it.
 
 For review:
 - `cannot-fix` means different things in the two sessions that share `CIFIX_SCHEMA`. From the CI fixer, it means the failure is unrelated to the change. From the conflict resolver, it means the rebase couldn't be finished, and the issue retries next sweep.
@@ -302,4 +302,4 @@ Rows marked `step machine` test today's stages. With `role-state-machines` they 
 
 ## Sources
 
-The requirements above take in the wiki decisions this role follows, as of wiki `f1b2944` (2026-10-16): `implementer-handoff`, `bounded-fix-loop`, `conflicts-never-stop`, `verification`, `wiki-flows`, `stacked-branches`, `linked-draft-prs`, `worktrees-and-branches`, `wiki-docs`, `spec-reads-practices`, `flakes-are-failures`. From this split, not on the wiki yet: `tests-added-derived`, `spec-names-test-interfaces`, `spec-writes-failing-tests`, `implementor-reads-wiki`, `pipeline-commit`, `pr-text-derived` (awaiting the owner's answer) (decisions in the owner's notes, not public). Once the specs are approved, `prune-wiki-decisions` deletes or trims the wiki sections the specs make redundant.
+The requirements above take in the wiki decisions this role follows, as of wiki `f1b2944` (2026-10-16): `implementer-handoff`, `bounded-fix-loop`, `conflicts-never-stop`, `verification`, `wiki-flows`, `stacked-branches`, `linked-draft-prs`, `worktrees-and-branches`, `wiki-docs`, `spec-reads-practices`, `flakes-are-failures`. From this split, not on the wiki yet: `tests-added-derived`, `spec-names-test-interfaces`, `spec-writes-failing-tests`, `implementor-reads-wiki`, `pipeline-commit`, `pr-text-derived` (awaiting Axlog's answer) (decisions in the owner's notes, not public). Once the specs are approved, `prune-wiki-decisions` deletes or trims the wiki sections the specs make redundant.
