@@ -1,6 +1,6 @@
 # Split pipeline roles: index
 
-These specs are the design for the self-build ticket (issue number to follow), which the pipeline builds itself. Where an open question has a proposed answer, the build uses it unless the owner says otherwise.
+These specs are the design for the self-build ticket, [#300](https://github.com/axolotl-logic/project-buddy/issues/300), which the pipeline builds itself. Where an open question has a proposed answer, the build uses it unless the owner says otherwise.
 
 Drafts for `split-pipeline-roles`, a plan item in the owner's notes (not public). They describe the issue pipeline at `integration` c1797bd (2026-10-16) as five pipeline roles (triage, spec writer, implementor, reviewer, and the merger, proposed to become the finalizer) and the orchestrator that runs them. Each spec gives the role's requirements, what done looks like, the interfaces its automated tests use, and a test plan. They describe today's behaviour so the split can start from a known base. Adjust them as the split's design settles.
 
