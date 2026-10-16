@@ -40,7 +40,7 @@ If you judge a finding wrong, merge the PR by hand. The next merge step treats a
 | `agent:stopped-sync-limit` | The base branch kept moving, and the branch was rebased `maxSyncs` times without merging. | Remove the label; merge order usually clears this. |
 | `agent:stopped-conflict` | The conflict resolver's attempts (`maxConflictFixes`) ran out, or its resolution was rejected. A resolver refused for budget stops with `agent:stopped-budget` instead (#201). | Rebase the branch by hand, or remove the label to retry. |
 | `agent:stopped-triage-limit` | Triage ran `maxTriages` (3) times without a decision the pipeline can act on. | Make the issue clearer. |
-| `agent:stopped-too-large` | A writer session (the implementer, fixer, CI fixer or conflict resolver) ran out of room, and so did each continuation its stage was allowed (`maxContinuations`, default 1). | Split the issue, or raise `maxContinuations`. |
+| `agent:stopped-too-large` | A writer session (the implementer, fixer, CI fixer or conflict resolver) ran out of room, and so did each continuation its stage was allowed (`maxContinuations`, default 1). | Split or narrow the issue, or raise `maxContinuations`; the restart goes to triage, which reads the handoff and keeps the branch's work. |
 
 ### Judgments by an agent
 
