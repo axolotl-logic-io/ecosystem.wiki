@@ -30,13 +30,26 @@ A pi-subagents workflow that turns GitHub issues from the users on its config's 
 
 ## Branches and PRs
 
-Each issue gets branch `agent/issue-<n>` and one PR. The PR opens as a draft as soon as triage says ready: `start-pr` pushes an empty first commit ("Start work on #N"; the squash merge drops it) and opens the draft titled "<issue title> (#N)" with a body that starts "Closes #N". That links the PR to the issue's Development section and closes the issue on merge, and the "(#N)" carries the issue number into the squash commit. After implementation, `open-pr` pushes the code, replaces the title and body with the implementer's (keeping both links), and marks the PR ready for review.
+Each issue gets branch `agent/issue-<n>` and one PR. The PR opens as a draft as soon as triage says ready: `start-pr` pushes an empty first commit ("Start work on #N"; the squash merge drops it) and opens the draft titled "<issue title> (#N)" with a body that starts "Closes #N". That links the PR to the issue's Development section and closes the issue on merge, and the "(#N)" carries the issue number into the squash commit. After implementation, `open-pr` pushes the code, replaces the title and body with the implementer's (keeping both links), and marks the PR ready for review. A change with no code closes the draft instead, and a later fix that adds code reopens it (see Flows).
 
 ## Spec and wiki
 
 After triage says ready and the draft PR opens, the spec writer reads the issue, the project's coding practices, the wiki, the code, and the web where the repo can't answer, and writes a spec: Behaviour, Out of scope, Design, Tests, Wiki updates, Assumptions and risks, Sources. It reads each file in the config's `practices` list in full (default `AGENTS.md` and `CONTRIBUTING.md`; project-buddy adds `wiki/Decisions-Code-and-tooling.md`), and the spec must follow them or name each rule it can't and why. The implementer, both fixers and the first reviewers read the same files (decision `spec-reads-practices`). It posts the spec on the issue as a signed comment. The implementer builds to it, and the acceptance check fails a change that misses one of its Behaviours or Wiki updates. The review lenses, the fixer and the re-reviewers get the spec too: a finding must not ask for a change the spec forbids, and the fixer disputes a finding that can only be met by breaking the spec, quoting the spec line. A spec writer that needs an answer asks on the issue (`agent:needs-info`), and the answered issue goes back through triage, or to review if its branch already holds work.
 
 With `wiki: true` in the config (or `{ "dir", "branch", "url" }`), each issue's worktree gets the repo's GitHub wiki checked out at `wiki/`, on branch `agent/issue-<n>` of a shared clone in `clones/<slug>.wiki`, and hidden from the code repo. Wiki commits are reviewed with the code, since `prepare-review` appends them to the diff, are kept on the wiki repo's `agent/issue-<n>` branch at each push, so another lane or machine can carry on from them, and land on the wiki's main branch after the PR merges. If that push conflicts, the commits are saved as `runs/<slug>/issue-<n>/wiki-unpushed.patch` and the issue gets a comment. A repo whose wiki has no pages yet is skipped: GitHub creates the wiki repo only when its first page is made in the browser.
+
+## Flows
+
+Each change runs one of four flows, by what it changed (#217). `push`, `open-pr`, a clean `sync-base` and `finish-sync` report `codeChanged` (whether the branch changes any file against the base) and `wikiAhead` (the wiki checkout's commits of its own), and open-pr, fix, the CI fix, sync and finish-sync save them as the issue's `flows` (`src/workflow/flows.ts`, acted on in `stages/flow-step.ts`).
+
+| Flow | PR | Checks | Ends with |
+|---|---|---|---|
+| Code only | Ready for review | verify, then CI | The PR merges |
+| Wiki only | Closed by `close-pr`, with a signed comment that names the wiki branch `agent/issue-<n>` | `wiki-check` only; a failure goes to a CI fix | `finish-wiki`: the wiki is published and the issue closed |
+| Code and wiki | Ready for review | `wiki-check`, then verify and CI | The PR merges, then publish |
+| Neither | Left as it was | None | `agent:stopped-not-doable`: "the implementation changed nothing" |
+
+A wiki-only change is still reviewed, fixed, synced and accepted: `prepare-review` puts its wiki diff in the review. If a later fix or CI fix adds code, `open-pr` reopens the closed PR (`reopen`), fills in its title and body and marks it ready, and the issue goes on as code and wiki. `push` pushes nothing when neither changed. `finish-wiki` publishes the wiki commits, closes the issue as completed with a signed merger comment that lists them, labels it `agent:merged`, clears its stop labels and claims, deletes the code branch, saves the state as done and removes the worktree. A publish conflict goes to the publish stage, which settles it with the conflict resolver and ends the issue through the same finish.
 
 ## Cleanup
 

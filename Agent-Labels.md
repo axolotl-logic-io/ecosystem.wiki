@@ -8,7 +8,7 @@ These are the labels the [issue pipeline](Issue-Pipeline) uses. `ops.mjs` create
 | `agent:working` | A lane has claimed the issue, or is racing other lanes for it (see the claim comments and [Claims](Running-the-Issue-Pipeline#claims)). Its stage and lease are in the state comment on the issue. | Nothing. Don't push to its branch while it works. |
 | `agent:needs-info` | Triage posted questions it needs answered before work can start. | Answer on the issue. A reply from an allowed user (`allowedUsers`) puts it back in the queue. If the PR's branch already holds work, the answered issue goes to review with every limit reset; otherwise it goes back through triage. Running the issue by number does not skip the wait. |
 | `agent:split` | Triage split the issue into 2 to 5 sub-issues. The pipeline closes the parent once every sub-issue merges. | Nothing. Each sub-issue is worked on separately. |
-| `agent:merged` | The pipeline merged the PR (or found it merged) and finished its cleanup. | Nothing. |
+| `agent:merged` | The pipeline merged the PR (or found it merged) and finished its cleanup, or, for a change that lives only in the wiki, published the wiki and closed the issue. | Nothing. |
 
 ## Stop labels
 
@@ -47,7 +47,7 @@ If you judge a finding wrong, merge the PR by hand. The next merge step treats a
 | Label | Control | What you do |
 |---|---|---|
 | `agent:stopped-triage-rejected` | Triage judged the issue unsuitable for the pipeline, for example a design debate or a production incident. | Rewrite the issue as a code change, or handle it yourself. |
-| `agent:stopped-not-doable` | The implementer found it can't do the issue as written. | Fix what the comment names in the issue. |
+| `agent:stopped-not-doable` | The implementer found it can't do the issue as written, or the implementation changed nothing: no code and no wiki commits. | Fix what the comment names in the issue. |
 | `agent:stopped-acceptance` | The acceptance verifier found the change doesn't fully do what the issue asks, and its finding was still open after the fix rounds or the fixer disputed it (#266). | Push the missing part, or narrow the issue. |
 | `agent:stopped-checks-unrelated` | The check fixer judged the failing checks unrelated to this change, and left them alone. | Fix the check on the base branch. |
 
