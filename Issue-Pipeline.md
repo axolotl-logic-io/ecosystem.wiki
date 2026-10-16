@@ -2,6 +2,8 @@ The issue pipeline turns GitHub issues from the users its config allows (here, o
 
 This page holds its goal, rules and design decisions. "(Autumn, date)" marks a decision the owner made.
 
+The design for splitting the pipeline into roles (triage, spec writer, implementor, reviewer, finalizer and the orchestrator) is on [Pipeline roles](Pipeline-Roles).
+
 ## Goal
 
 A reusable pi-subagents workflow that watches a repo's GitHub issues and, on its own, takes each allowed user's issue through branch, PR, agent review, fixes, verification and merge. It works on any repo that has a config file. The code lives in `apps/issue-pipeline/` and runs from an installed copy in `$ISSUE_PIPELINE_ROOT` (default `~/.pi/agent/issue-pipeline`) and `$PI_CODING_AGENT_DIR/agents/issue-pipeline/` (`$PI_CODING_AGENT_DIR` defaults to `~/.pi/agent`); see `installed-not-merged`.

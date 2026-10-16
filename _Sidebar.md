@@ -13,4 +13,5 @@
 - [Issue pipeline](Issue-Pipeline)
   - [Agent labels](Agent-Labels)
   - [Running the issue pipeline](Running-the-Issue-Pipeline)
+  - [Pipeline roles](Pipeline-Roles)
 - [Wiki style guide](style-guide)

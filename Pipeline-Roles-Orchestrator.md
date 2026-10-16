@@ -1,0 +1,245 @@
+# Orchestrator role: spec (draft)
+
+Draft from `integration` c1797bd (2026-10-16). Most of it describes today's orchestrator (#234, #235, #268, #281, #282, #290). Role selection and the rules for adding AI are proposals (`orchestrator-role`, `orchestrator-selects-roles`), marked "proposed". Index: [Pipeline roles](Pipeline-Roles).
+
+## Purpose
+
+The orchestrator fetches the repo's outstanding issues, works out the next stage each one needs, and starts the role that owns that stage, one job per issue. It is a script. It reads the issues, saved state and job files, applies fixed rules, starts or holds jobs, and logs every decision. A model may only advise where the rules can't settle something, and it is optional, read-only and off by default. The operator chooses which roles it runs.
+
+## Scope today
+
+- **Entry:** `node orchestrate.mjs --config <path> [--once]` (`src/orchestrate.ts`, `src/orchestrator/args.ts`).
+- **Modules:** in `src/orchestrator/`:
+  - `snapshot.ts`: the queue as read;
+  - `queue.ts`: what each issue's facts mean;
+  - `schedule.ts`: the rules;
+  - `stacking.ts`: stacked branches;
+  - `watchdog.ts`, `watchdog-budget.ts` and `watchdog-memory.ts`: the watchdog and what it remembers;
+  - `escalate.ts`: escalations;
+  - `escalation-agent.ts` and `escalation-consult.ts`: the escalation agent;
+  - `ledger.ts`: token use;
+  - `log.ts`: the decision log;
+  - `tick.ts`: one tick.
+- **Starts:** detached `job.mjs --config … --issue N --stage S --lane orchestrator [--merge-queue …] [--stack-on P] [--resume]`. Proposed: `--resume` goes (`every-role-resumes`).
+- **Session:** only the escalation agent (`issue-pipeline-escalation`, Sonnet, read-only tools plus `structured_output`). It is off unless `escalationAgent` names it.
+- **No job role:** the orchestrator holds no gh token for jobs. Its own gh calls are reads, plus the stop op for the watchdog's stops.
+- **Runs alongside:** lanes and `/pipeline-start` still work. A lane's live lease holds the orchestrator off that issue (`lane:<lane>`). Run one or the other on a repo.
+
+## Session reply schema
+
+The escalation agent's reply, from `src/orchestrator/escalation-consult.ts` (zod, written out as `reply.schema.json`):
+
+```ts
+// REPLY: the escalation agent's reply.
+{
+  recommendations: {
+    issue: number;              // integer; ignored unless escalated this tick
+    action:
+      | { kind: "steer"; message: string }  // non-empty
+      | { kind: "resume" }
+      | { kind: "stop"; code: StopCode; reason: string }  // code from STOPS
+      | { kind: "none" };
+  }[];
+}
+```
+
+For review:
+- Only the first recommendation for an issue counts. An escalated issue with none counts as `none`.
+- `steer.message` comes from a model that read logs, which can carry injected text. That is why acting is off by default.
+
+## Lifecycle
+
+The orchestrator's own lifecycle is a tick, repeated every `orchestratorIntervalSeconds`. Only step 5 can run a model, and only when configured. It has no wiki access and no commit tool.
+
+Restart (proposed: `every-role-resumes`): an interrupted tick runs again from a fresh snapshot, and the start records stop it starting a job twice ([Shared](Pipeline-Roles-Shared#restart-from-what-is-done-proposed-every-role-resumes)).
+
+1. **Snapshot:** the open issues through `openIssues` and `classify`, each issue's saved state, and its `job.json`.
+2. **Ledger:** add what the jobs spent since the last tick.
+3. **Watchdog:** restart dead jobs, steer silent or failing sessions, kill and stop jobs over budget.
+4. **Escalations:** write what the rules can't settle.
+5. **Escalation agent** (optional, read-only): recommend, and act only with `escalationAgentActs`.
+6. **Schedule:** decide which stage jobs start and why the others are held. Proposed: only for the roles chosen.
+7. **Start** the chosen jobs, and log every decision.
+8. **Save** the watchdog's memory once every action is done.
+
+## Inputs
+
+- The repo config. These keys are read:
+  - `maxJobs`, `stageCaps`, `tokensPerHour` and `orchestratorIntervalSeconds`;
+  - the watchdog's `maxResumes`, `silentMinutes` and `failureStreak`;
+  - `escalationAgent`, `escalationAgentActs`, `escalationAgentTimeoutSeconds` and `escalationAgentModel`;
+  - the sweep's `allowedUsers`, `skipLabels` and `takeNewWork`;
+  - `leaseHours` and `jobRoles`.
+- Open issues and their comments from GitHub, through the sweep op's own `openIssues` and `classify`.
+- Each issue's saved state, its `job.json`, and the orchestrator's own `orchestrator.json` (ledger and start records) and `watchdog.json`.
+- Proposed: the roles to run, from `--roles` or the config's `orchestratorRoles`.
+
+## Outputs
+
+- Detached stage jobs, their output appended to `runs/<slug>/issue-N/job.log`.
+- `runs/<slug>/orchestrator.log`: one JSON line per decision or action, `{"at","issue","stage","action","reason"}`.
+- `runs/<slug>/escalations.jsonl`: one line per escalation, `{"at","issue","stage","reason","label"}`.
+- `orchestrator.json` and `watchdog.json`, each rewritten whole and atomically.
+- Steers through a job's socket, SIGTERM to a job's pid, and stops through the stop op (`agent:stopped-job`, `agent:stopped-budget`, or an agent's stop with acting on).
+
+## Requirements
+
+### Deterministic first
+
+- Every scheduling decision is made by pure functions of a snapshot: which issue runs which stage, and what holds it. The snapshot carries everything they read, so recorded snapshots test them with no clock, files or processes.
+- No model picks issues, stages, order or holds. The orchestrator never edits labels, files or state except through ops.
+- Proposed, for any AI layer, the escalation agent included:
+  - it may run only where the rules can't settle a case;
+  - it is off unless configured;
+  - it is read-only and gets no gh token;
+  - it replies to a fixed schema;
+  - it acts only through the watchdog's own commands, and only when an `…Acts` key is on;
+  - a failed, slow or malformed run does nothing and the tick goes on.
+
+### Fetch and iterate
+
+- Each tick reads the open issues through the sweep op's `openIssues` and `classify`. Stop labels, `skipLabels`, `allowedUsers`, `takeNewWork` and `after` marks count as they do for a sweep. Only allowed users' issues are taken.
+- An issue runs the stage its saved state names, or `triage` when it has no state or its questions were answered. An issue at `stopped` or `done`, or with a live job, gets no decision.
+- A job is live while its `job.json` has no outcome and its pid runs, or while the job the orchestrator started for the issue runs (before it has written `job.json`).
+- Issues at a later stage go first, then older issues, so work in flight finishes before new work starts.
+- Without `--once`, it ticks every `orchestratorIntervalSeconds` (default 60) until SIGTERM or SIGINT. A tick that throws is reported on stderr and the next runs on time. `--once` runs one tick and exits 0, or 1 if the tick threw. A bad flag or no `--config` exits 1, naming the problem.
+
+### Run only the chosen roles (proposed)
+
+- The orchestrator knows which role owns each stage:
+
+  | Role | Stages it starts |
+  |---|---|
+  | triage | `triage` |
+  | spec writer | `spec` |
+  | implementor | `implement`, `open-pr` (proposed: removed, `spec-writer-opens-pr`), `fix`, `sync` (proposed: moves to the finalizer), `checks` |
+  | reviewer | `review`, `accept`, `security` (proposed: also `final-security`) |
+  | merger (proposed: finalizer, `finalizer-role`) | `merge`, `publish` (proposed: `finalize`, replacing `sync` and `merge`, then `land` and `publish`) |
+
+  A stage that holds another role's sessions (re-review in `fix`, check-fix review in `checks`, the wiki conflict resolver in `merge` and `publish`, which proposed moves to the spec writer) belongs to the role that starts it. If the split moves those sessions, the table moves with them.
+- `--roles triage,spec` picks the roles. With no flag, the config's `orchestratorRoles` picks them, and with neither, all five run. The flag overrides the config. An unknown or empty role name exits 1, naming it.
+- An issue whose next stage belongs to a role that isn't running is held `role-off:<role>`, logged like any hold. Its state and labels don't change, and it starts once that role runs again.
+- The watchdog's restart of a dead job is held `role-off:<role>` too, uncounted.
+- Safety actions don't depend on the roles chosen. These still happen for every job:
+  - steering a silent or failing session;
+  - SIGTERM for silence or budget;
+  - the budget stop, the `maxResumes` stop, and escalations.
+- A role that isn't running frees none of its caps. The global cap, stage caps, file overlaps and merge order count live jobs of every role, whichever started them.
+- The roles chosen are logged once at start, as a line with `action: "roles"`. `--print-roles` prints the stage-to-role table and the roles chosen, then exits.
+
+### Scheduling rules (today)
+
+- **Caps:** at most `maxJobs` live jobs (default 4), and at most each stage's `stageCaps` (default 2 for `triage`, `spec`, `review`, `accept` and `security`).
+- Proposed (`implementor-one-job`): an implementor job moves through fix, sync and checks. It counts once toward `maxJobs`, and toward the stage cap of the stage its `job.json` names now. The snapshot reads that stage each tick. An issue with a live job still gets no decision, whatever stage its state names.
+- **Writers are gated on files:**
+  - Proposed (`spec-writes-failing-tests`): `spec` jobs commit stubs and tests, but run before `st.files` exists. They stay ungated, since their files land only on the issue's own branch, and the commit check requires every file they touched to be in the `files` they declare. Overlap counts from `implement` on, as today.
+  - The spec's `st.files` is the change's file set, and an issue without it takes `**`.
+  - An `implement` waits while its files overlap any live implementation's.
+  - A `fix`, `sync` or `checks` job waits only for an older overlapping one that doesn't merge after it, so no two issues wait on each other.
+  - Glob overlap is conservative. A false positive is accepted; a false negative isn't.
+- **Merge order:** the issues at `sync` through `merge` (proposed: `checks` through `land`) rank by how many waiting issues depend on them (an `after` mark or overlapping files), then the lower PR, then the lower issue number. Only the top one starts its merge, only at `merge`, and only while no merge job is live. It gets the ranking as `--merge-queue`.
+- **Stacked branches:** the rules in `stacking.ts` (see the index's shared requirements).
+- **Rate limit:** once the last hour's token increments in the ledger reach `tokensPerHour` (default 2,000,000), every start is held, restarts included.
+- **Hold reasons:**
+  - `global-cap`, `stage-cap`, `rate-limit`;
+  - `files-overlap:#M`, `merge-order:#M`;
+  - `after:#M`, `after:#M:stopped`, `after:#M:closed-unmerged`, `stacked-on:#M`;
+  - `lane:<lane>`;
+  - proposed: `role-off:<role>`.
+
+### Watchdog (today)
+
+- It runs each tick before the scheduler, and leaves alone an issue with a stop label or saved at `stopped`.
+- **Dead job:** restarted as the same stage (today with `--resume`; proposed: a plain start, since every start finds what is done), through the same start gate as a start. A held restart isn't counted. Once a stage's restarts reach `maxResumes` (default 2; proposed renamed `maxRestarts`), the issue stops with `agent:stopped-job`. A job that finished, failed or was stopped by someone else is never restarted.
+- **Silent session:** after `silentMinutes` (default 30) with no event, it is steered once. If it stays silent as long again, its job gets SIGTERM and is started again next tick, counted as a restart. Ops launches are never checked.
+- **Repeated failures:** at `failureStreak` (default 3) failures in a row of one tool, the session is steered once per streak. The steer quotes the last error in a fence it can't close, as data.
+- **Over budget:** a session whose live context passes its token budget gets SIGTERM once. After the job exits, the issue stops with `agent:stopped-budget` and is never restarted.
+- What it remembers is saved only once every action of the tick is done, so a failed action is worked out again next tick.
+
+### Escalations and the escalation agent (today)
+
+- What the rules can't settle is escalated once per label while the issue carries it:
+  - an unexpected stop label;
+  - `agent:stopped-acceptance`;
+  - `agent:needs-info`.
+- The escalation agent runs at most once per tick, only when the tick wrote a new escalation and `escalationAgent` is set. Its prompt quotes the escalations and saved state as fenced data.
+- Each escalated issue gets one `recommended` line. With `escalationAgentActs: true` the recommendation is carried out through the watchdog's commands, through the start gate for a resume. Otherwise nothing changes.
+- A run that fails gives each escalated issue an `agent-failed` line, for one of these reasons, and the tick goes on:
+  - `no-definition`;
+  - `timed-out`, after `escalationAgentTimeoutSeconds` (default 300);
+  - `failed`;
+  - `bad-reply`.
+
+### Ledger
+
+- `orchestrator.json` keeps each launch's last token total and the increments since, with times, for an hour. The totals survive a `job.json` being overwritten.
+- It also keeps the jobs the orchestrator started (issue, stage, pid, time) for an hour, which covers the gap before a job writes its `job.json`.
+
+## Done looks like
+
+- One tick, given a snapshot, starts exactly the jobs the rules allow, and logs a `started` or `held` line for every issue that could run.
+- No two issues wait on each other. The merge queue's top always moves.
+- With roles chosen, no job starts for a role that isn't running, its issues are held `role-off:<role>`, and the safety actions still happen for all live jobs (proposed).
+- A tick with the escalation agent off runs no model.
+- A failed tick, agent run or gh call never loses a decision. It is worked out again next tick.
+
+## Test interfaces
+
+Tests drive it through these, never through internals:
+
+| Interface | Kind | Where | Status |
+|---|---|---|---|
+| `schedule(snapshot, settings)` → decisions | pure function | `src/orchestrator/schedule.ts` | today |
+| `startGate(snapshot, settings)` | pure function | `schedule.ts` | today |
+| `stackRule`, `stackPartners` | pure functions | `src/orchestrator/stacking.ts` | today |
+| `watchdog(...)` actions | pure function | `src/orchestrator/watchdog.ts`, `watchdog-budget.ts` | today |
+| escalations of a snapshot | pure function | `src/orchestrator/escalate.ts` | today |
+| `tick(...)` with fake processes, steers, agent run and clock | function | `src/orchestrator/tick.ts`; kits `orchestrator-world-test-kit.mjs`, `orchestrator-watchdog-test-kit.mjs`, fixtures `orchestrator-fixtures.mjs`, `orchestrator-stacked-fixtures.mjs` | today |
+| `orchestrator.log`, `escalations.jsonl` lines | files | `runs/<slug>/` | today |
+| `orchestratorArgsOf(argv)` | pure function | `src/orchestrator/args.ts` | today; gains `roles` (proposed) |
+| `roleOfStage(stage)`, `rolesOf(args, config)` | pure functions | new, `src/orchestrator/roles.ts` | proposed |
+| `--print-roles` output | CLI | `orchestrate.mjs` | proposed |
+
+## Test plan
+
+Existing suites (`test/orchestrator*.test.mjs`, 69 tests) cover:
+- caps, file overlaps and merge order;
+- stacking;
+- the snapshot;
+- the ledger;
+- the watchdog: dead jobs, silence, failures, budget and limits;
+- escalations and the escalation agent.
+
+They stay as they are. New rows for the proposals:
+
+| Behaviour | Test | Interface |
+|---|---|---|
+| Every stage maps to exactly one role, and every role owns at least one stage | table check over `STAGE_ORDER` | `roleOfStage` |
+| No flag and no config key runs all five roles | unit | `rolesOf` |
+| `--roles` overrides `orchestratorRoles` | unit | `rolesOf` |
+| An unknown or empty role name exits 1, naming it | unit and CLI | `orchestratorArgsOf`, `orchestrate.mjs` |
+| An issue whose next stage's role is off is held `role-off:<role>`, its state unchanged | recorded snapshot | `schedule` |
+| A role that is off still counts its live jobs toward `maxJobs`, stage caps, overlaps and merge order | recorded snapshot | `schedule` |
+| A dead job of a role that is off is held `role-off:<role>`, not restarted or counted | tick with fakes | `tick` |
+| A silent or over-budget job of a role that is off is still steered, killed and stopped | tick with fakes | `tick` |
+| With `--roles finalizer` (today `merger`), a reviewed and approved issue is finalized and nothing else starts | tick with fakes | `tick`, `orchestrator.log` |
+| A tick with the escalation agent off spawns no `pi` | tick with fakes | `tick` (fake agent run never called) |
+| The roles chosen are logged once at start | tick with fakes | `orchestrator.log` |
+| An orchestrator killed mid-tick and restarted starts no job twice (`every-role-resumes`) | recorded snapshots | `tick`, `orchestrator.json` |
+
+## Open questions
+
+- **Role names:** the stage job's `reader`, `writer` and `merger` roles (`src/job/roles.ts`, `jobRoles` in the config) set tokens and network. The five pipeline roles are a different thing. If the split makes the five roles the job roles (option B), `--roles` and `jobRoles` share names. Otherwise `--roles` needs another word, such as `--run`.
+- **Where to choose:** flag, config key, or both (proposed both, flag wins)? Should roles be changeable without a restart, for example by re-reading the config each tick?
+- **Hold or skip:** should an issue held `role-off` show on GitHub (a label or comment), or only in the log (proposed: log only)?
+- **Finer choice:** do roles suffice, or should `--stages` pick single stages, such as running `review` but not `accept`?
+- **Cleanup and parents:** today the sweep's entry runs `cleanup` and `close-parent`, and the orchestrator runs neither. Should the orchestrator run them each tick, deterministically? Or does the finalizer own them?
+- **Escalation agent:** is it the only AI layer the orchestrator keeps? Should `needs-info` escalations go to a person and never to the agent?
+
+## Sources
+
+The requirements above take in these wiki decisions and pages, as of wiki `f1b2944` (2026-10-16):
+- `stage-jobs-replace-lanes`, `merge-order`, `stacked-branches`, `allow-listed-input` and `sandbox-ready-jobs`;
+- the Orchestrator section of Running-the-Issue-Pipeline.
+
+From this split, not on the wiki yet: `orchestrator-role` and `orchestrator-selects-roles` (decisions in the owner's notes, not public). Once the specs are approved, `prune-wiki-decisions` deletes or trims the wiki sections the specs make redundant.
