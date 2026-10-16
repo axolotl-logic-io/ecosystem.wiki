@@ -139,7 +139,7 @@ Restart (proposed: `every-role-resumes`): an interrupted tick runs again from a 
   - Glob overlap is conservative. A false positive is accepted; a false negative isn't.
 - **Merge order:** the issues at `sync` through `merge` (proposed: `checks` through `land`) rank by how many waiting issues depend on them (an `after` mark or overlapping files), then the lower PR, then the lower issue number. Only the top one starts its merge, only at `merge`, and only while no merge job is live. It gets the ranking as `--merge-queue`.
 - **Stacked branches:** the rules in `stacking.ts` (see the index's shared requirements).
-- **Rate limit:** once the last hour's token increments in the ledger reach `tokensPerHour` (default 2,000,000), every start is held, restarts included.
+- **Rate limit:** once the last hour's token increments in the ledger reach `tokensPerHour` (default 2,000,000), every start is held, restarts included. The ledger counts input, output and cache writes, not cache reads (Axlog, 2026-10-16).
 - **Hold reasons:**
   - `global-cap`, `stage-cap`, `rate-limit`;
   - `files-overlap:#M`, `merge-order:#M`;
