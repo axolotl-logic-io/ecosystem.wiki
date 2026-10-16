@@ -48,7 +48,7 @@ The spec writer, the implementor and the reviewer each run as an explicit state 
 - **Loops:** every cycle in the table passes through an edge guarded by a count in `data` with its limit from the config. A test checks this over the table.
 - **Hand-off:** the machine's `data` is rebuilt by locate at each start. The issue's state gets only the hand-off fields the index's hand-off table lists and the role's checkpoints. Today's cross-stage flags (`rebasedOnly`, `resynced`, `held`) become hand-off fields or go away.
 - **Runner:** it runs locate, then the current state's effect, passes the result to `transition`, and reports each step in `job.json`.
-- **Budget:** before a session effect, the runner charges the issue's token budget. A session the budget can't pay for ends `stopped(budget)`.
+- **Budget:** a session's budget bounds its context, not the issue's spend; the runner charges nothing before a session effect (`budgets-bound-context`, Axlog, 2026-10-16). Only the orchestrator's watchdog stops a writer whose context passes its budget, with `stopped(budget)`.
 - **Failures the runner owns:** a network error ends `held`; any other failed effect the table doesn't list ends `stopped` with the step-failure code. Tables list only the failures a role handles itself.
 - **Prelude and teardown:** each machine starts with `claim` then `checkout` and ends with teardown (save, release the lease, push anything `pipeline_commit` failed to push, remove the checkout). The tables show them once.
 - **Linear roles:** triage and the finalizer run their steps in order on the same runner, with a locate step and no table.

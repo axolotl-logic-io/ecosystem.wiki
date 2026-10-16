@@ -221,8 +221,7 @@ These requirements move here from triage (`start-pr`) and the implementor (`open
 
 - The reply ends `spec` with `<!-- end of spec -->`, written last, whatever the decision. The stage strips the marker before it saves, posts or asks.
 - The marker is a required last line, not a `complete: true` field: a trailing field only shows that the JSON reached its end, not the spec text. The stage enforces it, because a reply schema can't say "ends with".
-- A reply without the marker, a reply that doesn't fit `SPEC_SCHEMA`, or a failed session counts as a failed spec session. After the first failure the stage retries once, within the issue's token budget. After the second it stops the issue with `the spec writer failed twice`, at stage `spec`, and posts no spec.
-- A session the issue's token budget can't pay for stops the issue with `agent:stopped-budget`.
+- A reply without the marker, a reply that doesn't fit `SPEC_SCHEMA`, or a failed session counts as a failed spec session. After the first failure the stage retries once. After the second it stops the issue with `the spec writer failed twice`, at stage `spec`, and posts no spec.
 
 ### Ready
 
@@ -275,7 +274,6 @@ Rows marked `step machine` test today's stages. With `role-state-machines` they 
 | Long spec | built sweep, ops CLI | a spec over 12,000 characters sends `save-spec` before it saves state and sets `specFile`; `save-spec` writes `spec.md` | `workflow-stages-spec-next.test.mjs`, `ops-issue-ops.test.mjs` |
 | Needs info | step machine | `needs-info` sends `ask` and returns the issue to `triage`; without questions it reads as `ready`; a failed `ask` aborts | `workflow-stages-spec-next.test.mjs` |
 | Split rules | step machine, ops CLI | 2 to 5 parts open sub-issues with `Files:` and `After #a merges.`; 1 part stops; depth 1 stops; a suggested split opens the task with triage's reason | `workflow-stages-spec-split-next.test.mjs`, `ops-split.test.mjs` |
-| Issue budget | step machine | a spec session the issue's budget can't pay for stops with `budget` | `workflow-stages-spec-next.test.mjs` |
 | Through spec | built sweep | `through: "spec"` launches no writer session and releases the issue at `implement` | `workflow-stages-through.test.mjs` |
 | Test interfaces section (new) | machine | the spec task asks for the Test interfaces section and the `interfaces` field, and says tests name the interface they drive | none yet |
 | Interfaces saved (new) | machine | a `ready` reply's `interfaces` are saved in state and reach the implementer's task | none yet |

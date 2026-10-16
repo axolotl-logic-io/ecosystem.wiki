@@ -66,12 +66,11 @@ Triage's own steps, in order. It stays a linear script, not a state machine (`ro
 - **Split suggested:** the state at `spec` with `plan` and `splitSuggested` set to the reason, and a comment saying a spec follows that may split it.
 - **Needs info:** label `agent:needs-info` and a comment with up to 5 numbered questions. The issue leaves the pipeline until an allowed user answers.
 - **Reject:** a stop with `agent:stopped-triage-rejected` and the reason.
-- **Other stops:** `agent:stopped-triage-limit`, `agent:stopped-budget`, or `triage failed`.
+- **Other stops:** `agent:stopped-triage-limit` or `triage failed`.
 
 ## Requirements
 
 - Each run counts toward `triages`. After `maxTriages` (3) runs on one issue, triage stops it with `agent:stopped-triage-limit` and launches nothing.
-- A run the issue's token budget can't pay for stops the issue with `agent:stopped-budget`.
 - One read-only session reads the issue and as much of the repo and wiki as it needs, and returns `TRIAGE_SCHEMA`. A session with no structured output, or one that doesn't fit the schema, stops the issue with `triage failed`.
 - On a restart, the task tells the session to read an earlier implementer's handoff and the branch's commits before deciding.
 - A sub-issue's (depth 1) task says splitting is not allowed. A `split` reply from it reads as `reject`.

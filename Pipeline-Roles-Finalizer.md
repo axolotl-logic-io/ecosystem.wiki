@@ -25,7 +25,7 @@ Today (the merger): it lands a change that every check and review has passed, an
   - `wiki-sync`, `finish-wiki-sync`, `publish` (`src/ops/publish.ts`, `src/wiki-publish.ts`);
   - `wiki-check` before the merge;
   - `cleanup` (`src/ops/cleanup.ts`).
-- **Sessions:** none of its own. The wiki conflict resolver (agent `issue-pipeline-writer`, charged to the rebase allowance) runs inside `merge` and `publish` today. It replies with `CIFIX_SCHEMA`, given in [Implementor](Pipeline-Roles-Implementor). Proposed (`merge-only-when-ready`): it moves to the spec writer, and the merger runs no session.
+- **Sessions:** none of its own. The wiki conflict resolver (agent `issue-pipeline-writer`) runs inside `merge` and `publish` today. It replies with `CIFIX_SCHEMA`, given in [Implementor](Pipeline-Roles-Implementor). Proposed (`merge-only-when-ready`): it moves to the spec writer, and the merger runs no session.
 - **Job role:** `merger` for merge and publish. Its `tokenEnv` token goes to ops, never to a model. Proposed (`finalizer-role`): `merger` for `finalize` and `publish`, with push access to `agent/*` branches added for the rebase, since no session runs.
 
 ## Lifecycle (proposed: `finalizer-role`, `final-security-review`)
@@ -169,7 +169,6 @@ When the ready check finds something missing, the finalizer posts the same kind 
 ### Merge outcomes
 
 - `merge` squashes with `--match-head-commit` set to `verifiedSha`, posts a signed merger comment, and finishes the issue.
-- A merge resets the rebase allowance and ends a re-check.
 - A rebased head that changed goes through verification and acceptance again, but not the first review. A clean rebase of a head that passed every check, acceptance and the security review (a lost merge race) re-runs only the tests (setup, the test command and the lockfile check, skipping `fails-before-fix`) and then merges. A resolved conflict or a check fix changes code, so every check runs again.
 - `behind` sends the issue back to `sync` in the same sweep, once, keeping its passed head. A second `behind` in one sweep, and a `conflict`, wait at `sync` for the next sweep. All of this counts toward `maxSyncs`. Proposed (`finalizer-role`): the finalizer rebases and retests itself, and only a conflict goes to the implementor, as a finding.
 - A network failure defers to the next sweep. Any other failed merge step, or a refused merge, stops the issue.
@@ -179,7 +178,7 @@ When the ready check finds something missing, the finalizer posts the same kind 
 - A repo's wiki is on when its config has `wiki: true` or `{ dir, branch, url }`. A repo whose wiki doesn't exist yet is skipped; GitHub creates the wiki repo only when its first page is made in the browser.
 - With a wiki, `merge` first rebases the issue's wiki commits onto the wiki's latest version (`wiki-sync`) and checks them (`wiki-check`). A failed check stops the issue with `agent:stopped-wiki-check` before the merge. Without a wiki, it merges at once.
 - Proposed (`merge-only-when-ready`): a wiki conflict or a failed `wiki-check` returns the issue to `spec`, and the finalizer runs no session. Today: a failed check stops the issue, and a wiki conflict goes to the conflict resolver in the wiki checkout. A resolved conflict goes on to the check without counting a sync. A rejected resolution stays at `merge` for the next sweep. A conflict after the last resolution (`maxConflictFixes`) stops as `conflict`.
-- A merge whose wiki commits were not published moves to `publish`. `publish` rebases them again, pushes, and finishes the issue. A conflict goes to the resolver and publishes again; a second conflict in one sweep waits for the next. A conflict with the rebase allowance spent stops for the budget. A failed publish stops; one on the network defers. Nothing is saved as a patch.
+- A merge whose wiki commits were not published moves to `publish`. `publish` rebases them again, pushes, and finishes the issue. A conflict goes to the resolver and publishes again; a second conflict in one sweep waits for the next. A failed publish stops; one on the network defers. Nothing is saved as a patch.
 - A wiki-only change (`flows`) finishes through `finish-wiki`: it deletes the code branch, publishes the wiki commits, closes the issue with a comment listing them, and labels it `agent:merged`.
 
 ### Finishing
@@ -236,7 +235,7 @@ When the ready check finds something missing, the finalizer posts the same kind 
 | Merge order | ops CLI | older PR holds; stopped, newer, unreviewed and expired don't | `merge-op.test.mjs` |
 | Merge queue | ops CLI | queue ahead holds; closed, stopped, unready don't | `merge-queue-op.test.mjs` |
 | Stacked wait | ops CLI | waits for an open prerequisite; behind once it merged | `merge-stacked-op.test.mjs` |
-| Outcomes | step machine, built sweep | queued stays; behind resyncs once; second behind and conflict wait; network defers; rebase pool reset | `workflow-stages-merge-next.test.mjs`, `workflow-stages-merge-resync.test.mjs` |
+| Outcomes | step machine, built sweep | queued stays; behind resyncs once; second behind and conflict wait; network defers | `workflow-stages-merge-next.test.mjs`, `workflow-stages-merge-resync.test.mjs` |
 | Wiki at merge | step machine | rebase, check, merge; failed check stops; conflict to resolver; limits | `workflow-stages-merge-wiki-next.test.mjs`, `wiki-publish-ops.test.mjs` |
 | Publish | step machine, built sweep, ops CLI | clean publish closes; conflicts; budget; network; no patch | `workflow-stages-publish-next.test.mjs`, `workflow-stages-publish.test.mjs`, `finish-merged.test.mjs` |
 | Wiki only | step machine, ops CLI | `finish-wiki` publishes, closes and labels | `workflow-stages-flows-next.test.mjs`, `finish-wiki-op.test.mjs` |

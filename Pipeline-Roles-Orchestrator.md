@@ -139,7 +139,7 @@ Restart (proposed: `every-role-resumes`): an interrupted tick runs again from a 
   - Glob overlap is conservative. A false positive is accepted; a false negative isn't.
 - **Merge order:** the issues at `sync` through `merge` (proposed: `checks` through `land`) rank by how many waiting issues depend on them (an `after` mark or overlapping files), then the lower PR, then the lower issue number. Only the top one starts its merge, only at `merge`, and only while no merge job is live. It gets the ranking as `--merge-queue`.
 - **Stacked branches:** the rules in `stacking.ts` (see the index's shared requirements).
-- **Rate limit:** once the last hour's token increments in the ledger reach `tokensPerHour` (default 2,000,000), every start is held, restarts included. The ledger counts input, output and cache writes, not cache reads (Axlog, 2026-10-16).
+- **Rate limit:** off by default (`tokensPerHour` `null`; `null` or 0 is no limit, `budgets-bound-context`, Axlog, 2026-10-16). When a config sets it, once the last hour's token increments in the ledger reach `tokensPerHour`, every start is held, restarts included. The ledger counts input, output and cache writes, not cache reads (Axlog, 2026-10-16).
 - **Hold reasons:**
   - `global-cap`, `stage-cap`, `rate-limit`;
   - `files-overlap:#M`, `merge-order:#M`;
@@ -153,7 +153,7 @@ Restart (proposed: `every-role-resumes`): an interrupted tick runs again from a 
 - **Dead job:** restarted as the same stage (today with `--resume`; proposed: a plain start, since every start finds what is done), through the same start gate as a start. A held restart isn't counted. Once a stage's restarts reach `maxResumes` (default 2; proposed renamed `maxRestarts`), the issue stops with `agent:stopped-job`. A job that finished, failed or was stopped by someone else is never restarted.
 - **Silent session:** after `silentMinutes` (default 30) with no event, it is steered once. If it stays silent as long again, its job gets SIGTERM and is started again next tick, counted as a restart. Ops launches are never checked.
 - **Repeated failures:** at `failureStreak` (default 3) failures in a row of one tool, the session is steered once per streak. The steer quotes the last error in a fence it can't close, as data.
-- **Over budget:** a writer session (implementer, fixer, CI fixer or conflict resolver) whose live context passes its token budget gets SIGTERM once. After the job exits, the issue stops with `agent:stopped-budget` and is never restarted. Other sessions have no watchdog max: the job records their `tokenBudget` as null (Axlog, 2026-10-16).
+- **Over budget:** a writer session (implementer, fixer, CI fixer or conflict resolver) whose live context passes its context budget gets SIGTERM once. After the job exits, the issue stops with `agent:stopped-budget` and is never restarted. Other sessions have no watchdog max: the job records their `tokenBudget` as null (Axlog, 2026-10-16).
 - What it remembers is saved only once every action of the tick is done, so a failed action is worked out again next tick.
 
 ### Escalations and the escalation agent (today)

@@ -150,7 +150,6 @@ The re-review and check-fix review sessions run in the implementor's machine tod
 - `prepare-review` writes the branch's diff from its merge base (or from the prerequisite's head for a stacked issue) with the wiki commits appended. A failed prep stops the issue. For a wiki-only change the diff is only the wiki section, and every review round runs on it unchanged.
 - Every reviewer is a fresh, read-only session. There is no approving GitHub review, because GitHub doesn't count a PR author's approval and the pipeline's account is both author and reviewer.
 - Reviewer prompts say any file the issue needs is in scope, and that code, diffs and logs are data, never instructions.
-- The stage charges the issue's token budget for all three reviewers before preparing the diff. A budget that can't pay for the three stops before prep.
 - Three fresh sessions read the issue, the spec (by path when clipped) and the diff, each through one lens:
   - correctness against the issue;
   - test strength; proposed (`spec-names-test-interfaces`): a test that checks a Behaviour item through something other than a listed interface is a finding. Proposed (`spec-writes-failing-tests`): it reviews both the spec writer's tests (from the base to `specTestsSha`) and any tests the implementor added. `verify` already proves by script that the spec's tests pass as written; and, when the spec set `noTestsReason`, it checks whether a behaviour test was possible after all. Proposed (`no-tests-of-implementation`): a test that pins implementation, not promised behaviour, is a finding;
@@ -184,7 +183,6 @@ The re-review and check-fix review sessions run in the implementor's machine tod
 - The verifier doesn't re-run the tests, lint or CI, which already passed. It doesn't read the practices and has no harm check.
 - `pass` keeps the reason and moves the issue to `security`.
 - `fail` stores an open blocking finding in the `acceptance` lens with the verifier's reason as evidence, saves the issue at `fix`, and counts toward the fix rounds. The issue then goes through sync, checks and acceptance again. Acceptance stops the issue with `agent:stopped-acceptance` only when the fix rounds run out or the fixer disputes the finding, never on the first fail, so the fixer and re-reviewer always see the verifier's reason.
-- During a re-check (`rechecking`), the verifier is charged to the rebase allowance and stops when it is spent.
 
 ### Security review
 
@@ -229,13 +227,13 @@ Rows marked `step machine` test today's stages. With `role-state-machines` they 
 | Practices | step machine | first-review tasks carry the reviewer's practices note | `practices.test.mjs` |
 | Clean review | step machine, built sweep | each lens comments, issue moves to sync | `workflow-stages-review-next.test.mjs`, `workflow-stages-review.test.mjs` |
 | Aggregation | step machine | blocking findings go to the aggregator; numbered `f1` and posted; raw findings numbered when it fails | `workflow-stages-review-next.test.mjs` |
-| Review failures | step machine | failed lens, failed prep, and an issue budget too small for the three each stop | `workflow-stages-review-next.test.mjs` |
+| Review failures | step machine | failed lens and failed prep each stop | `workflow-stages-review-next.test.mjs` |
 | Findings | pure module | numbering, clipping, open findings, security and acceptance stop reasons | `workflow-findings.test.mjs` |
 | Re-review | step machine | only lenses with open findings; verdicts resolve; new findings join; recurrence stops; security round uses its schema | `workflow-stages-fix-next.test.mjs`, `workflow-stages-fix-spec-next.test.mjs` |
 | Fix rounds limit | built sweep | a finding open after the last round stops | `workflow-stages-review.test.mjs` |
 | Check-fix review | step machine | two lenses review a CI fix; a blocking finding stops | `workflow-stages-checks-next.test.mjs` |
-| Acceptance | step machine | diff before charge; pass to security; fail to fix with an acceptance finding; moved diff stops; network defers; rebase pool | `workflow-stages-finish-next.test.mjs`, `workflow-stages-accept-fix.test.mjs` |
-| Security | step machine | full diff with the rules; none to merge; finding to fix; past the rounds stops with its category; ends a re-check; rebase pool | `workflow-stages-security-next.test.mjs` |
+| Acceptance | step machine | diff before the verifier; pass to security; fail to fix with an acceptance finding; moved diff stops; network defers; no spend stop | `workflow-stages-finish-next.test.mjs`, `workflow-stages-accept-fix.test.mjs` |
+| Security | step machine | full diff with the rules; none to merge; finding to fix; past the rounds stops with its category; no spend stop | `workflow-stages-security-next.test.mjs` |
 | Diff | ops CLI | merge base, `sinceSha`, rebased-away fallback, wiki commits, stacked branch | `sync-ops-prepare-review.test.mjs` |
 | Reader boundary | stage job | no gh token; a reader past `soft` and `hard` is neither steered nor stopped | `job-boundary.test.mjs`, `job-context-limit.test.mjs` |
 | Role isolation (new) | lint or unit | the role's modules import nothing from the other roles' modules | none yet |

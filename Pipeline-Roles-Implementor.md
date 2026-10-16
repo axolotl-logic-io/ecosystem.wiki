@@ -25,7 +25,7 @@ Proposed (`spec-writes-failing-tests`, `implementor-reads-wiki`):
 - **Sessions,** all agent `issue-pipeline-writer`:
   - implementer: Opus, replies with `IMPL_SCHEMA`.
   - fixer: Opus, replies with `FIX_SCHEMA`.
-  - conflict resolver: charged to the rebase allowance, replies with `CIFIX_SCHEMA`.
+  - conflict resolver: replies with `CIFIX_SCHEMA`.
   - CI fixer: Opus, replies with `CIFIX_SCHEMA`.
 - **Job role:** `writer` for implement, open-pr, fix, sync and checks (proposed: implement, fix, sync and checks).
 
@@ -149,7 +149,7 @@ Checkpoints saved in the issue's state: `continuations`, `fixRounds`, `conflictF
 
 ### Implement
 
-- The implementer reads the config's `practices` in full, writes tests first, then the smallest change that meets the spec, runs the configured `test`, `lint` and `typecheck` commands, and commits. It follows the practices or says which rule it couldn't follow and why.
+- The implementer reads the config's `practices` in full, writes tests first, then the smallest change that meets the spec, runs the configured `test`, `lint` and `typecheck` commands, and commits small, working steps often as it goes rather than once at the end, so a stop or kill loses little (`budgets-bound-context`; plain `git commit` until `pipeline_commit`, #303). It follows the practices or says which rule it couldn't follow and why.
 - Proposed (`spec-writes-failing-tests`), replacing "writes tests first":
   - the implementer writes the smallest change that makes the spec writer's failing tests pass and keeps every other test passing, replacing the stubs with the real behaviour;
   - it may add tests of its own, for edge cases or internals the spec's tests don't reach. These follow the practices' test rules;
@@ -167,7 +167,7 @@ Checkpoints saved in the issue's state: `continuations`, `fixRounds`, `conflictF
 ### Continuations (every writer)
 
 - Each writer prompt states `contextLimits.hard` in tokens. Past it, a session commits what builds, writes `handoff.md` and returns `handoff`. The conflict resolver finishes the rebase steps it can and leaves the rest in progress, never aborting.
-- A handoff starts a continuation of the same stage from the handoff, charged to the issue's token budget like any session, up to `maxContinuations` (1) per stage per issue. Counts are kept per stage in `continuations`, read only through `stages/continuation.ts`, which reads the older single number as the implementer's count.
+- A handoff starts a continuation of the same stage from the handoff, up to `maxContinuations` (1) per stage per issue. Counts are kept per stage in `continuations`, read only through `stages/continuation.ts`, which reads the older single number as the implementer's count.
 - A handoff past the cap stops the issue with `agent:stopped-too-large`. A resolver's rebase is aborted first.
 - A continuation is not another fix round, CI fix or conflict fix.
 
@@ -199,9 +199,8 @@ Checkpoints saved in the issue's state: `continuations`, `fixRounds`, `conflictF
 - A conflict never waits for a human. `sync-base` leaves the rebase stopped in the checkout, and the conflict resolver finishes it. Where the sides contradict, it keeps what the base now does, re-applies the branch's change on top as far as it still makes sense, and says what it chose. It also fixes code that merged cleanly but broke. `finish-sync` checks the rebase finished on the current base with no markers before pushing.
 - The conflict resolver doesn't read the practices.
 - A resolver that returns `cannot-fix` leaves the issue at `sync` for next sweep. A rejected resolution retries up to the last attempt, then stops. A failed resolver session aborts the rebase and stops.
-- Limits: `maxSyncs` (3; project-buddy 100) rebases, `maxConflictFixes` (2; project-buddy 100) resolvers, and the rebase allowance `rebaseTokenBudget` (500k). Each resolver attempt is charged to the rebase allowance, and so are re-checks. A resolver the allowance can't pay stops with `agent:stopped-budget`, not `conflict`. A resolver runs even when the issue is near its own budget.
-- A resolver that runs out of room hands off to a continuation on the rebase still in progress, charged to the same allowance. Past `maxContinuations` the rebase is aborted and the issue stops with `agent:stopped-too-large`.
-- A rebase the merge stage asked for marks the issue `rechecking`, so its re-check sessions draw on the rebase allowance.
+- Limits: `maxSyncs` (3; project-buddy 100) rebases and `maxConflictFixes` (2; project-buddy 100) resolvers. Nothing is charged for a resolver or a re-check: the rebase allowance is gone (`budgets-bound-context`, Axlog, 2026-10-16).
+- A resolver that runs out of room hands off to a continuation on the rebase still in progress. Past `maxContinuations` the rebase is aborted and the issue stops with `agent:stopped-too-large`.
 - A clean rebase of a head that passed every check, acceptance and the security review sets `testsOnly`, so only the tests run again.
 - A network failure defers to the next sweep once. A second stops.
 
@@ -267,7 +266,7 @@ Rows marked `step machine` test today's stages. With `role-state-machines` they 
 | Fixer | step machine | fixer gets the spec and the dispute rule; a dispute is recorded once; a disputed acceptance finding stops before the push | `workflow-stages-fix-next.test.mjs`, `workflow-stages-fix-spec-next.test.mjs`, `workflow-stages-accept-fix.test.mjs` |
 | Push retry | step machine | a pre-git failure retries once; a git rejection stops as `push-rejected` | `workflow-stages-push-retry.test.mjs` |
 | Sync | step machine, ops CLI | clean, unchanged, conflict resolved, `cannot-fix`, rejected resolution, failed session, network defer, `maxSyncs` | `workflow-stages-sync-next.test.mjs`, `sync-ops.test.mjs`, `sync-ops-base-sha.test.mjs` |
-| Rebase allowance | built sweep | resolver charged to the rebase pool; budget stop when it can't pay; re-checks charged there | `workflow-stages-rebase-budget.test.mjs` |
+| No spend stops | step machine | a resolver and a re-check run with old spend fields far past the old issue budget and rebase allowance | `workflow-stages-sync-next.test.mjs`, `workflow-stages-finish-next.test.mjs` |
 | Stacked sync | step machine, ops CLI | requests carry `stackedOn`; unstack after the prerequisite merges | `workflow-stages-sync-stacked.test.mjs`, `sync-ops-stacked.test.mjs` |
 | Checks | step machine, built sweep | wiki-check first; verify; CI pending defers; CI fix reviewed by two lenses; `maxCiFixes` stop; `testsOnly` goes to merge | `workflow-stages-checks-next.test.mjs`, `workflow-stages-checks.test.mjs`, `workflow-stages-flows-next.test.mjs` |
 | Verify | ops CLI | commands, `fails-before-fix` and its skips, lockfiles, migrations, stacked base | `verify.test.mjs`, `verify-fails-before-fix.test.mjs`, `verify-stacked.test.mjs`, `ci-status.test.mjs` |

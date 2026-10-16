@@ -6,7 +6,7 @@ Drafts for `split-pipeline-roles`, a plan item in the owner's notes (not public)
 
 The requirements from the wiki decisions each role follows are merged into its Requirements, Done and Open questions. The Sources section at the end of each spec names the decisions they came from. Changes from today's code are marked "proposed" or "changed" where they appear. Each role spec lists its sessions' reply schemas for review under "Session reply schemas". Requirements every role shares are under "Shared, owned by no role" below.
 
-The specs leave out session token budgets (the per-role budgets in `ROLE_BUDGETS`, `sessionTokenCap`, and what each session is charged) on purpose. A second pass will work out how to reduce context bloat. The issue's own token budget, the rebase allowance and `contextLimits` stay in.
+The specs leave out session token budgets (the per-role budgets in `ROLE_BUDGETS`, `sessionTokenCap`, and what each session is charged) on purpose. A second pass will work out how to reduce context bloat. `contextLimits` stay in. The issue's own token budget and the rebase allowance are gone (`budgets-bound-context`, Axlog, 2026-10-16).
 
 | Role | Spec | Stages today | Model sessions today |
 |---|---|---|---|
