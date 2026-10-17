@@ -137,7 +137,7 @@ Restart (proposed: `every-role-resumes`): an interrupted tick runs again from a 
   - An `implement` waits while its files overlap any live implementation's.
   - A `fix`, `sync` or `checks` job waits only for an older overlapping one that doesn't merge after it, so no two issues wait on each other.
   - Glob overlap is conservative. A false positive is accepted; a false negative isn't.
-- **Merge order:** the issues at `sync` through `merge` (proposed: `checks` through `land`) rank by how many waiting issues depend on them (an `after` mark or overlapping files), then the lower PR, then the lower issue number. Only the top one starts its merge, only at `merge`, and only while no merge job is live. It gets the ranking as `--merge-queue`.
+- **Merge order:** the issues at `sync` through `merge` (proposed: `checks` through `land`) rank by how many waiting issues depend on them (an `after` mark or overlapping files), then the lower PR, then the lower issue number. A merge job starts once no issue ranked ahead of it is at `accept`, `security` or `merge`, and no merge job is live; issues at `sync` or `checks` rank but hold no merge (#358). It gets the whole ranking as `--merge-queue`.
 - **Stacked branches:** the rules in `stacking.ts` (see the index's shared requirements).
 - **Rate limit:** off by default (`tokensPerHour` `null`; `null` or 0 is no limit, `budgets-bound-context`, Axlog, 2026-10-16). When a config sets it, once the last hour's token increments in the ledger reach `tokensPerHour`, every start is held, restarts included. The ledger counts input, output and cache writes, not cache reads (Axlog, 2026-10-16).
 - **Hold reasons:**

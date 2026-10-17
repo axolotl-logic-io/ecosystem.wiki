@@ -159,10 +159,10 @@ When the ready check finds something missing, the finalizer posts the same kind 
 
 ### Merge order
 
-- With `mergeOrder: true` and no queue, the older PR merges first: another open `agent:working` issue past review (sync, checks, accept or merge) with an older PR makes `merge` reply `queued`. Stopped issues, newer PRs, unreviewed issues and expired leases don't hold the line.
+- With `mergeOrder: true` and no queue, the older PR merges first: another open `agent:working` issue at accept, security or merge with an older PR makes `merge` reply `queued`. Issues at sync or checks, stopped issues, newer PRs, unreviewed issues and expired leases don't hold the line (#358).
 - The order is total, so two issues never wait on each other. It exists so a slow issue's verify stops losing merge races to quick issues, each loss costing one of its `maxSyncs`.
 - The order is opt-in (`mergeOrder: true`), so a sweep running an older copy of the workflow is unaffected.
-- With the orchestrator's `--merge-queue` (issues ranked by how many waiting issues they unblock), `merge` waits only for a ready issue ahead of it in that queue.
+- With the orchestrator's `--merge-queue` (issues ranked by how many waiting issues they unblock), `merge` waits only for an issue ahead of it in that queue that is open, not stopped and at accept, security or merge; one at sync or checks doesn't hold it (#358).
 - A stacked issue isn't ranked while its prerequisite is open, so it neither heads the queue nor holds another merge.
 - A stacked issue replies `queued` while its prerequisite is open, naming it in `waitingFor` and `stackedOn`, with its PR in `waitingForPr` (0 when it has none), with or without a queue. Once the prerequisite merged, it replies `behind` until `sync-base` unstacks it. The wait uses `stack.ts`'s one merged rule (`prereqMerged`, through `stackedQueued` in `src/ops/merge-order.ts`), and doesn't depend on `mergeOrder`.
 - A queued merge notes the wait once and stays at `merge` for the next sweep, costing only ops calls.
@@ -233,8 +233,8 @@ When the ready check finds something missing, the finalizer posts the same kind 
 | Refusals | ops CLI | closed, moved head, conflict, behind (three ways), approval hint | `merge-op.test.mjs` |
 | Merged by hand | ops CLI | bookkeeping only | `merge-op.test.mjs` |
 | Squash and finish | ops CLI | squash at the verified head, verdict recorded, issue finished | `merge-op.test.mjs`, `finish-ops.test.mjs` |
-| Merge order | ops CLI | older PR holds; stopped, newer, unreviewed and expired don't | `merge-op.test.mjs` |
-| Merge queue | ops CLI | queue ahead holds; closed, stopped, unready don't | `merge-queue-op.test.mjs` |
+| Merge order | ops CLI | older PR at accept, security or merge holds; at sync or checks, stopped, newer, unreviewed and expired don't | `merge-op.test.mjs`, `merge-order-op.test.mjs` |
+| Merge queue | ops CLI | queue ahead at accept, security or merge holds; at sync or checks, closed, stopped, unready don't | `merge-queue-op.test.mjs` |
 | Stacked wait | ops CLI | waits for an open prerequisite; behind once it merged | `merge-stacked-op.test.mjs` |
 | Outcomes | step machine, built sweep | queued stays; behind resyncs once; second behind and conflict wait; network defers | `workflow-stages-merge-next.test.mjs`, `workflow-stages-merge-resync.test.mjs` |
 | Wiki at merge | step machine | rebase, check, merge; failed check stops; conflict to resolver; limits | `workflow-stages-merge-wiki-next.test.mjs`, `wiki-publish-ops.test.mjs` |
