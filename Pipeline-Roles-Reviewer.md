@@ -160,7 +160,7 @@ The re-review and check-fix review sessions run in the implementor's machine tod
 - No lens judges a change by the kind of file it touches.
 - Each lens posts its own signed PR comment. Nits go into a PR comment and are never acted on. A failed lens stops the issue with the first failure, after the others' comments.
 - With blocking findings, the aggregator (Sonnet) merges duplicates, and the findings are numbered and stored open, and the issue moves to `fix`. If the aggregator fails, the raw findings are numbered with their lens.
-- With no blocking finding, the issue moves to `sync`. Proposed (`finalizer-role`): to `checks`, since `sync` moves to the finalizer.
+- With no blocking finding, the issue moves to `checks`, with no sync (`sync-at-edges`, #340).
 
 ### Re-review (inside each fix round)
 
@@ -170,7 +170,7 @@ The re-review and check-fix review sessions run in the implementor's machine tod
 - Each verdict is `resolved`, `unresolved`, `dispute-accepted` or `dispute-rejected`. A re-reviewer may raise only problems the fix introduced; new findings join the open ones.
 - A finding that comes back after being resolved stops the issue (`a fix reintroduced finding fN`).
 - A failed re-reviewer stops the issue.
-- All findings resolved moves the issue to `sync` (proposed: `checks`). Findings still open after `maxFixRounds` (2) stop it; an open security finding names its category as the stop.
+- All findings resolved moves the issue to `checks`, with no sync (#340). Findings still open after `maxFixRounds` (2) stop it; an open security finding names its category as the stop.
 
 ### Check-fix review (inside checks)
 
@@ -182,14 +182,14 @@ The re-review and check-fix review sessions run in the implementor's machine tod
 - A fresh Sonnet session reads the final diff, the checks' summary, the issue and the spec, and judges whether the change does every requirement, including each Behaviour and Wiki update in the spec. Proposed (`spec-names-test-interfaces`): it also checks that each new or changed interface has the spec's call shape. Proposed (`no-tests-of-implementation`): it fails a spec whose `noTestsReason` doesn't hold.
 - The verifier doesn't re-run the tests, lint or CI, which already passed. It doesn't read the practices and has no harm check.
 - `pass` keeps the reason and moves the issue to `security`.
-- `fail` stores an open blocking finding in the `acceptance` lens with the verifier's reason as evidence, saves the issue at `fix`, and counts toward the fix rounds. The issue then goes through sync, checks and acceptance again. Acceptance stops the issue with `agent:stopped-acceptance` only when the fix rounds run out or the fixer disputes the finding, never on the first fail, so the fixer and re-reviewer always see the verifier's reason.
+- `fail` stores an open blocking finding in the `acceptance` lens with the verifier's reason as evidence, saves the issue at `fix`, and counts toward the fix rounds. The issue then goes through checks and acceptance again. Acceptance stops the issue with `agent:stopped-acceptance` only when the fix rounds run out or the fixer disputes the finding, never on the first fail, so the fixer and re-reviewer always see the verifier's reason.
 
 ### Security review
 
 - After acceptance passes, as the last review round before merge, an Opus session reads the full final diff and reports only changes that would cause `user-harm`, violate users' `rights`, cause `financial-harm` to users or the operator, or add an `abuse-risk`. It judges a change's effect, never the kind of file. A change that reduces one of these harms is not a finding. Correctness, tests and style are out of its scope.
 - No other role has a harm check, and no rule refuses a change for what kind of file it touches (CI workflows, auth, dependencies, migrations, secrets, public APIs).
 - No finding moves the issue to `merge` (proposed: `finalize`) with `passedSha`.
-- Findings go back to `fix` with fresh round counts, re-reviewed by the security lens, and the fixed branch goes through sync, checks, acceptance and security again. A finding ends a re-check, since the fix is new code.
+- Findings go back to `fix` with fresh round counts, re-reviewed by the security lens, and the fixed branch goes through checks, acceptance and security again. A finding ends a re-check, since the fix is new code.
 - A finding still open when the fix rounds run out, or found again after `maxFixRounds` security reviews, stops the issue with `agent:stopped-<category>`.
 - A lost merge race re-runs the security review only when its rebase had conflicts. A clean rebase of a passed head re-runs only the tests, because the change itself is the same, so the earlier acceptance and security review still hold.
 

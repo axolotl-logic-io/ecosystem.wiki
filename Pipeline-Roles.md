@@ -32,7 +32,7 @@ Every handoff is the issue's saved state (the hidden state comment) at a new `st
 | spec writer (wiki-only, proposed) | reviewer | `review` | `flows` (wiki only), no PR |
 | reviewer | implementor | `fix` | open `findings`, `round`, `securityRounds`, `reviewedSha` |
 | implementor (fix pushed) | reviewer | inside `fix` today | the fix diff and the open findings |
-| reviewer (clean review or re-review) | implementor | `sync` (proposed: `checks`) | `reviewedSha` |
+| reviewer (clean review or re-review) | implementor | `checks` (#340) | `reviewedSha`, `testsOnly` cleared |
 | implementor (checks pass) | reviewer | `accept` | `verifiedSha`, `verifySummary` |
 | implementor (clean rebase of a passed head; today only) | merger | `merge` | `testsOnly`, `passedSha`, `verifiedSha` |
 | reviewer (security pass) | finalizer | `merge` (proposed: `finalize`) | `passedSha` |
@@ -132,7 +132,7 @@ Each role's lifecycle checks by script, before any session, whether its stage ha
 | after spec | no failing tests, and only wiki pages in `files` | open no PR (closing one an earlier spec opened) and save at `review` (wiki-only path); no implementor job |
 | after implement | no code change while spec tests still fail | stop: `the implementer changed nothing` |
 | after implement | no code change and no wiki change | stop as not doable, as today |
-| fix | no open blocking findings | `sync`, as today (proposed: `checks`) |
+| fix | no open blocking findings | `checks` (#340) |
 | sync (proposed: at the start of each implementor entry and in `finalize`, `sync-at-edges`) | the branch already contains the target's head | `checks`, with no rebase (proposed: the entry goes on with no rebase; the finalizer skips the rebase, and the retest too when the head is `verifiedSha` with CI green) |
 | checks | head equals `verifiedSha`, and nothing moved | `accept`, or `merge` with `testsOnly` (proposed: `accept` only) |
 | review | empty diff | stop: `nothing to review` |
@@ -173,7 +173,7 @@ The operating session settled the details in automatic mode (2026-10-17). A sync
 A sync never runs in between:
 - not while an implementor entry runs;
 - not between an entry's continuation sessions. A planned handoff at `contextLimits.soft` or `hard` is not an interruption;
-- not as a step of its own after a review clears. Today's path from `review` or `rereview` through `sync` to `checks` goes straight to `checks`;
+- not as a step of its own after a review clears. The path from `review` or `rereview` through `sync` to `checks` now goes straight to `checks` (done in #340);
 - not when a `checks` job starts again after waiting on CI (`held`). That wait is not an interruption.
 
 A rebase at an entry's start that conflicts runs the conflict resolver first, in that entry, before the writer edits. The finalizer still never resolves a conflict. It sends a `conflict` finding, and the `fix` entry's start sync handles it.

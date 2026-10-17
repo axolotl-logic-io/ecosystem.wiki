@@ -133,14 +133,14 @@ Checkpoints saved in the issue's state: `continuations`, `fixRounds`, `conflictF
 
 - From the spec writer, at `implement`: `spec` or `specFile`, `files`, `plan`, `pr` (the draft PR, opened by the spec writer; proposed: `spec-writer-opens-pr`), and `stackedOn` for a stacked issue. Proposed: `interfaces`, `specTestsSha`, and the stubs and failing tests as commits on the branch.
 - From the reviewer, at `fix`: open `findings` (correctness, tests, scope, acceptance or security), `round`, and the review comments.
-- From the reviewer, at `sync`: a clean review (`reviewedSha`). Proposed (`sync-at-edges`): at `checks`, with no sync.
+- From the reviewer, at `checks`: a clean review (`reviewedSha`), with `testsOnly` cleared and no sync (`sync-at-edges`, #340).
 - From the merger, at `sync`: a branch behind its base or in conflict, with `passedSha` kept. Proposed: from the finalizer, at `fix`: `conflict` and `retest` findings. The `fix` entry's start sync handles a `conflict` finding.
 - The issue's checkout and wiki checkout (read-only in a stage job, #303), `handoff.md` from an earlier session, and the config's `practices` and `commands`.
 
 ## Outputs
 
 - At `review`: the PR ready for review with the implementer's title and body (keeping "(#N)" and "Closes #N"), `headSha`, `flows`, `implemented: true`. Proposed (`spec-writer-opens-pr`): the spec writer's draft PR, untouched, with `headSha`, `flows` and `implemented: true`.
-- At `sync`, after a fix round the reviewer cleared: the pushed fix. Proposed (`sync-at-edges`): at `checks`, with no sync.
+- At `checks`, after a fix round the reviewer cleared: the pushed fix, with `testsOnly` cleared and no sync (`sync-at-edges`, #340).
 - At `accept`: `verifiedSha` and `verifySummary` for a head that passed every check.
 - At `merge`: a clean rebase of a head that had passed everything (`testsOnly`), once its tests pass again. Proposed: none; the finalizer does this.
 - Stops with their labels and comments when a limit is reached.
@@ -202,7 +202,7 @@ Proposed ([`sync-at-edges`](Pipeline-Roles#sync-at-edges), Axlog, 2026-10-17: "S
   - `fix`, after any return to the implementor: review, acceptance or security findings, or a finalizer `conflict` or `retest` finding;
   - a job that resumes an interrupted implementor entry: a killed job, a crash, a rate-limit deferral or an orchestrator restart.
 - The only other sync is the finalizer's rebase in `finalize`, after the merge-order wait ([Finalizer](Pipeline-Roles-Finalizer)).
-- No sync runs while an entry runs, between its continuation sessions, or as a step of its own after a review clears. A planned handoff at `contextLimits.soft` or `hard` is not an interruption. Today's `review` or `rereview` → `sync` → `checks` path goes straight to `checks`.
+- No sync runs while an entry runs, between its continuation sessions, or as a step of its own after a review clears. A planned handoff at `contextLimits.soft` or `hard` is not an interruption. The old `review` or `rereview` → `sync` → `checks` path now goes straight to `checks` (#340).
 - A `checks` job that starts again after waiting on CI (`held`) doesn't sync. That wait is not an interruption.
 - A start sync that conflicts runs the conflict resolver first, in that entry, before the writer edits.
 - A resolver that returns `cannot-fix` at an entry's start leaves the issue at its stage, and the next job's start sync tries again ([`conflicts-never-stop`](Issue-Pipeline#conflicts-never-stop)). It stops with `agent:stopped-conflict` only once `maxConflictFixes` runs out, or when a resolution is rejected on the last attempt.
