@@ -78,23 +78,27 @@ For review:
 
 ## Lifecycle (proposed: state machine, `role-state-machines`)
 
+Built (#421): the machine in `src/roles/reviewer/` (`machine.ts` joins the entries, each in its own module under `entries/`), with its `review` entry, runs `review` stage jobs. The stages it runs are one list, `REVIEWER_STAGES`, registered in one line of `src/roles/registry.ts`, so `accept` (#423) is one more name in it. Today's `review` stage code stays for lanes, and the `accept` and `security` stages still run today's stage code. The role imports nothing from another role's modules.
+
 The reviewer runs as one state machine covering its three stages. The shared rules (the table and `transition`, effects, the runner, restarts, budget) are in [Shared](Pipeline-Roles-Shared#role-machines-proposed-role-state-machines). Wiki access: `read`, in the job's `docs/`, at the issue's wiki branch, so lenses can read the pages the change edits; code access: `read`, in `repo/` (#338). Reviewers never commit.
 
 Every job starts with `claim` (not ours → end `released`) and `checkout` of the pushed head, read-only, then enters at the state for the issue's stage. `data`: `lensReplies`, `findings`, the diff's path and head.
 
 **From the finalizer (proposed: `merge-only-when-ready`, `finalizer-role`; deferred, [`roles-6-10-scope`](Pipeline-Roles#roles-6-10-scope)).** The finalizer sends an issue back to `review`, `accept` or `security` when that verdict is missing at the PR's head, with a `finalizeNote`. Code the implementor changed for a finalizer finding comes through `accept` and `security` again on its way back. Proposed (`final-security-review`; deferred, [`roles-6-10-scope`](Pipeline-Roles#roles-6-10-scope)): the reviewer also runs the final security review, on the merged head, between the finalizer's `finalize` and `land`. The entries are unchanged: each `…-work?` check finds the verdict missing and runs the review.
 
-**Locate (`every-role-resumes`).** Every start, after a crash too, enters at the issue's saved stage and runs that stage's work check ([Shared](Pipeline-Roles-Shared#restart-from-what-is-done-proposed-every-role-resumes)). Within a stage the reviewer just runs again: its sessions are read-only, lens comments are updated in place by their markers, and `store-findings` writes findings by number. Re-running lenses that had already replied is accepted lost work.
+**Locate (`every-role-resumes`).** Every start, after a crash too, enters at the issue's saved stage and runs that stage's work check ([Shared](Pipeline-Roles-Shared#restart-from-what-is-done-proposed-every-role-resumes)). Within a stage the reviewer just runs again: its sessions are read-only, lens comments are updated in place by their markers, and `store-findings` writes findings by number. Re-running lenses that had already replied is accepted lost work. Built (#421) for `review`: every start, a state today's `review` stage saved included, begins at `claim`, since the old stage's phases were never saved. Locate reads back every hand-off field the role writes (`headSha`, `findings`, `nextFindingId`, `round`, `reviewedSha`, `reviewedPatchId`, `testsOnly`, `log`), so a save keeps what the run didn't change, and a clean rebase still keeps the review on an unchanged patch id (`review-keeps-on-clean-rebase`).
 
 **Entry `review`**
 
 | State | Kind | Does | Result → next |
 |---|---|---|---|
 | `prepare` | script | `prepare-review`: the diff from the merge base, or from the prerequisite's head, with the wiki commits appended | empty diff → end `stopped(nothing to review)`; ok → `lenses` |
-| `lenses` | session | the three lenses, in parallel | replies → `post-lenses` |
-| `post-lenses` | script | posts each lens's comment | blocking findings → `aggregate`; none → end `saved(sync)` |
-| `aggregate` | session | the aggregator | reply → `store-findings` |
-| `store-findings` | script | numbers and stores the findings; a finding that a spec test or wiki page is wrong is routed to the spec writer | for the fixer → end `saved(fix)`; for the spec writer → end `saved(spec)`, counted in the implementor's `specReturns` |
+| `lenses` | session | the three lenses as one `sessions` effect, each task on the shared prefix over the bundle: correctness and tests on Opus, scope on Sonnet; the second Opus lens starts after the first's first `message_end` ([Shared](Pipeline-Roles-Shared#role-machines-proposed-role-state-machines)) | replies → `post-lenses` |
+| `post-lenses` | script | posts each replied lens's signed comment (`reviewer (<lens>)`), keyed `review-<lens>` | a failed lens → end `stopped(error)` with "a reviewer failed", after the others' comments; blocking findings → `aggregate`, recording `reviewedSha`; none → end `saved(checks)` with no sync (#340), recording `reviewedSha` and `reviewedPatchId` |
+| `aggregate` | session | the aggregator | reply or failure → `store-findings` |
+| `store-findings` | script | numbers the merged findings on from `nextFindingId` (the raw findings with their lens when the aggregator failed) and posts their ids. Deferred: routing a finding that a spec test or wiki page is wrong to the spec writer (`saved(spec)`, counted in the implementor's `specReturns`); today every finding goes to the fixer | end `saved(fix)` |
+
+Built (#421). `prepare` also ends `stopped(error)` when the prep fails, and a lens or the aggregator that hit a rate limit or a transient provider error holds the issue for the next tick, as today.
 
 **Entry `accept`**
 
@@ -215,7 +219,7 @@ The re-review and check-fix review sessions run in the implementor's machine tod
 
 ## Test interfaces
 
-- **Machine (proposed):** `TABLE` and `transition` from `src/roles/reviewer/machine.ts`, called directly, one state and result per test.
+- **Machine (built for `review`, #421):** `TABLE`, `LIMITS`, `transition` and `reviewerMachine` from `src/roles/reviewer/machine.ts`, and `locate` from `locate.ts`, called directly, one state and result per test (`roles-reviewer-machine.test.mjs`).
 - **Step machine (today):**
   - review and re-review: `next` from `stages/review.ts` and `stages/rereview.ts` (through `stages/fix.ts`), with `workflow-review-test-kit.mjs` (`stateWith`, `contextWith`, `openFinding`, `lensTask`, `aggregateTask`, `rereviewTask`, `replied`, `failed`) and `workflow-fix-test-kit.mjs` (`verdict`, `round`).
   - accept and security: `stages/accept.ts` and `stages/security.ts`, with `workflow-finish-test-kit.mjs` (`stateWith`, `prepared`, `decided`, `VERIFIED`, `DIFF`).
@@ -230,7 +234,9 @@ Rows marked `step machine` test today's stages. With `role-state-machines` they 
 
 | Requirement | Interface | Case | Today |
 |---|---|---|---|
-| Machine edges (new) | machine | each row of the three tables: the state, a result, the next state and effect | none yet |
+| Machine edges (new) | machine | each row of the three tables: the state, a result, the next state and effect | `review`: `roles-reviewer-machine.test.mjs` (#421); `accept`: none yet |
+| Review entry (new) | stage job | clean → `checks` with no sync; blocking → `fix`, numbered on; a failed lens stops after the other comments; an empty diff stops | `roles-reviewer-stage.test.mjs` |
+| Cache order (new) | stage job, fake pi | the second Opus lens starts after the first's first `message_end`, or its end; the Sonnet lens at once | `roles-reviewer-cache-order.test.mjs` |
 | Three lenses | step machine | charges three reviewers, prepares the diff, launches the lenses on the prepared head with the spec | `workflow-stages-review-next.test.mjs` |
 | Practices | step machine | first-review tasks carry the reviewer's practices note | `practices.test.mjs` |
 | Clean review | step machine, built sweep | each lens comments, issue moves to sync | `workflow-stages-review-next.test.mjs`, `workflow-stages-review.test.mjs` |
@@ -244,7 +250,7 @@ Rows marked `step machine` test today's stages. With `role-state-machines` they 
 | Security | step machine | full diff with the rules; none to merge; finding to fix; past the rounds stops with its category; no spend stop | `workflow-stages-security-next.test.mjs` |
 | Diff | ops CLI | merge base, `sinceSha`, rebased-away fallback, wiki commits, stacked branch | `sync-ops-prepare-review.test.mjs` |
 | Reader boundary | stage job | no gh token; a reader past `soft` and `hard` is neither steered nor stopped | `job-boundary.test.mjs`, `job-context-limit.test.mjs` |
-| Role isolation (new) | lint or unit | the role's modules import nothing from the other roles' modules | none yet |
+| Role isolation (new) | lint or unit | the role's modules import nothing from the other roles' modules | `roles-reviewer-machine.test.mjs` |
 | Kill anywhere (new) | `locate`, runner, fake `gh` | killed before and after each state and started again, the reviewer ends as an uninterrupted run, with one comment per lens and the same numbered findings | none yet |
 
 ## Open questions
