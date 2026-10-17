@@ -92,6 +92,12 @@ A clocked wait that remains covers only work with no event, such as Streamdown's
 
 Rejected: raising the global Vitest or Testing Library timeouts, which would hide the next slow wait as well; and rerunning until green (`flakes-are-failures`).
 
+## `pipeline-tests-bounded`
+
+In the issue pipeline's tests, what a test starts ends with it, and what it waits for has a deadline (#372). `test/bounded-test-kit.mjs` holds the rule: `endsWithTest(stop)` registers a cleanup that one top-level `afterEach` runs, newest first, when the test ends, whether it passed, failed or timed out; `waitFor(what, check, withinMs?)` rejects naming `what` at its deadline. The job kit (`test/job-test-kit.mjs`) uses it, so a job `startJob` started and every fake pi in the place's `pi.log` are killed at the test's end, and `runJob`'s `spawnSync` has a bound, since a blocked `spawnSync` blocks the event loop and the test timeout with it. `mise //apps/issue-pipeline:check` gives `node --test` a `--test-timeout`. The timeout, `waitFor`'s default deadline and `runJob`'s bound are each sized as `web-tests-under-load` says, and the deadline and the bound sit below the timeout, so a missed marker fails naming itself first.
+
+Rejected: `--test-force-exit`, which would let a leaked job or pi outlive its test unseen; and `startJob(t, place, args)` with `t.after`, because every caller would pass `t` for something the kit already knows.
+
 ## `biome-overload-false-positive`
 
 Biome's `noDeprecatedImports` checks imports, not calls, so it reports drizzle's `primaryKey` because one of its overloads (the variadic one) is deprecated, even where code calls the documented `primaryKey({ columns })`. Biome closed biomejs/biome#7636 as a trade-off of the rule's design, so no release will fix it (Axlog, 2026-10-14). `src/db/tables/monthly-spend.ts` calls `primaryKey({ columns })` and suppresses the rule on that one import with a `biome-ignore` that gives this reason and links the issue; `src/db/monthly-spend-table.test.ts` checks it is the only `biome-ignore` in `src/`. The rule stays on. Rejected: drizzle's undocumented `PrimaryKeyBuilder` class, turning the rule off, and waiting for a Biome release.
