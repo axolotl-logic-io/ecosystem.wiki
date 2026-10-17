@@ -108,6 +108,14 @@ In the issue pipeline's tests, what a test starts ends with it, and what it wait
 
 Rejected: `--test-force-exit`, which would let a leaked job or pi outlive its test unseen; and `startJob(t, place, args)` with `t.after`, because every caller would pass `t` for something the kit already knows.
 
+## `browser-deps-prebundled`
+
+The browser test projects (`browser`, `browser-<zone>` and `browser-touch`) pre-bundle a fixed list of dependencies with Vite's dependency discovery off (#375). The list is `PREBUNDLED_DEPS` in `apps/web/vitest.browser-deps.mts`, sorted, and holds only the app's own bare imports in the browser: the browser tests, `vitest.browser-setup.ts` and the `src/` code they load. Vitest and `@vitejs/plugin-react` add their own entries. The module's one export, the Vite plugin `prebundledBrowserDeps()`, sets `optimizeDeps.noDiscovery: true` and that `include`. In each browser server's client environment, it fails an import, from one of the app's own files, of a package that the resolved `optimizeDeps` lists neither include nor exclude. The error names the package, the importing file and the list's file, so a new bare import fails at once rather than being served unbundled. To add a dependency, add it to the list.
+
+Cause: Vitest 5 gives each project its own Vite server and optimizer cache (`node_modules/.vite/vitest/<sha1 of the project's name>`), and a project's Chromium and WebKit instances share that one server. With discovery on, an import the startup scan missed made Vite optimize again mid-run. That changed the deps' browser hash, so Vite turned away the other instance's in-flight imports of the old version: #346's verify failed in Tokyo/Chromium with "Failed to fetch dynamically imported module" under load. next/cache had been added to `include` alone for the same reason.
+
+Rejected: a pre-bundle step before the tests, which adds a command before every `npm test` and still leaves discovery on; and leaving discovery on with a longer `include`, which can't stop the next missed import from re-bundling mid-run. Out of scope: two runs at once in the same checkout, which share the optimizer cache dirs, and which Vite doesn't support (vitejs/vite#12603).
+
 ## `biome-overload-false-positive`
 
 Biome's `noDeprecatedImports` checks imports, not calls, so it reports drizzle's `primaryKey` because one of its overloads (the variadic one) is deprecated, even where code calls the documented `primaryKey({ columns })`. Biome closed biomejs/biome#7636 as a trade-off of the rule's design, so no release will fix it (Axlog, 2026-10-14). `src/db/tables/monthly-spend.ts` calls `primaryKey({ columns })` and suppresses the rule on that one import with a `biome-ignore` that gives this reason and links the issue; `src/db/monthly-spend-table.test.ts` checks it is the only `biome-ignore` in `src/`. The rule stays on. Rejected: drizzle's undocumented `PrimaryKeyBuilder` class, turning the rule off, and waiting for a Biome release.

@@ -73,6 +73,7 @@ Each section below has its own page. Link to a decision as `[slug](Decisions-<Se
 - [`flakes-are-failures`](Decisions-Code-and-tooling#flakes-are-failures)
 - [`web-tests-under-load`](Decisions-Code-and-tooling#web-tests-under-load)
 - [`pipeline-tests-bounded`](Decisions-Code-and-tooling#pipeline-tests-bounded)
+- [`browser-deps-prebundled`](Decisions-Code-and-tooling#browser-deps-prebundled)
 - [`biome-overload-false-positive`](Decisions-Code-and-tooling#biome-overload-false-positive)
 - [`gitguardian-false-positive`](Decisions-Code-and-tooling#gitguardian-false-positive)
 - [`monorepo-layout`](Decisions-Code-and-tooling#monorepo-layout)
