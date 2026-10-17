@@ -65,6 +65,7 @@ Rollout:
   - `src/tutor/tutor-chat-test-kit.ts`: `tutorReply`, `tutorPrompt` and `tutorEdits`. Each one posts a message to the route as `currentUser()` and returns the saved reply, the prompt or the `update_memory` output.
   - `src/memory/memory-form-test-kit.ts`: `saveFromEditor` and `restoreFromHistory`, over the memory Server Actions. Their test files mock next/cache's `refresh()`, which throws outside a Server Action.
   - The chat kit reads the owner from `currentUser()` rather than taking it as an argument, because every caller is signed in anyway. That keeps the interface smaller. Rejected: an `owner` first argument, which only repeated the session.
+- A server test that needs a whole database to itself, such as a full reindex of the manual or a migration from an old schema, runs in a scratch database of its own beside `.env.test`'s, named by a suffix no other test uses, from `scratchDatabase` in `src/db/scratch-database-test-kit.ts`; it resets the database first and drops it at the end (#347). So no server test needs the shared test database to itself or last, and #347 left no e2e test tagged `WHOLE_DATABASE_TAG`. Rejected: a whole-database Vitest project run alone after the others, which would serialize the suite as Playwright's `whole-database` project did.
 - Its last part, #351, makes `use-cases.test.ts` fail any e2e test outside `e2e/visual/` that isn't an auth case.
 
 Rejected: the earlier rule that a case needing a real server, database or navigation stays in Playwright (#131), because that rule put most cases in the slowest suite.
