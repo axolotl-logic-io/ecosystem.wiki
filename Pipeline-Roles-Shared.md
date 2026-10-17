@@ -65,7 +65,7 @@ Every role, machine or linear script, and the orchestrator, can be interrupted a
 - **Every effect is safe to run twice.** Each op that changes something outside the job checks before it acts, on something visible on GitHub or in git:
   - each signed comment carries a hidden marker, `<!-- issue-pipeline:<issue>:<kind> -->`, and is created or updated in place by that marker. A rerun replaces the comment rather than adding a second one. Built (#304) for queued comments: a comment in an ops request's envelope may give a `key`, and `commentByKey` (`src/comments.ts`) edits the pipeline account's comment with that key's marker, or posts one when there is none; it never edits another account's comment. Triage's `post` uses it. Rejected: a new upsert op, since a key on the envelope lets any op's queued comment be keyed. Not yet keyed: the comments `ask` and `stop` post themselves;
   - labels are set as a set, not toggled;
-  - `start-pr` finds the branch's PR before opening one, and marking a PR ready is a no-op when it already is;
+  - `start-pr` finds the branch's PR before opening one, and, given a body, sets that PR's body rather than opening a second (#332); marking a PR ready is a no-op when it already is;
   - pushes use `--force-with-lease`, and a push whose target the remote already has does nothing;
   - sub-issues carry the parent's number and their index in a marker, and `split` opens only the missing ones;
   - `merge`, `close-pr` and closing an issue check the PR's or issue's state first;

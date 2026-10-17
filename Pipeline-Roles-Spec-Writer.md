@@ -299,7 +299,7 @@ Rows marked `step machine` test today's stages. With `role-state-machines` they 
 | No work: already holds (new) | machine, ops CLI | `no-work` resets both branches and stops with `agent:stopped-no-work`; its tests must pass on the base, or it is a failed session | none yet |
 | No work: nothing to implement (new) | machine | no failing tests and only wiki pages in `files` opens no PR and saves at `review`, starting no implementor | none yet |
 | Branch created (new) | machine, bare remotes | an issue with no branch gets `agent/issue-N` from the base, or from the prerequisite's branch when stacked; the first commit puts it on the remote | none yet |
-| Draft PR on ready (new) | machine, ops CLI | `ready` with code opens one draft PR titled "<issue title> (#N)" whose body starts "Closes #N" and holds the Behaviour section; a second run finds it and updates the body | `pr-ops.test.mjs` covers `start-pr` today |
+| Draft PR on ready (new) | machine, ops CLI | `ready` with code opens one draft PR titled "<issue title> (#N)" whose body starts "Closes #N" and holds the Behaviour section; a second run finds it and updates the body | `pr-ops.test.mjs` covers `start-pr` today; `pr-ops-start-pr.test.mjs` covers the body update (#332) |
 | No PR otherwise (new) | machine | `needs-info`, `split` and `no-work` open no PR and delete a branch this stage created; a wiki-only spec closes an earlier PR and opens none | none yet |
 | PR fails (new) | machine | a failed `start-pr` stops the issue as a step failure | none yet |
 | Nothing at all (new) | machine | no tests, no wiki change and no code in `files` is a failed spec session | none yet |
