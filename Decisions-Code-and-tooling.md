@@ -98,7 +98,9 @@ A web test waits for the event that marks async work done, where one exists, rat
 
 A clocked wait that remains covers only work with no event, such as Streamdown's lazy code-block chunk and one React commit. Its timeout is a top-level named constant, with a comment that gives what it covers, the worst time measured, and the load it was measured under (how the load was made and its load average), and it is set to at least 3 times that worst time. Under load (1-minute load averages of 43-83 on 10 cores), the colour poll as it was before #355 failed in both browsers at `expect.poll`'s default 1000 ms on a first run, with a cold grammar import inside it.
 
-Rejected: raising the global Vitest or Testing Library timeouts, which would hide the next slow wait as well; and rerunning until green (`flakes-are-failures`).
+The server tests (`vitest.server.config.mts`) set their own test and hook timeout, `SERVER_TEST_TIMEOUT_MS`, at 40 000 ms (#382). Their work is database round trips and `POST /api/chat` calls, plus the setup file's `afterEach` cleanup, with no event to wait on in place of a clock, so the test timeout is their one clocked wait and follows the rule above. Under Vitest's 5 000 ms default, `use_case_switch_buddy` and `use_case_project_interview` timed out at loads of 26-29 and again at 34-44. The worst test measured, with the timeout lifted, took 12 742 ms, its `afterEach` included, at 1-minute load averages of 38-50 on 10 cores (other pipeline suites running beside it, plus one busy loop per core). 40 000 ms is that time 3 times over, rounded up. The unit, browser, `browser-<zone>` and `browser-touch` projects in `vitest.config.mts` keep Vitest's defaults. `apps/web/AGENTS.md` says how to keep server tests fast, so the timeout doesn't hide the next slow test.
+
+Rejected: raising the unit or browser projects' Vitest timeouts, or Testing Library's, which would hide the next slow wait as well; and rerunning until green (`flakes-are-failures`).
 
 ## `pipeline-tests-bounded`
 
