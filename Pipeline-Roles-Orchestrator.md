@@ -133,7 +133,7 @@ Restart (proposed: `every-role-resumes`): an interrupted tick runs again from a 
 - Proposed (`implementor-one-job`): an implementor job moves through fix, sync and checks. It counts once toward `maxJobs`, and toward the stage cap of the stage its `job.json` names now. The snapshot reads that stage each tick. An issue with a live job still gets no decision, whatever stage its state names.
 - **Writers are gated on files:**
   - Proposed (`spec-writes-failing-tests`): `spec` jobs commit stubs and tests, but run before `st.files` exists. They stay ungated, since their files land only on the issue's own branch, and the commit check requires every file they touched to be in the `files` they declare. Overlap counts from `implement` on, as today.
-  - The spec's `st.files` is the change's file set, and an issue without it takes `**`.
+  - The spec's `st.files` is the change's file set. A restart after a stop keeps it. An issue without it takes its body's `Files: …` line, which a split writes, and an issue with neither takes `**`.
   - An `implement` waits while its files overlap any live implementation's.
   - A `fix`, `sync` or `checks` job waits only for an older overlapping one that doesn't merge after it, so no two issues wait on each other.
   - Glob overlap is conservative. A false positive is accepted; a false negative isn't.
