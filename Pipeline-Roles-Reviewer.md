@@ -100,9 +100,9 @@ Every job starts with `claim` (not ours → end `released`) and `checkout` of th
 
 | State | Kind | Does | Result → next |
 |---|---|---|---|
-| `accept-work?` | script | is the head `acceptedSha`, with the diff from the base unchanged? | yes → end `saved(security)`; no → `prepare-accept` |
-| `prepare-accept` | script | `prepare-review` at `verifiedSha` | branch moved → end `stopped`; ok → `verifier` |
-| `verifier` | session | the acceptance verifier | `pass` → end `saved(security)`, recording `acceptedSha`; `fail` → end `saved(fix)` with an `acceptance` finding, or `saved(spec)` when the finding is that `noTestsReason` doesn't hold |
+| `prepare-accept` | script | `prepare-review` at `verifiedSha`, which replies the changes' patch id as `patchId` | branch moved → end `stopped`; ok → `accept-work?` |
+| `accept-work?` | script | is `patchId` the patch id acceptance last passed (`acceptedPatchId`, `review-keeps-on-clean-rebase`)? | yes → end `saved(security)`, logging and commenting `acceptance kept: changes unchanged since <acceptedSha>`; no → `verifier` |
+| `verifier` | session | the acceptance verifier | `pass` → end `saved(security)`, recording `acceptedSha` and `acceptedPatchId`; `fail` → end `saved(fix)` with an `acceptance` finding, clearing both, or `saved(spec)` when the finding is that `noTestsReason` doesn't hold |
 
 **Entry `security`**
 
@@ -136,7 +136,7 @@ The re-review and check-fix review sessions run in the implementor's machine tod
 
 ## Outputs
 
-- At `sync` (proposed: `checks`): a review or re-review with no open blocking finding, and `reviewedSha`.
+- At `sync` (proposed: `checks`): a review or re-review with no open blocking finding, `reviewedSha`, and `reviewedPatchId`, the patch id of the changes it passed (`review-keeps-on-clean-rebase`). A restart whose branch head moved stands on that review while the changes' patch id is still `reviewedPatchId`.
 - At `fix`: numbered open findings (`f1`, `f2`, …) with lens, file, line, title, evidence and suggestion, and the security category when it has one.
 - At `security`: an acceptance pass, with `acceptReason`.
 - At `merge` (proposed: `finalize`): a security review with no finding, and `passedSha`.
@@ -164,7 +164,8 @@ The re-review and check-fix review sessions run in the implementor's machine tod
 
 ### Re-review (inside each fix round)
 
-- Only the lenses with open findings re-review, and they see only the fix diff since `reviewedSha`, the spec, and the fixer's replies. Re-reviewers don't read the practices.
+- Only the lenses with open findings re-review, and they see only the fix diff since `reviewedSha`, the spec, and the fixer's replies. Re-reviewers don't read the practices. A restart that kept the review on an unchanged patch id after a clean rebase keeps `reviewedSha` as the head the review saw, so the fix diff still starts there, or at the merge base when the rebase dropped it from the branch.
+- A round that leaves no finding open records `reviewedPatchId` from its `prepare-review` reply; a round with a finding still open records no new one ([`review-keeps-on-clean-rebase`](Issue-Pipeline#review-keeps-on-clean-rebase)).
 - Each re-reviewer runs on its lens's model. The acceptance lens's re-reviewer runs on the acceptance model (Sonnet).
 - The lens that raised a finding rules on the fixer's dispute of it. A finding must not ask for a change the spec forbids; the fixer disputes such a finding by quoting the spec line. A disputed acceptance finding never reaches re-review: it stops the issue first (see the implementor).
 - Each verdict is `resolved`, `unresolved`, `dispute-accepted` or `dispute-rejected`. A re-reviewer may raise only problems the fix introduced; new findings join the open ones.
@@ -181,8 +182,9 @@ The re-review and check-fix review sessions run in the implementor's machine tod
 - `prepare-review` writes the final diff. It is only good while the branch is still at `verifiedSha`. A failed or moved diff stops before the session; a network failure defers to the next sweep.
 - A fresh Sonnet session reads the final diff, the checks' summary, the issue and the spec, and judges whether the change does every requirement, including each Behaviour and Wiki update in the spec. Proposed (`spec-names-test-interfaces`): it also checks that each new or changed interface has the spec's call shape. Proposed (`no-tests-of-implementation`): it fails a spec whose `noTestsReason` doesn't hold.
 - The verifier doesn't re-run the tests, lint or CI, which already passed. It doesn't read the practices and has no harm check.
-- `pass` keeps the reason and moves the issue to `security`.
-- `fail` stores an open blocking finding in the `acceptance` lens with the verifier's reason as evidence, saves the issue at `fix`, and counts toward the fix rounds. The issue then goes through checks and acceptance again. Acceptance stops the issue with `agent:stopped-acceptance` only when the fix rounds run out or the fixer disputes the finding, never on the first fail, so the fixer and re-reviewer always see the verifier's reason.
+- `pass` keeps the reason, records `acceptedSha` (the verified head) and `acceptedPatchId` (the reply's `patchId`, or null), and moves the issue to `security`.
+- A head whose changes' patch id equals `acceptedPatchId` keeps the verdict: after the diff's checks, the issue moves to `security` with no session, and the event log and a PR comment say `acceptance kept: changes unchanged since <acceptedSha>` ([`review-keeps-on-clean-rebase`](Issue-Pipeline#review-keeps-on-clean-rebase)). A different id, no saved id, or a reply with no id runs the verifier. The security review still runs on the rebased code, by its own rule.
+- `fail` clears `acceptedSha` and `acceptedPatchId`, stores an open blocking finding in the `acceptance` lens with the verifier's reason as evidence, saves the issue at `fix`, and counts toward the fix rounds. The issue then goes through checks and acceptance again. Acceptance stops the issue with `agent:stopped-acceptance` only when the fix rounds run out or the fixer disputes the finding, never on the first fail, so the fixer and re-reviewer always see the verifier's reason.
 
 ### Security review
 

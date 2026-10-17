@@ -104,8 +104,8 @@ The finalizer reads these, but trusts none of them just because the issue is at 
 
 The finalizer works only on an issue that is reviewed and approved (Axlog, 2026-10-16: "The merge should operate on approved and reviewed."). A script checks, before any other step, reading GitHub, git and the issue's state and never a model. At the PR's current head:
 - **there is a PR,** open, for `agent/issue-N` (none needed on the wiki-only path);
-- **reviewed:** the head's diff was reviewed (`reviewedSha`, through the fix rounds), and no blocking finding is open;
-- **approved:** acceptance passed at the head (`acceptedSha`), and the security review passed at it (`passedSha`).
+- **reviewed:** the head's diff was reviewed (`reviewedSha`, through the fix rounds), or the head's changes have the patch id the review passed (`reviewedPatchId`, [`review-keeps-on-clean-rebase`](Issue-Pipeline#review-keeps-on-clean-rebase)), and no blocking finding is open;
+- **approved:** acceptance passed at the head (`acceptedSha`) or at changes with the same patch id (`acceptedPatchId`), and the security review passed at it (`passedSha`; it keeps its own rule, `security-skip-unchanged`).
 
 Being up to date with the base, the tests and CI aren't part of the check: the finalizer brings the branch up to date and retests it itself.
 
@@ -113,7 +113,7 @@ Being up to date with the base, the tests and CI aren't part of the check: the f
 
 - The finalizer rebases onto the base (today's `sync-base`, moved from the implementor). For a stacked issue it waits while the prerequisite is open, and rebases onto the base once it has merged.
 - Proposed ([`sync-at-edges`](Pipeline-Roles#sync-at-edges)): this rebase, after the merge-order wait, is the only sync after implementation. No sync runs after a review clears, and none while an implementor entry runs. The implementor's other syncs come at the start of its entries, before any edit. Only returns to `finalize` count toward `maxSyncs`. The implementor's start syncs don't.
-- A clean rebase keeps the verdicts. The diff from the base is the reviewed and approved diff, so only the retest runs, as today's `testsOnly` rule does. A rebase that conflicts is aborted; the finalizer never resolves it.
+- A clean rebase keeps the verdicts. The diff from the base is the reviewed and approved diff, so only the retest runs, as today's `testsOnly` rule does. Built today ([`review-keeps-on-clean-rebase`](Issue-Pipeline#review-keeps-on-clean-rebase), #394): the review and acceptance stand on the changes' patch id, so a restart after a clean rebase keeps the review and an acceptance at changes with the patch id it passed runs no session, while the security review still runs when the tree changed. A rebase that conflicts is aborted; the finalizer never resolves it.
 - The retest is today's `verify`, minus the fails-before-fix check, plus CI at the new head. A pass records `verifiedSha` at the head the finalizer will merge.
 - A head that already contains the base's head and equals `verifiedSha` with CI green skips both.
 

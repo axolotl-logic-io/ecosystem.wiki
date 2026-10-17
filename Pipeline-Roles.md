@@ -136,7 +136,7 @@ Each role's lifecycle checks by script, before any session, whether its stage ha
 | sync (proposed: at the start of each implementor entry and in `finalize`, `sync-at-edges`) | the branch already contains the target's head | `checks`, with no rebase (proposed: the entry goes on with no rebase; the finalizer skips the rebase, and the retest too when the head is `verifiedSha` with CI green) |
 | checks | head equals `verifiedSha`, and nothing moved | `accept`, or `merge` with `testsOnly` (proposed: `accept` only) |
 | review | empty diff | stop: `nothing to review` |
-| accept | head equals `acceptedSha` (new), with the diff unchanged | `security` |
+| accept | after `prepare-review`'s checks, the changes' patch id equals `acceptedPatchId`, the one acceptance last passed (`review-keeps-on-clean-rebase`) | `security` |
 | security | the head's tree equals `securityTree`, the tree the security review last passed (`security-skip-unchanged`) | `merge` (proposed: `finalize`) |
 | final-security (proposed) | the merged head's tree equals `securityTree`, by the same rule (which also covers a restart after it passed) | `land` |
 | land (proposed) | the PR was merged by hand | bookkeeping, as today |
