@@ -109,7 +109,7 @@ Checkpoints: `startSha`, `startWikiSha`, `attempts`.
 **`spec-tests-check`**, run in `check-commits`, passes when:
 - the files changed since the base are only test files (`testPathGlobs`), the stub files of `new` interfaces, and the wiki;
 - `wiki-check` passes when the wiki changed;
-- each changed file is in `files`;
+- each changed file is in `files`, where a changed wiki page counts as `<wiki dir>/<page>` (the config's wiki `dir`, default `wiki/`, so `wiki/Home.md`);
 - each `new` interface's `where` file exists and names it;
 - `lint` and `typecheck` pass;
 - at least one test file changed, even with no new interfaces, unless `noTestsReason` is set. With it set, no test file and no stub changed, and the test-command checks are skipped;
@@ -257,11 +257,11 @@ These requirements move here from triage (`start-pr`) and the implementor (`open
 
 - **Machine (proposed):** `TABLE` and `transition` from `src/roles/spec-writer/machine.ts`, called directly. Each test gives a state and a result and asserts the next state, the effect and `data`. This replaces most step-machine tests below, which test today's code.
 - **Step machine (today):** `next` from `stages/spec.ts` with `workflow-build-test-kit.mjs` (`buildState`, `SPEC_REPLY`, `SPEC_END`, `afterSession`, `afterReply`). Assert the launch (task, schema, agent, tools), `state.st` (`stage`, `spec`, `specFile`, `files`, `interfaces`), the comments and the stop.
-- **Pure module (proposed):** the interface coverage check, a function from the reply's `spec` and `interfaces` to the Behaviour items left uncovered, called directly.
+- **Pure module:** the interface coverage check, a function from the reply's `spec` and `interfaces` to the Behaviour items left uncovered, called directly. Built (#331): `interfaceGaps(spec, interfaces)` in `src/roles/spec-writer/coverage.ts` reads only each entry's `behaviours`, and returns the uncovered Behaviour items (the list items of the Behaviour section, nested ones included), normalised, in spec order, or `[]`. An entry covers an item when one of its `behaviours`, trimmed with each run of whitespace collapsed to one space, equals the item normalised the same way. With `interfaces` empty every item is uncovered; lifting that for `noTestsReason` is the caller's rule. The spec's sections are read by `specSection` in `src/spec-sections.ts`, which `src/spec-files.ts` shares.
 - **Built sweep:** `runWorkflow` with `args.through: "spec"` and an issue claimed at `spec`, scripting the spec session and the `ask`, `split` and `save-spec` replies. Read the outcome with `opsRequests`, `requestFor` and `releasedState`.
 - **Ops CLI:** `runOps` for `ask`, `split` and `save-spec` against `ops-test-kit.mjs` and the fake `gh`. Assert labels, comments and sub-issues with `effectsOf`.
 - **Stage job:** `runJob` with `--stage spec` (`READY_SPEC`, `SPEC_SESSION` in `job-test-kit.mjs`) for the reader boundary: no gh token in pi's env, no push on exit, and the web tools present. Proposed: the boundary becomes a writer job with no token in the session, and `pipeline_commit` present.
-- **Commit check (proposed):** `specTestsCheck(change, settings)`, a function from the spec head, the base, `files`, `interfaces` and the config's `testPathGlobs` and `commands` to pass or a reason. It is tested like `fails-before-fix`, with `verify-test-kit.mjs` against a real repo.
+- **Commit check:** `specTestsCheck(change, settings)`, a function from the spec head, the base, `files`, `interfaces` and the config's `testPathGlobs` and `commands` to pass or a reason. It is tested like `fails-before-fix`, with `verify-test-kit.mjs` against a real repo. Built (#331): `src/roles/spec-writer/check.ts` returns `{pass: true, wikiOnly} | {pass: false, rule, reason}`, where `rule` names the first rule broken, in the order `not-allowed`, `not-in-files`, `stub-missing`, `no-tests` or `tests-with-reason`, `nothing-to-build`, `lint`, `typecheck`, `wiki`, `tests-pass` and `reverted-fails`, and `reason` names the file or page, or the command's log and its output's tail. The caller checks the worktree out at the spec head and sets it up first. The reverted run shares verify's `revertedTest` (`src/ops/fails-before-fix.ts`), in a temp worktree labelled `spec-tests-reverted`. Not yet run by the machine (#334).
 
 ## Test plan
 
@@ -312,7 +312,7 @@ Rows marked `step machine` test today's stages. With `role-state-machines` they 
 - **Wrong tests:** if the implementor finds a spec test wrong, it can't change it. Proposed: it returns `blocked` naming the test, and the issue goes back to `spec`, counted, with the reason. The same applies to a blocking finding from the tests lens (see [Reviewer](Pipeline-Roles-Reviewer)).
 - **Interfaces as data or as text:** the proposal puts them in both the spec text and a structured `interfaces` field, so a script can check coverage and later roles can read them. Is the text section enough?
 - **How downstream roles use them:** with `spec-writes-failing-tests`, the tests are written through the listed interfaces here, and the tests lens and acceptance check that they were. See [Implementor](Pipeline-Roles-Implementor) and [Reviewer](Pipeline-Roles-Reviewer).
-- **Coverage check strictness:** matching Behaviour items by quoted text is brittle. Number them instead (`b1`, `b2`, …), the way findings are numbered?
+- **Coverage check strictness:** matching Behaviour items by quoted text is brittle. Number them instead (`b1`, `b2`, …), the way findings are numbered? Settled for now (#331): a quote matches once it and the item are trimmed and each run of whitespace is collapsed to one space; case, punctuation and wording must otherwise match exactly. Numbering is not adopted.
 - **Answers go back through triage:** an answer to the spec writer's questions re-runs triage today. See [Triage](Pipeline-Roles-Triage).
 - How `pipeline-adopts-posted-spec` (a proposal in the owner's notes, not public) fits. Adopting a posted spec would be a second way to finish this role, and the posted spec would need its Test interfaces too.
 
