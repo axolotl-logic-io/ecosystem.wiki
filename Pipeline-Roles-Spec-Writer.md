@@ -123,7 +123,7 @@ Checkpoints: `startSha`, `startWikiSha`, `attempts`, `continuations` (#335). A c
 **`spec-tests-check`**, run in `check-commits`, passes when:
 - the files changed since the base are only test files (`testPathGlobs`), the stub files of `new` interfaces, and the wiki; any other changed file fails `not-allowed`. The spec draft, `.issue-pipeline/spec-draft.md`, doesn't count: `publish-spec` removes it, so it never merges (#335). Nothing has to list them: since #391 the reply has no `files`, and the `not-in-files` rule (#385) is gone;
 - `wiki-check` passes when the wiki changed;
-- each `new` interface's `where` file exists and names it;
+- each `new` interface's `where` file exists and names each name of its entry. An entry may group several names that share a `where`, separated by commas or "and" (`TABLE, LIMITS and transition`). A failure names only the names the file lacks (#429; before, the file had to hold the whole entry, which stopped #399 and #414);
 - `lint` and `typecheck` pass;
 - at least one test file changed, even with no new interfaces, unless `noTestsReason` is set. With it set, no test file and no stub changed, and the test-command checks are skipped;
 - the test command fails;
@@ -173,7 +173,7 @@ A `wikiOnly` reply that changed no test and no wiki page fails the check with `n
 ### Test interfaces (proposed: `spec-names-test-interfaces`)
 
 - The spec has a Test interfaces section, and a `ready` reply carries the same list as `interfaces`. Each entry names a public interface the tests drive: an exported function or module, a CLI command, an ops request, an HTTP route, a UI page or a config setting.
-- An entry gives where it lives (`file:line` for an existing interface, the path for a new one), whether it is existing, new or changed, its call shape, and the Behaviour items tests check through it.
+- An entry gives its name, or several names that share one file, separated by commas, and where it lives (`file:line` for an existing interface, the path for a new one), whether it is existing, new or changed, its call shape, and the Behaviour items tests check through it.
 - Every Behaviour item is checked through at least one listed interface. An interface no Behaviour item uses isn't listed. With `noTestsReason` set, `interfaces` may be empty and Behaviour items need no interface.
 - Interfaces are ones the wiki or README promise, or ones the change adds on purpose, never internals. What counts as promised: the replies' shapes, stop codes and their labels, caps and limits, GitHub-visible effects (checked through gh's writes only), and past bugs named by issue number. Not promised: copied constants, prompt or log text the wiki doesn't quote word for word, call order, argv, launch keys, key order, and whole-trace snapshots. A Behaviour item that only an internal could check is reworded, or the spec explains why in Assumptions and risks.
 - Each test in the Tests section names the interface it drives, the Behaviour it pins, and why it fails today.
@@ -305,6 +305,7 @@ Rows marked `step machine` test today's stages. With `role-state-machines` they 
 | Reason reaches review (new) | machine | `noTestsReason` is saved in state and appears in the tests lens's and acceptance's tasks | none yet |
 | Only tests and stubs (new) | commit check | a change to a non-test file that isn't a `new` interface's stub fails the check, naming the file | none yet |
 | Failures come from the new tests (new) | commit check | tests that pass at the spec head fail the check; a suite that still fails with the new test files put back fails it too | none yet |
+| Stubs name each grouped name | commit check | a `new` entry that groups names passes when its stub names each; a stub that lacks some fails `stub-missing`, naming only those (#429) | `spec-tests-check.test.mjs` |
 | Only allowed files change | commit check | a changed file that is no test, stub or wiki page fails `not-allowed`; a wiki edit passes with nothing listing it (#391) | `spec-tests-check.test.mjs` |
 | Broken stubs (new) | commit check | a stub that doesn't type-check fails the check through `typecheck` | none yet |
 | Wiki updates committed (new) | integration, bare remotes | a `ready` spec's wiki edits are on the wiki's `agent/issue-N`; `needs-info`, `split` and `no-work` reset it to `startWikiSha` | `roles-spec-writer.test.mjs` (#334) |
