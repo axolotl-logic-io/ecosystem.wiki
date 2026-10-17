@@ -104,7 +104,7 @@ Ends save these hand-off fields: `spec` or `specFile`, `files`, `interfaces`, `s
 - `checkout` saves `startSha` and `startWikiSha` in the issue's state the first time, and later starts read them back, so a reset always goes to the heads the spec stage began from;
 - every start then runs the session again. Its pushed stubs, tests and wiki commits are on the branch, and its task says so. The reply isn't kept across a crash;
 - `split` opens only the sub-issues its markers show are missing; the `## Spec`, `ask` and no-work comments are updated in place by their markers;
-- `reset` is a `--force-with-lease` push to the saved start heads, a no-op when already done.
+- `reset` is a `--force-with-lease` push to the saved start heads, a no-op when already done. It never discards a person's work (built #334): it leaves a branch and stops the issue as a failed step when the remote head isn't the one the job's checkout last fetched or pushed, or when it holds commits since the start head (or the base, for a new branch) that lack the spec writer's `Pipeline-Agent: spec writer` trailer line. The lease is on that known head. A spec session commit without the trailer stops the issue too, which keeps the commit rather than risking someone else's.
 
 Checkpoints: `startSha`, `startWikiSha`, `attempts`.
 
@@ -308,6 +308,7 @@ Rows marked `step machine` test today's stages. With `role-state-machines` they 
 | Machine edges (new) | machine | each row of the table: the state, a result, the next state and effect | `roles-spec-writer-machine.test.mjs` (#333) |
 | Retry with the check's output (new) | machine | a failed check retries once with its output, then stops with `the spec writer failed twice` | `roles-spec-writer.test.mjs` (#334) |
 | Questions and splits leave no code (new) | built sweep, ops CLI | `needs-info` and `split` reset the branch to `startSha` on the remote before `ask` or `split` | `roles-spec-writer.test.mjs` (#334) |
+| Resets keep a person's work (new) | integration, bare remotes | a reset leaves both branches and stops the issue when a person pushed to them before the run or during it | `roles-spec-writer-reset.test.mjs` (#334) |
 | Ready hands over the tests (new) | machine | `ready` saves `specTestsSha`, and the implementer's checkout is at or past it | `roles-spec-writer.test.mjs` saves it at the branch's head (#334) |
 | Role isolation (new) | lint or unit | the role's modules import nothing from the other roles' modules | `roles-spec-writer-machine.test.mjs` (#333) |
 | Kill anywhere (new) | `locate`, runner, fake `gh` | killed before and after each state and started again, the spec writer ends as an uninterrupted run: one `## Spec` comment, no duplicate sub-issues, and resets to the logged start heads | `roles-spec-writer-kill.test.mjs` (#334) |
