@@ -86,7 +86,7 @@ Every role, machine or linear script, and the orchestrator, can be interrupted a
 
 Every session's tokens and context are logged when it finishes, so the points where context bloats can be found. The log feeds `context-bloat-pass`, and nothing in the pipeline reads it to decide anything.
 
-Built so far: triage and spec writer jobs write `job` records; no `session` record is written yet. [Gaps not yet recorded](Token-Spend#gaps-not-yet-recorded) on the Token spend page lists what is missing.
+Built: every stage job writes a `session` record per session and a `job` record at its end. A record the serializer refuses is reported in the job's `job.log`. [Gaps closed and remaining](Token-Spend#gaps-closed-and-remaining) on the Token spend page lists what the records still miss.
 
 - **Where:** one usage comment per issue, signed by the pipeline account and edited in place, found by its marker `<!-- issue-pipeline:<issue>:usage -->` (Axlog, 2026-10-16: public is fine, with nothing sensitive or personal in it). The records sit inside an HTML comment as JSON lines, under one visible line: "Issue pipeline usage records (hidden; see the wiki)". Editing doesn't notify the issue's subscribers, and the log lives on GitHub, so it works from any machine.
 - **Size:** a comment holds 65,536 characters, roughly 100 to 200 records. When the next record wouldn't fit, the runner starts a new comment with the marker `usage-2`, then `usage-3`, and so on.
@@ -97,7 +97,7 @@ Built so far: triage and spec writer jobs write `job` records; no `session` reco
   - never holds the text of prompts, tasks, replies, summaries, tool calls or tool output, nor error messages, which can quote code, paths or secrets;
   - names input files only by their path in the repo or wiki, or by their run-dir file name (`issue.md`, `spec.md`), never by an absolute path, so no user name or machine layout appears;
   - holds no host name, user name, process id, lane or pi session id. The job id is a random id.
-  The serializer refuses a string that matches none of these, and refuses `-->`, so a record can't break out of the HTML comment. State, session, agent, model and tool names must match `^[A-Za-z0-9][\w.:-]{0,99}$`; a tool name that doesn't is counted under `other`.
+  The serializer refuses a string that matches none of these, and refuses `-->`, so a record can't break out of the HTML comment. State, session, agent and tool names must match `^[A-Za-z0-9][\w.:-]{0,99}$`, and a model id may add one `/` and a second such name, as in `anthropic/claude-opus-5-5`. A tool name that doesn't match is counted under `other`.
 - **A `session` record:**
 
 ```ts
@@ -105,6 +105,8 @@ Built so far: triage and spec writer jobs write `job` records; no `session` reco
   kind: "session";
   at: string;              // when it finished
   repo: string; issue: number; job: string; // job: a random id
+  jobStartedAt?: string;   // the job's start, as the Pipeline-Session trailer names it
+  key?: string;            // the session's launch key, as the trailer names it
   role: string;            // "spec-writer", "implementor", ...
   stage: string;           // the issue's stage when the session ran
   state: string;           // the machine state or linear step, e.g. "implementer", "rereview"
@@ -115,7 +117,8 @@ Built so far: triage and spec writer jobs write `job` records; no `session` reco
   reply: string | null;    // the reply's decision or verdict, e.g. "done", "blocked", "pass"
   seconds: number;
   turns: number;           // assistant messages
-  tokens: { input: number; output: number; cacheRead: number; cacheWrite: number };
+  tokens: { input: number; output: number; cacheRead: number; cacheWrite: number;
+            cacheWrite1h?: number; cost?: number }; // 1h writes are part of cacheWrite; cost in US dollars
   context: {
     first: number;         // the first turn's context: what the session loads before doing anything
     peak: number;
@@ -130,7 +133,7 @@ Built so far: triage and spec writer jobs write `job` records; no `session` reco
 }
 ```
 
-- **A `job` record,** appended to the same comment when a job ends: the issue, the role, the stages it went through, its outcome, its seconds, the sum of its sessions' tokens, and the issue's token total so far, against its budget.
+- **A `job` record,** appended to the same comment when a job ends, and to `jobs.jsonl` in the issue's run folder: the issue, the job id and start, the role, the stages it went through, its outcome, its seconds, the sum of its sessions' tokens and cost, and the issue's token total so far (`issueTokens`). Records written before `key`, `jobStartedAt`, `cacheWrite1h` and `cost` existed lack them, so those fields are optional.
 - **Context at a turn** is measured as `contextLimits` measures it today (`context-watch.ts`): one assistant message's input, cache-read and cache-write tokens.
 
 **Finding bloat:** `node report.mjs usage --config <path> [--since <date>] [--role <role>] [--issue <n>]` lists the repo's issue comments changed since the date (`GET /repos/{owner}/{repo}/issues/comments?since=`, 100 per page), keeps the pipeline account's comments with a usage marker, parses their records, drops those whose `at` is before `--since`, and prints, by script:
