@@ -41,7 +41,28 @@ Biome's `noUndeclaredClasses` and `noUnusedClasses` follow imports, and pages es
 
 ## `use-cases-drive-tests`
 
-`use-cases/` (one file per area, conventions in its `README.md`) drives the tests. A case is tested by a Vitest component or browser test (`src/**/*.test.tsx`; browser tests are `*.browser.test.tsx`, run by `npm test` in headless Chromium and WebKit) titled by its slug, unless it needs a real server, database or navigation to be effective, in which case it stays a Playwright e2e test. `use-cases/use-cases.test.ts` checks that every case has a test or group titled exactly its slug, in an e2e file or a src test, or is pending in `e2e/pending-cases.ts`, never both; that every slug title names a case; that every e2e test outside `e2e/visual/` sits under a slug title; and that every link resolves. In src files only the titles of Vitest's `test`, `it` and `describe` are checked: a slug title there must name a case, other src tests keep plain titles, and other text may name any slug. Rejected: keeping every use case in Playwright, because it was too slow (#131). Version 1 is not done until every case has a passing test. Tests use the mock model against a non-production database; only smoke tests use real Claude. A test that needs the browser's time zone is `*.zoned.browser.test.tsx`, which the plain `browser` project skips; `ZONES` in `vitest.config.mts` gives each zone its own Vitest project, `browser-<zone>`, whose Chromium and WebKit instances each set the zone and a locale through Playwright's context options (#140). A browser test that measures a layout calls `installThemeFonts()` once and then awaits `loadFonts()` before measuring, both from `src/themes/theme-fonts-test-kit.ts`, since the fallback fonts lay text out differently (#140). The screen sizes and `MINIMUM_TARGET_PX` live once, in `src/viewports-test-kit.ts`, for both the browser tests and Playwright.
+`use-cases/` (one file per area, conventions in its `README.md`) drives the tests. A case is tested by a Vitest component or browser test (`src/**/*.test.tsx`; browser tests are `*.browser.test.tsx`, run by `npm test` in headless Chromium and WebKit) titled by its slug, or by a Vitest server test or a Playwright e2e test as [`e2e-visual-and-auth-only`](#e2e-visual-and-auth-only) decides. That decision replaced the earlier rule "a case that needs a real server, database or navigation stays a Playwright e2e test" (2026-10-17). `use-cases/use-cases.test.ts` checks that every case has a test or group titled exactly its slug, in an e2e file or a src test, or is pending in `e2e/pending-cases.ts`, never both; that every slug title names a case; that every e2e test outside `e2e/visual/` sits under a slug title; and that every link resolves. In src files only the titles of Vitest's `test`, `it` and `describe` are checked: a slug title there must name a case, other src tests keep plain titles, and other text may name any slug. Rejected: keeping every use case in Playwright, because it was too slow (#131). Version 1 is not done until every case has a passing test. Tests use the mock model against a non-production database; only smoke tests use real Claude. A test that needs the browser's time zone is `*.zoned.browser.test.tsx`, which the plain `browser` project skips; `ZONES` in `vitest.config.mts` gives each zone its own Vitest project, `browser-<zone>`, whose Chromium and WebKit instances each set the zone and a locale through Playwright's context options (#140). A browser test that measures a layout calls `installThemeFonts()` once and then awaits `loadFonts()` before measuring, both from `src/themes/theme-fonts-test-kit.ts`, since the fallback fonts lay text out differently (#140). The screen sizes and `MINIMUM_TARGET_PX` live once, in `src/viewports-test-kit.ts`, for both the browser tests and Playwright.
+
+## `e2e-visual-and-auth-only`
+
+Axlog, 2026-10-17: "e2e should only test for visual regressions and the auth workflows."
+
+Playwright e2e tests cover only two things. The first is visual regressions: the screenshot tests in `e2e/visual/`. The second is the auth workflows: sign-up, sign-in, sign-out, the sign-in limits, and the signed-out access gate, where a signed-out visitor, or one whose session has lapsed, is sent to log in. Every use case still has a test titled by its slug (`use-cases-drive-tests`), wherever that test lives.
+
+Every other case is tested in Vitest:
+- A case that needs a real server or database gets a server test against the test database in `.env.test`. The test calls the Server Action, route handler or store with real users and sessions, not through a browser.
+- A case that needs only the UI gets a component or browser test (`*.browser.test.tsx`).
+- Account isolation (`use_case_private_data`) becomes a server test with two users, so it stays covered.
+
+Reason: the e2e suite is the slowest one. It runs twice in the flake gate on every pipeline verify (`e2e-test-database-speed`), and it has timed out under load. Most of its cases don't need a browser.
+
+Rollout:
+- The rule applies to new work from 2026-10-17.
+- Issues already past spec on that day (#309, #316) keep the e2e tests their specs name.
+- #341 moves the existing e2e tests out, about 85 of them, in parts. Its first part, #342, builds the server-test harness: until then no Vitest test reaches a real database, because the store tests stub it with `src/db/fake-neon-http.ts`. Work that needs a server test comes after #342.
+- Its last part, #351, makes `use-cases.test.ts` fail any e2e test outside `e2e/visual/` that isn't an auth case.
+
+Rejected: the earlier rule that a case needing a real server, database or navigation stays in Playwright (#131), because that rule put most cases in the slowest suite.
 
 ## `tests-pin-promised-behaviour`
 

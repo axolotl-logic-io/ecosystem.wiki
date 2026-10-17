@@ -65,6 +65,7 @@ Each section below has its own page. Link to a decision as `[slug](Decisions-<Se
 - [`best-practice-over-lint`](Decisions-Code-and-tooling#best-practice-over-lint)
 - [`biome-css-class-rules`](Decisions-Code-and-tooling#biome-css-class-rules)
 - [`use-cases-drive-tests`](Decisions-Code-and-tooling#use-cases-drive-tests)
+- [`e2e-visual-and-auth-only`](Decisions-Code-and-tooling#e2e-visual-and-auth-only)
 - [`tests-pin-promised-behaviour`](Decisions-Code-and-tooling#tests-pin-promised-behaviour)
 - [`e2e-test-database-speed`](Decisions-Code-and-tooling#e2e-test-database-speed)
 - [`flakes-are-failures`](Decisions-Code-and-tooling#flakes-are-failures)
