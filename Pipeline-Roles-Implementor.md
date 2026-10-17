@@ -43,6 +43,9 @@ From `src/workflow/schemas.ts` and `review-schemas.ts`. Every object is closed (
 }
 // Proposed (`spec-writer-opens-pr`): IMPL_SCHEMA drops prTitle and prBody, because the spec writer's
 // PR carries the title and body, derived from the issue and the spec.
+// Built (#414) for the role: src/roles/implementor/reply.ts has its own closed
+// IMPL_SCHEMA, { status, summary }. The shared one in src/workflow/schemas.ts
+// stays as it is for the lanes' implement stage.
 
 // FIX_SCHEMA: the fixer's reply (stages/fix.ts).
 {
@@ -61,6 +64,7 @@ From `src/workflow/schemas.ts` and `review-schemas.ts`. Every object is closed (
 ```
 
 Changed from today:
+- Built (#414): the role's reader, `implReadingOf` in `src/roles/implementor/reply.ts`, parses with zod and ignores any other field, so a reply that still carries `testsAdded`, `prTitle` or `prBody` (an older prompt, or the job's reply for a session it stopped at `contextLimits.hard`) reads as its `status` and `summary`.
 - **`tests-added-derived`** (Axlog, 2026-10-16): `IMPL_SCHEMA` drops `testsAdded`. The tests a change adds or edits are derived from its diff: the files changed since the base that match the config's `testPathGlobs`, which `fails-before-fix` already computes. The implementer doesn't report them. Today the field is required, `implReplyOf` checks it, and no stage reads it.
 
 For review:
@@ -89,14 +93,21 @@ Either way the code changed, so the job goes on to `checks`, whose check-fix rev
 
 Checkpoints saved in the issue's state: `continuations`, `fixRounds`, `conflictFixes`, `ciFixRounds` and `specReturns`, each saved when it goes up.
 
+**Built (#414): the machine's layout and the `implement` entry.** `src/roles/implementor/` holds the machine. Each entry's states are their own module (`start.ts` for the shared `start`, `implement.ts` for the `implement` entry), and `machine.ts` only spreads them into `TABLE`, so a later entry (#418 `fix`, #419 the start sync, #420 `checks`) adds one module and one line. `implementor.ts` holds `IMPLEMENTOR_STAGES` (`["implement"]` so far) and the `Machine`; `registry.ts` registers every stage in that list in one line, so `job.mjs --stage implement` runs the role while the lanes' `workflow.js` keeps `stages/implement.ts` and `stages/open-pr.ts`. `data` has every field above but `specReturns` (back to spec is deferred, `roles-6-10-scope`). The role imports nothing from the triage, spec writer or reviewer roles.
+- `locate` is pure: it starts every run at `start`, reading the checkpoints back. Its `continuations` is the checkpoint once the role saved one, and otherwise the older state's count through `continuationsOf(saved, "implement")`, so an issue saved by today's implement stage (its `continuations` a number or `{ implement: n }`, its phase `decide`) resumes with its count.
+- `start` is a check that answers the entry's name and goes straight to the entry's first state; the start sync (#419) will run there.
+- "Straight to `flows`" is the `implement-work?` check's `built` result, since only the job's checkout can see the branch: a code change since `specTestsSha` (the spec draft's removal aside) skips the implementer. "And the spec tests pass" is deferred with `verify`'s spec-test run (`roles-6-10-scope`).
+
 **Entry `implement`**
 
 | State | Kind | Does | Result → next |
 |---|---|---|---|
-| `implement-work?` | script | a spec whose reply said `wikiOnly` has no code to build: the spec writer sends wiki-only issues straight to `review`, so this only guards a stale `implement` (#391) | work → `setup`; none → end `saved(review)` |
-| `setup` | script | `commands.setup` | ok → `implementer` |
-| `implementer` | session | the implementer, or a continuation with `handoff.md` | `done` → `flows`; `handoff`, `continuations` < max → `implementer`; `handoff` at max → end `stopped`; `blocked` naming a spec test, call shape or wiki page, `specReturns` < max → end `saved(spec)` with the reason; other `blocked` → end `stopped(blocked)` |
-| `flows` | script | `flowsOf`, and the spec's tests at the head | code change → end `saved(review)`; no code change → end `stopped(the implementer changed nothing)` |
+| `start` | script | (#414) answers the run's entry; the start sync goes here (#419) | implement → `implement-work?` |
+| `implement-work?` | script | a spec whose reply said `wikiOnly` has no code to build: the spec writer sends wiki-only issues straight to `review`, so this only guards a stale `implement` (#391). Built (#414): a code change on the job's checkout since `specTestsSha`, leaving out the spec draft, is work already done | work → `setup`; built → `flows`; none → end `saved(review)` |
+| `setup` | script | `commands.setup` in the job's checkout, logged; a failure is only logged, as at the claim, since `verify` runs it again | ok → `implementer` |
+| `implementer` | session | the implementer, or a continuation with `handoff.md` | replied → `implementer-reply` |
+| `implementer-reply` | script | (#414) the session's outcome is always `replied`, so this check routes on the reply's status | `done` → `flows`; `handoff`, `continuations` < max → `implementer`; `handoff` at max → end `stopped(too-large)`; `blocked` naming a spec test, call shape or wiki page, `specReturns` < max → end `saved(spec)` with the reason (deferred, `roles-6-10-scope`: built in #414 as other `blocked`); other `blocked` → end `stopped(not-doable)` with the summary; a reply that doesn't read → end `stopped(error)` |
+| `flows` | script | `push`, saving `headSha`, then `flowsOf(codeChanged, wikiAhead)`, and the spec's tests at the head (deferred) | code change → end `saved(review)`, or `saved(open-pr)` for an issue with no PR saved, `implemented: true`, the draft PR untouched; no code change → end `stopped(not-doable)`, "the implementer changed nothing" |
 
 **Entry `fix`**
 
@@ -289,14 +300,15 @@ Rows marked `step machine` test today's stages. With `role-state-machines` they 
 | Context limits | stage job | soft steer to wrap up; hard stop becomes a handoff, with a WIP commit on every stop where that is safe, and the job's handoff, note or section that keeps any handoff already there; `hard` below every writer's budget | `job-context-limit.test.mjs`, `job-context-wrap-up.test.mjs`, `job-stop-handoff.test.mjs`, `config-context-limits.test.mjs` |
 | Exit push | stage job | a writer's unpushed commits are pushed on exit; uncommitted paths are recorded as `lostChanges` | `job-checkout.test.mjs`, `ops-stop-push.test.mjs` |
 | Writer boundary | stage job | no session gets `GH_TOKEN` or a `tokenEnv` variable; only writer sessions get `pipeline_commit` and its scope (#303) | `job-roles.test.mjs`, `job-boundary.test.mjs` |
-| Role isolation (new) | lint or unit | the role's modules import nothing from the other roles' modules | none yet |
+| Role isolation (new) | lint or unit | the role's modules import nothing from the other roles' modules | `roles-implementor-isolation.test.mjs` (#414) |
 | Implementor tests allowed (new) | `pipeline_commit`, machine | an implementer commit that adds or edits a test file is accepted and pushed | `pipeline_commit` built (#303): `pipeline-commit.test.mjs`, `pipeline-commit-push.test.mjs`; the machine, none yet |
 | Spec tests as written (new) | ops CLI | `verify` fails when the spec writer's tests, put back as at `specTestsSha`, fail; it passes when they pass, whatever tests the implementor added | none yet |
 | Weakened spec test (new) | ops CLI | an implementor edit that makes a spec test assert less still fails `verify` with that test named | none yet |
 | Wrong spec test (new) | machine | `blocked` naming a test sends the issue back to `spec` with the reason, counted; past the limit it stops | none yet |
-| Machine edges (new) | machine | each row of the four tables: the state, a result, the next state and effect | none yet |
-| No PR ops (new) | machine, stage job | no implementor state sends `open-pr`, `start-pr` or `close-pr`; `done` with a code change saves at `review` with the PR untouched | none yet |
-| No PR text (new) | pure module | an implementer reply with `prTitle` or `prBody` is malformed | none yet |
+| Machine edges (new) | machine | each row of the four tables: the state, a result, the next state and effect | `implement` and `start`: `roles-implementor-machine.test.mjs` (#414) |
+| No PR ops (new) | machine, stage job | no implementor state sends `open-pr`, `start-pr` or `close-pr`; `done` with a code change saves at `review` with the PR untouched | `roles-implementor-machine.test.mjs`, `roles-implementor-job.test.mjs` (#414) |
+| No PR text (new) | pure module | the role's schema has no `prTitle` or `prBody`, and a reply that carries them still reads as its status and summary (#414 changed this row: a stale prompt or the job's hard-limit reply must not stop the issue) | `roles-implementor-reply.test.mjs` (#414) |
+| Resume an old state (new) | `locate`, stage job | a state saved by today's implement stage (`continuations` a number or a record, phase `decide`) resumes with its count | `roles-implementor-resume.test.mjs`, `roles-implementor-job.test.mjs` (#414) |
 | One job (new) | stage job, runner | a job entered at `fix` with every finding resolved and green checks saves at `checks` on the way, and ends at `accept` in one checkout | none yet |
 | One job restarts mid-way (new) | stage job, `locate` | a job killed in `checks` starts again at `checks`, not `fix` |
 | Finalizer findings (new) | machine, local git | a `conflict` finding runs the rebase and the resolver in the `fix` entry's start sync, then `checks`; a `retest` finding runs the CI fixer, then `checks`; both end at `accept` | none yet |
