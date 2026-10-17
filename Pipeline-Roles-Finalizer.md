@@ -10,7 +10,7 @@ The finalizer takes an issue that is reviewed and approved, merges the base into
 
 - It runs no model session and repairs nothing. A conflict or a failed retest becomes a finding for the implementor.
 - It takes over the implementor's `sync` stage: bringing the branch up to date with the base now happens here, once, right before the merge. After implementation, this rebase is the only sync. The implementor syncs only at the start of its entries, before any edit ([`sync-at-edges`](Pipeline-Roles#sync-at-edges)).
-- The security review runs again on the merged head, as the last check before landing (`final-security-review`), unless that head's tree is the one the security review last passed ([`security-skip-unchanged`](Issue-Pipeline#security-skip-unchanged)). The finalizer hands off to the reviewer for it and lands only the head it passed. A base that moves after that review sends the issue back to the merge.
+- The security review runs again on the merged head, as the last check before landing (`final-security-review`), unless that head's tree is the one the security review last passed ([`security-skip-unchanged`](Issue-Pipeline#security-skip-unchanged)). The finalizer hands off to the reviewer for it and lands only the head it passed. A base that moves after that review sends the issue back to the merge. Deferred ([`roles-6-10-scope`](Pipeline-Roles#roles-6-10-scope)): for now there is no final security review, and the finalizer only syncs, merges and reruns the tests.
 - It publishes the issue's wiki commits, closes the issue and any finished parent, and frees closed issues' local resources, as the merger does today.
 - It is the only role that holds merge credentials. It also pushes the rebased branch. Neither token reaches a model, because it runs no session.
 
@@ -29,6 +29,8 @@ Today (the merger): it lands a change that every check and review has passed, an
 - **Job role:** `merger` for merge and publish. Its `tokenEnv` token goes to ops, never to a model. Proposed (`finalizer-role`): `merger` for `finalize` and `publish`, with push access to `agent/*` branches added for the rebase, since no session runs.
 
 ## Lifecycle (proposed: `finalizer-role`, `final-security-review`)
+
+**Built first ([`roles-6-10-scope`](Pipeline-Roles#roles-6-10-scope)):** the finalizer runs today's `merge` stage, and `publish` stays as it is. In order, it applies today's merge gate, waits in merge order (step 3 of `finalize` below), and rebases a branch that is behind (step 4). A clean rebase is pushed and retested in the same job (step 5), and the issue merges once the retest passes, as today's `testsOnly` path does. A rebase conflict saves the issue at `sync`, and a failed retest at `checks`, so the implementor handles them as today. It then handles the wiki as `merge` does today, merges, and finishes as step 4 of `land` describes. Deferred: `finalize` and `land` as stages, the `conflict` and `retest` findings, the final security review, the ready check and the returns for missing verdicts.
 
 The finalizer has three entries: `finalize`, `land` and `publish`. Each is a linear script, not a state machine (`role-state-machines`), on the shared runner. Wiki access: `write`, in the job's `docs/`, at the issue's wiki branch, used only by `wiki-sync` and `publish`, which are ops, and by the wiki conflict resolver. Code access: `read`, in `repo/`: `merge` and `publish` run as merger, so `pipeline_commit` refuses a `repo/` path there (#338). No session commits, and the finalizer runs no session: the final security review is the reviewer's, between `finalize` and `land`.
 
@@ -102,6 +104,8 @@ The finalizer reads these, but trusts none of them just because the issue is at 
 
 ### Ready check (proposed: `merge-only-when-ready`, `finalizer-role`)
 
+Deferred ([`roles-6-10-scope`](Pipeline-Roles#roles-6-10-scope)).
+
 The finalizer works only on an issue that is reviewed and approved (Axlog, 2026-10-16: "The merge should operate on approved and reviewed."). A script checks, before any other step, reading GitHub, git and the issue's state and never a model. At the PR's current head:
 - **there is a PR,** open, for `agent/issue-N` (none needed on the wiki-only path);
 - **reviewed:** the head's diff was reviewed (`reviewedSha`, through the fix rounds), or the head's changes have the patch id the review passed (`reviewedPatchId`, [`review-keeps-on-clean-rebase`](Issue-Pipeline#review-keeps-on-clean-rebase)), and no blocking finding is open;
@@ -126,6 +130,8 @@ A conflict or a failed retest is a finding, saved with the issue's findings and 
 The finalizer posts a signed note on the PR naming the findings, marked `<!-- issue-pipeline:<issue>:finalize-note:<n> -->`, and counts the return in `finalizeReturns` (a checkpoint). Code the implementor changes then goes through its `checks`, the check-fix review, `accept` and `security` again, as a resolved conflict or a check fix does today, and comes back to `finalize`.
 
 ### Returns for missing verdicts (proposed: `merge-only-when-ready`)
+
+Deferred ([`roles-6-10-scope`](Pipeline-Roles#roles-6-10-scope)).
 
 When the ready check finds something missing, the finalizer posts the same kind of note, saves `finalizeNote: { missing, detail, sha, stage }` (which the receiving role's task includes), counts the return in `finalizeReturns`, and saves the issue at the stage that supplies it, for the first missing item in this order:
 
@@ -160,6 +166,8 @@ When the ready check finds something missing, the finalizer posts the same kind 
 - The behind check runs locally as well as on GitHub, because without branch protection GitHub would merge a stale branch.
 
 ### Merge order
+
+The finalizer keeps this order. Weighing re-check cost, such as merging the issue with the dearest checks first, is deferred ([`roles-6-10-scope`](Pipeline-Roles#roles-6-10-scope)).
 
 - With `mergeOrder: true` and no queue, the older PR merges first: another open `agent:working` issue at accept, security or merge with an older PR makes `merge` reply `queued`. Issues at sync or checks, stopped issues, newer PRs, unreviewed issues and expired leases don't hold the line (#358).
 - The order is total, so two issues never wait on each other. It exists so a slow issue's verify stops losing merge races to quick issues, each loss costing one of its `maxSyncs`.

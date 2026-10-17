@@ -82,7 +82,7 @@ The reviewer runs as one state machine covering its three stages. The shared rul
 
 Every job starts with `claim` (not ours → end `released`) and `checkout` of the pushed head, read-only, then enters at the state for the issue's stage. `data`: `lensReplies`, `findings`, the diff's path and head.
 
-**From the finalizer (proposed: `merge-only-when-ready`, `finalizer-role`).** The finalizer sends an issue back to `review`, `accept` or `security` when that verdict is missing at the PR's head, with a `finalizeNote`. Code the implementor changed for a finalizer finding comes through `accept` and `security` again on its way back. Proposed (`final-security-review`): the reviewer also runs the final security review, on the merged head, between the finalizer's `finalize` and `land`. The entries are unchanged: each `…-work?` check finds the verdict missing and runs the review.
+**From the finalizer (proposed: `merge-only-when-ready`, `finalizer-role`; deferred, [`roles-6-10-scope`](Pipeline-Roles#roles-6-10-scope)).** The finalizer sends an issue back to `review`, `accept` or `security` when that verdict is missing at the PR's head, with a `finalizeNote`. Code the implementor changed for a finalizer finding comes through `accept` and `security` again on its way back. Proposed (`final-security-review`; deferred, [`roles-6-10-scope`](Pipeline-Roles#roles-6-10-scope)): the reviewer also runs the final security review, on the merged head, between the finalizer's `finalize` and `land`. The entries are unchanged: each `…-work?` check finds the verdict missing and runs the review.
 
 **Locate (`every-role-resumes`).** Every start, after a crash too, enters at the issue's saved stage and runs that stage's work check ([Shared](Pipeline-Roles-Shared#restart-from-what-is-done-proposed-every-role-resumes)). Within a stage the reviewer just runs again: its sessions are read-only, lens comments are updated in place by their markers, and `store-findings` writes findings by number. Re-running lenses that had already replied is accepted lost work.
 
@@ -113,6 +113,8 @@ Every job starts with `claim` (not ours → end `released`) and `checkout` of th
 | `security-review` | session | the security reviewer | no finding → end `saved(merge)` (proposed: `saved(finalize)`) with `passedSha`, recording `securitySha` and `securityTree`; findings, rounds left → end `saved(fix)`; findings at the limit → end `stopped(agent:stopped-<category>)` |
 
 **Entry `final-security`** (proposed: `final-security-review`)
+
+Deferred ([`roles-6-10-scope`](Pipeline-Roles#roles-6-10-scope)): steps 6 to 10 don't build this entry. The reviewer machine covers `review` and `accept`. The security review stays as today's `security` stage, unchanged.
 
 The security review again, as the last check, on the head the finalizer merged the base into and retested.
 

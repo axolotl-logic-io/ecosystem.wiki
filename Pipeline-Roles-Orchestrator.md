@@ -113,8 +113,8 @@ Restart (proposed: `every-role-resumes`): an interrupted tick runs again from a 
   | triage | `triage` |
   | spec writer | `spec` |
   | implementor | `implement`, `open-pr` (proposed: removed, `spec-writer-opens-pr`), `fix`, `sync` (proposed: no stage of its own; it runs at the start of each implementor entry and in `finalize`, [`sync-at-edges`](Pipeline-Roles#sync-at-edges)), `checks` |
-  | reviewer | `review`, `accept`, `security` (proposed: also `final-security`) |
-  | merger (proposed: finalizer, `finalizer-role`) | `merge`, `publish` (proposed: `finalize`, replacing `sync` and `merge`, then `land` and `publish`) |
+  | reviewer | `review`, `accept`, `security` (proposed: also `final-security`; deferred, [`roles-6-10-scope`](Pipeline-Roles#roles-6-10-scope)) |
+  | merger (proposed: finalizer, `finalizer-role`) | `merge`, `publish` (proposed: `finalize`, replacing `sync` and `merge`, then `land` and `publish`; deferred: for now the finalizer runs `merge` and `publish`, [`roles-6-10-scope`](Pipeline-Roles#roles-6-10-scope)) |
 
   A stage that holds another role's sessions (re-review in `fix`, check-fix review in `checks`, the wiki conflict resolver in `merge` and `publish`, which proposed moves to the spec writer) belongs to the role that starts it. If the split moves those sessions, the table moves with them.
 - `--roles triage,spec` picks the roles. With no flag, the config's `orchestratorRoles` picks them, and with neither, all five run. The flag overrides the config. An unknown or empty role name exits 1, naming it.

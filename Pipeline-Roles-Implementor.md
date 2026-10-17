@@ -75,11 +75,11 @@ Every job starts with `claim` (not ours → end `released`) and `checkout`: the 
 
 `data`: `continuations`, `fixRounds`, `conflictFixes`, `ciFixRounds`, `specReturns` (limits from the config: `maxContinuations`, `maxFixRounds`, `maxConflictFixes`, the checks round limits, and a new back-to-spec limit), plus `reply`, `findings` and `verifiedSha`.
 
-**From the finalizer (proposed: `finalizer-role`).** The finalizer sends the issue to `fix` with findings of two new kinds, and a note on the PR that each writer's task includes:
+**From the finalizer (proposed: `finalizer-role`; deferred, [`roles-6-10-scope`](Pipeline-Roles#roles-6-10-scope): for now the finalizer saves a rebase conflict at `sync` and a failed retest at `checks`).** The finalizer sends the issue to `fix` with findings of two new kinds, and a note on the PR that each writer's task includes:
 - `conflict`: the finalizer's rebase onto the base conflicted. The `fix` entry's start sync runs the rebase (`sync-base`) and the conflict resolver, then pushes, resolving the finding;
 - `retest`: a test, lint, typecheck, lockfile or CI failure at the rebased head. The CI fixer fixes it.
 
-Either way the code changed, so the job goes on to `checks`, whose check-fix review covers the fix, then `accept` and `security` run again, and the issue returns to `finalize`. It also sends the issue to `fix` when a blocking finding is open at its head. Findings from the final security review (proposed: `final-security-review`) arrive the same way as any security finding, and the fixed code goes back through `checks`, `accept`, `security` and `finalize`.
+Either way the code changed, so the job goes on to `checks`, whose check-fix review covers the fix, then `accept` and `security` run again, and the issue returns to `finalize`. It also sends the issue to `fix` when a blocking finding is open at its head. Findings from the final security review (proposed: `final-security-review`; deferred, [`roles-6-10-scope`](Pipeline-Roles#roles-6-10-scope)) arrive the same way as any security finding, and the fixed code goes back through `checks`, `accept`, `security` and `finalize`.
 
 **Locate (`every-role-resumes`).** Every start, after a crash too, works out what is done ([Shared](Pipeline-Roles-Shared#restart-from-what-is-done-proposed-every-role-resumes)). The issue's saved stage picks the entry, and the entry's `…-work?` check skips a stage already done. Beyond that:
 - `implement`: when the branch already has a code change since `specTestsSha` and the spec tests pass, it goes straight to `flows`; otherwise the implementer runs again, on a branch that holds its pushed commits;
@@ -309,7 +309,7 @@ Rows marked `step machine` test today's stages. With `role-state-machines` they 
 
 ## Open questions
 
-- **Back to spec:** how many times can an issue go back from `implement` or `fix` to `spec` for a wrong spec test before it stops?
+- **Back to spec:** how many times can an issue go back from `implement` or `fix` to `spec` for a wrong spec test before it stops? Settled ([`roles-6-10-scope`](Pipeline-Roles#roles-6-10-scope)): `maxSpecReturns` times, default 1, for the implementer's `blocked`. Past that, `blocked` stops the issue, as today.
 - **Implementor's own tests:** should they have to fail before the fix, as `fails-before-fix` requires of every test today? The proposal says no, since the spec's tests already prove the change.
 - **Checks:** does `checks` stay here, or does `verify` and `ci-status` move to the reviewer or the finalizer as the gate (the finalizer now retests before merging), leaving only the CI fixer here? Today it is one `writer` stage.
 - **Fix rounds:** the fixer and re-review share one stage machine (`stages/fix.ts`, `rereview.ts`). Splitting them means a new handoff stage, such as `rereview`, and moving the round count. With the lifecycles (proposed), the re-reviewers are the reviewer role's sessions running inside this role's `fix` lifecycle; a separate `rereview` stage would give one role per job, at the cost of a job start per round.
