@@ -108,9 +108,9 @@ Every job starts with `claim` (not ours → end `released`) and `checkout` of th
 
 | State | Kind | Does | Result → next |
 |---|---|---|---|
-| `security-work?` | script | is the diff from the base unchanged since the security review last passed? | yes → end `saved(merge)` (proposed: `saved(finalize)`); no → `prepare-security` |
-| `prepare-security` | script | `prepare-review` (final diff) | ok → `security-review` |
-| `security-review` | session | the security reviewer | no finding → end `saved(merge)` (proposed: `saved(finalize)`) with `passedSha`; findings, rounds left → end `saved(fix)`; findings at the limit → end `stopped(agent:stopped-<category>)` |
+| `prepare-security` | script | `prepare-review` (final diff), which replies the head's tree as `headTree` | failed → end `stopped`, or deferred on a network failure; branch moved → end `stopped`; ok → `security-work?` |
+| `security-work?` | script | is `headTree` the tree the security review last passed (`securityTree`, `security-skip-unchanged`)? | yes → end `saved(merge)` (proposed: `saved(finalize)`), logging and commenting `security skipped: code unchanged since <securitySha>`; no → `security-review` |
+| `security-review` | session | the security reviewer | no finding → end `saved(merge)` (proposed: `saved(finalize)`) with `passedSha`, recording `securitySha` and `securityTree`; findings, rounds left → end `saved(fix)`; findings at the limit → end `stopped(agent:stopped-<category>)` |
 
 **Entry `final-security`** (proposed: `final-security-review`)
 
@@ -118,11 +118,11 @@ The security review again, as the last check, on the head the finalizer merged t
 
 | State | Kind | Does | Result → next |
 |---|---|---|---|
-| `final-work?` | script | is the head `finalPassedSha` already? (only after a restart) | yes → end `saved(land)`; no → `prepare-final` |
-| `prepare-final` | script | `prepare-review` at `mergedSha`, against the base at `mergedBaseSha` | branch moved → end `saved(finalize)`; ok → `final-review` |
-| `final-review` | session | the security reviewer, with the merged diff | no finding → end `saved(land)`, recording `finalPassedSha`; findings, rounds left → end `saved(fix)`; findings at the limit → end `stopped(agent:stopped-<category>)` |
+| `prepare-final` | script | `prepare-review` at `mergedSha`, against the base at `mergedBaseSha` | branch moved → end `saved(finalize)`; ok → `final-work?` |
+| `final-work?` | script | is the merged head's tree `securityTree` (`security-skip-unchanged`)? This also covers a restart after the final review passed. | yes → end `saved(land)`, recording `finalPassedSha`; no → `final-review` |
+| `final-review` | session | the security reviewer, with the merged diff | no finding → end `saved(land)`, recording `finalPassedSha`, `securitySha` and `securityTree`; findings, rounds left → end `saved(fix)`; findings at the limit → end `stopped(agent:stopped-<category>)` |
 
-It counts toward the same `securityRounds` as the first security review. It isn't skipped by an unchanged diff, unlike `security-work?`: the merged head is new code, even when the branch's diff didn't change.
+It counts toward the same `securityRounds` as the first security review. It follows the same rule as `security-work?` ([`security-skip-unchanged`](Issue-Pipeline#security-skip-unchanged)): it is skipped only when the merged head's tree equals the tree that last passed. Merging in a base that moved changes the tree, so the merged head is reviewed even when the branch's diff didn't change.
 
 The re-review and check-fix review sessions run in the implementor's machine today (its `rereview` and `check-fix-review` states). See Open questions.
 
@@ -188,7 +188,8 @@ The re-review and check-fix review sessions run in the implementor's machine tod
 
 - After acceptance passes, as the last review round before merge, an Opus session reads the full final diff and reports only changes that would cause `user-harm`, violate users' `rights`, cause `financial-harm` to users or the operator, or add an `abuse-risk`. It judges a change's effect, never the kind of file. A change that reduces one of these harms is not a finding. Correctness, tests and style are out of its scope.
 - No other role has a harm check, and no rule refuses a change for what kind of file it touches (CI workflows, auth, dependencies, migrations, secrets, public APIs).
-- No finding moves the issue to `merge` (proposed: `finalize`) with `passedSha`.
+- No finding moves the issue to `merge` (proposed: `finalize`) with `passedSha`, and records the head it reviewed (`securitySha`) and its tree (`securityTree`).
+- A head whose tree equals `securityTree` skips the review: the issue moves to `merge` with no session, and the event log and a PR comment say `security skipped: code unchanged since <securitySha>` ([`security-skip-unchanged`](Issue-Pipeline#security-skip-unchanged)). A different tree, no saved tree, or a `prepare-review` reply with no tree runs the review.
 - Findings go back to `fix` with fresh round counts, re-reviewed by the security lens, and the fixed branch goes through checks, acceptance and security again. A finding ends a re-check, since the fix is new code.
 - A finding still open when the fix rounds run out, or found again after `maxFixRounds` security reviews, stops the issue with `agent:stopped-<category>`.
 - A lost merge race re-runs the security review only when its rebase had conflicts. A clean rebase of a passed head re-runs only the tests, because the change itself is the same, so the earlier acceptance and security review still hold.

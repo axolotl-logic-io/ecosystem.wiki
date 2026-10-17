@@ -10,7 +10,7 @@ The finalizer takes an issue that is reviewed and approved, merges the base into
 
 - It runs no model session and repairs nothing. A conflict or a failed retest becomes a finding for the implementor.
 - It takes over the implementor's `sync` stage: bringing the branch up to date with the base now happens here, once, right before the merge. After implementation, this rebase is the only sync. The implementor syncs only at the start of its entries, before any edit ([`sync-at-edges`](Pipeline-Roles#sync-at-edges)).
-- The security review runs again on the merged head, as the last check before landing (`final-security-review`). The finalizer hands off to the reviewer for it and lands only the head it passed. A base that moves after that review sends the issue back to the merge.
+- The security review runs again on the merged head, as the last check before landing (`final-security-review`), unless that head's tree is the one the security review last passed ([`security-skip-unchanged`](Issue-Pipeline#security-skip-unchanged)). The finalizer hands off to the reviewer for it and lands only the head it passed. A base that moves after that review sends the issue back to the merge.
 - It publishes the issue's wiki commits, closes the issue and any finished parent, and frees closed issues' local resources, as the merger does today.
 - It is the only role that holds merge credentials. It also pushes the rebased branch. Neither token reaches a model, because it runs no session.
 
@@ -50,7 +50,7 @@ The security review runs again as the last check, on the merged head (Axlog, 202
 6. **Wiki:** with wiki commits, `wiki-sync` and `wiki-check`. A conflict or failed check returns the issue to the spec writer, the wiki's writer (see Open questions).
 7. **Hand off:** save the issue at `final-security`, with `mergedSha` (the retested head) and `mergedBaseSha` (the base head it contains). The reviewer's final security review runs next.
 
-**`final-security`** (the reviewer's; see [Reviewer](Pipeline-Roles-Reviewer)): the security reviewer reviews the merged head. A pass records `finalPassedSha` and saves at `land`. Findings go to the implementor at `fix`, as security findings do today, and the issue comes back through `checks`, `accept`, `security` and `finalize`.
+**`final-security`** (the reviewer's; see [Reviewer](Pipeline-Roles-Reviewer)): the security reviewer reviews the merged head, unless its tree equals `securityTree`, the tree the security review last passed (`security-skip-unchanged`); a skip records `finalPassedSha` and saves at `land` with no session. A pass records `finalPassedSha`, `securitySha` and `securityTree`, and saves at `land`. Findings go to the implementor at `fix`, as security findings do today, and the issue comes back through `checks`, `accept`, `security` and `finalize`.
 
 **`land`**
 1. **Claim**, and read the PR's head and the base's head from GitHub. No checkout is needed.
@@ -63,6 +63,8 @@ The security review runs again as the last check, on the merged head (Axlog, 202
 **`publish`**
 1. `wiki-sync`. A conflict returns the issue to the spec writer, which rebases the wiki branch and saves the issue back at `publish`.
 2. `publish`, then finish as in step 4 of `land`.
+
+**First and final security review (decided: [`security-skip-unchanged`](Issue-Pipeline#security-skip-unchanged), Axlog, 2026-10-17):** both reviews stay, and each runs only when the code changed since the security review last passed: when the head's tree differs from `securityTree`. The first review sends findings back before acceptance and the merge-order wait. The final review then runs on the merged head only when merging the base in changed the tree. When the branch already contained the base, the merged head's tree is the one the first review passed, and the final review is skipped.
 
 **Merge order and the final review:** the merge-order wait comes before the rebase, so only the issue at the head of the queue spends a final security review. A merge into the base by someone else can still move it. That returns the issue to `finalize`, as above.
 
@@ -249,7 +251,6 @@ When the ready check finds something missing, the finalizer posts the same kind 
 ## Open questions
 
 - **Wiki conflict resolver:** proposed (`merge-only-when-ready`): a wiki conflict returns to the spec writer, the wiki's writer, so the finalizer has no model session. Or should it be a finding for the implementor like a code conflict, which would mean giving the implementor wiki write access? Open: whether the spec writer's wiki-sync entry is worth its own state, or the spec stage simply runs again from locate.
-- **First security review:** with the final review on the merged head, is the review before `finalize` still worth its session? Proposed: keep it, since it sends findings back before acceptance and the merge-order wait. It would be cheap to drop it.
 - **Final security review scope:** the branch's diff against the new base, or that plus the base's changes since the first pass that touch the same files?
 - **Rebase or merge commit:** "does the merge" is proposed as a rebase onto the base, as `sync-base` does today, then a squash merge. Merging the base into the branch would avoid force-pushes but adds merge commits that the squash discards anyway.
 - **Migration order:** should the finalizer refuse to merge the second step of an expand-then-contract migration until the first is live? Today it's only a rule people follow.

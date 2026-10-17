@@ -137,8 +137,8 @@ Each role's lifecycle checks by script, before any session, whether its stage ha
 | checks | head equals `verifiedSha`, and nothing moved | `accept`, or `merge` with `testsOnly` (proposed: `accept` only) |
 | review | empty diff | stop: `nothing to review` |
 | accept | head equals `acceptedSha` (new), with the diff unchanged | `security` |
-| security | the diff from the base is unchanged since it passed | `merge` (proposed: `finalize`) |
-| final-security (proposed) | the head is already `finalPassedSha` (after a restart) | `land`; never skipped for an unchanged diff |
+| security | the head's tree equals `securityTree`, the tree the security review last passed (`security-skip-unchanged`) | `merge` (proposed: `finalize`) |
+| final-security (proposed) | the merged head's tree equals `securityTree`, by the same rule (which also covers a restart after it passed) | `land` |
 | land (proposed) | the PR was merged by hand | bookkeeping, as today |
 | merge (proposed: `finalize`) | the PR was merged by hand, or the change is wiki-only | bookkeeping or `finish-wiki`, as today |
 | publish | no wiki commits ahead of the wiki's base | finish without a push |
