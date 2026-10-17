@@ -34,6 +34,10 @@ The repo's other development tooling spends no tokens. The CI workflows (`.githu
 
 At runtime, the web app spends tokens on users' buddy chats, metered per user under [`claude-spend-quota`](Decisions-Accounts#claude-spend-quota). That spend isn't commit-driven, so this page doesn't cover it.
 
+## Codemode rule
+
+Every session's task, the escalation agent's included, carries one rule on pi's `codemode` tool (`CODEMODE_RULE` in `src/workflow/prompts.ts`, #427). The rule tells a session to batch independent reads, greps, file searches and shell commands in one codemode script with `Promise.all`, and to filter or summarize large output, such as test logs, diffs and search results, in the script before it reaches the context; a single small read or an edit stays a plain tool call. Every role's agent has the tool, and a script calls only the session's own tools, so the rule grants no new access. One exception: pi keeps MCP server tools callable through codemode when `--tools` names no `mcp__` tool, so an MCP server configured for pipeline sessions would widen every role. In the 24 hours before the rule (to 2026-10-17 21:45 UTC), 5.6% of the pipeline's top-level tool calls went through codemode.
+
 ## Spend records
 
 A stage job writes most of its records into the issue's run folder, `runs/<slug>/issue-N/`. That folder exists only on the machine that ran the job, and `runs/` is disposable. The records on GitHub survive anywhere.
