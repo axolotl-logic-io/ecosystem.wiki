@@ -173,9 +173,14 @@ The operating session settled the details in automatic mode (2026-10-17). A sync
 A sync never runs in between:
 - not while an implementor entry runs;
 - not between an entry's continuation sessions. A planned handoff at `contextLimits.soft` or `hard` is not an interruption;
-- not as a step of its own after a review clears. Today's path from `review` or `rereview` through `sync` to `checks` goes straight to `checks`.
+- not as a step of its own after a review clears. Today's path from `review` or `rereview` through `sync` to `checks` goes straight to `checks`;
+- not when a `checks` job starts again after waiting on CI (`held`). That wait is not an interruption.
 
 A rebase at an entry's start that conflicts runs the conflict resolver first, in that entry, before the writer edits. The finalizer still never resolves a conflict. It sends a `conflict` finding, and the `fix` entry's start sync handles it.
+
+A resolver that returns `cannot-fix` at an entry's start leaves the issue at its stage, and the next job's start sync tries again ([`conflicts-never-stop`](Issue-Pipeline#conflicts-never-stop)). The issue stops with `agent:stopped-conflict` only once `maxConflictFixes` runs out, or when a resolution is rejected on the last attempt.
+
+Counting: only returns to `finalize` count toward `maxSyncs`, since they're the churn the cap bounds. A start sync doesn't count, whether clean or not. Conflict resolutions at an entry's start still count toward `maxConflictFixes`.
 
 Why: every sync moves the base under the issue. Checks then have to run again, and today acceptance and security too. On 2026-10-17, #303 went back from `accept` to `sync` when #330 merged, and #316 waited behind #304 and #303 and still needs its own re-check. A sync at an entry's start costs nothing extra, since checks follow every writer entry anyway. The sync in `finalize` is the one before landing.
 

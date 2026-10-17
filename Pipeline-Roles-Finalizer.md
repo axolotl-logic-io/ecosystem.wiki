@@ -110,7 +110,7 @@ Being up to date with the base, the tests and CI aren't part of the check: the f
 ### Bring up to date and retest (proposed: `finalizer-role`)
 
 - The finalizer rebases onto the base (today's `sync-base`, moved from the implementor). For a stacked issue it waits while the prerequisite is open, and rebases onto the base once it has merged.
-- Proposed ([`sync-at-edges`](Pipeline-Roles#sync-at-edges)): this rebase, after the merge-order wait, is the only sync after implementation. No sync runs after a review clears, and none while an implementor entry runs. The implementor's other syncs come at the start of its entries, before any edit.
+- Proposed ([`sync-at-edges`](Pipeline-Roles#sync-at-edges)): this rebase, after the merge-order wait, is the only sync after implementation. No sync runs after a review clears, and none while an implementor entry runs. The implementor's other syncs come at the start of its entries, before any edit. Only returns to `finalize` count toward `maxSyncs`. The implementor's start syncs don't.
 - A clean rebase keeps the verdicts. The diff from the base is the reviewed and approved diff, so only the retest runs, as today's `testsOnly` rule does. A rebase that conflicts is aborted; the finalizer never resolves it.
 - The retest is today's `verify`, minus the fails-before-fix check, plus CI at the new head. A pass records `verifiedSha` at the head the finalizer will merge.
 - A head that already contains the base's head and equals `verifiedSha` with CI green skips both.
