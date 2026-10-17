@@ -195,7 +195,7 @@ Decided by Axlog, 2026-10-17. Steps 6 to 10 of the split build:
 - the orchestrator: it selects roles instead of stages;
 - the wiki docs, folded into each step's issue where possible.
 
-The spec writer also splits any part it expects to need more than two implement sessions, more than about 2 × `contextLimits.soft` of context. #334 needed four implement sessions, and #303 and #304 three each.
+The spec writer also splits any part it expects to need more than two implement sessions, more than about 2 × `contextLimits.soft` of context. #334 needed four implement sessions, and #303 and #304 three each. Built by #413: the spec writer's task (role and lanes) and triage's task give that bound in tokens, from the config's `contextLimits.soft`.
 
 Deferred by this decision:
 - **The final security review on the merged head** (`final-security-review`): the reviewer's `final-security` entry, the finalizer's `land` stage, and `mergedSha`, `mergedBaseSha` and `finalPassedSha`. The security review stays as today's `security` stage, unchanged, outside the reviewer machine.

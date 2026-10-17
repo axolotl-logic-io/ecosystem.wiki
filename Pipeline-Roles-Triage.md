@@ -75,6 +75,7 @@ Triage's own steps, in order. It is a linear script, not a state machine (`role-
 - Each run counts toward `triages`. After `maxTriages` (3) runs on one issue, triage stops it with `agent:stopped-triage-limit` and launches nothing.
 - One read-only session reads the issue and as much of the repo and wiki as it needs, and returns `TRIAGE_SCHEMA`. A session with no structured output, or one that doesn't fit the schema, stops the issue with `triage failed`.
 - On a restart, the task tells the session to read an earlier implementer's handoff and the branch's commits before deciding.
+- The task sizes an issue in implementer sessions, with the bound in tokens: twice `contextLimits.soft` (350,000 by default), read from the config, not a fixed number (#413, [`roles-6-10-scope`](Pipeline-Roles#roles-6-10-scope)). `ready` means two implementer sessions can implement and test it; `split` means it needs more than two. Before #413 the bound was one session, at `sessionTokenCap`.
 - A sub-issue's (depth 1) task says splitting is not allowed. A `split` reply from it reads as `reject`.
 - `ready`:
   - moves the issue to `spec`, keeps `plan` clipped to 4,000 characters, and clears `splitSuggested`;

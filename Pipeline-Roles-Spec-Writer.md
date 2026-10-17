@@ -252,7 +252,7 @@ These requirements move here from triage (`start-pr`) and the implementor (`open
 
 ### Split
 
-- `split` is offered only at depth 0. When `splitSuggested` is set, the task opens with triage's reason and asks for a split unless the spec shows the change fits one session.
+- `split` is offered only at depth 0, and only when implementing and testing the issue would take more than two implementer sessions. The task gives that bound in tokens, twice `contextLimits.soft` (350,000 by default), read from the config, and says each part must fit in two sessions (#413, [`roles-6-10-scope`](Pipeline-Roles#roles-6-10-scope)). The role's task (`src/roles/spec-writer/task.ts`) and the lanes' (`src/workflow/stages/spec-task.ts`) say the same. Before #413 the bound was one session, at `sessionTokenCap`. When `splitSuggested` is set, the task opens with triage's reason and asks for a split unless the spec shows the change fits two sessions.
 - Each part is a complete, independently testable change. It has a title, a body with its slice of the spec and its own acceptance criteria, naming entry points only where the part has stubs, and `after` (0-based indexes of earlier parts that must merge first). The stage sends each body as written, with no `Files:` line (#391), and calls `split`. `split` writes the `After #a merges.` line, opens the sub-issues, and labels the parent `agent:split`.
 - Parts are cut along file boundaries, because parts with no order run in parallel and each merge makes the rest rebase. Parts that must edit the same file are ordered with `after`, so they run in turn. Fewer parts are preferred to many that share files.
 - A split posts no `## Spec` comment and keeps no spec. The parent closes when all its sub-issues have closed.
