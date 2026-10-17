@@ -144,7 +144,7 @@ The flag thresholds are in the config under `usageFlags`. They only label the re
 
 ### Wiki provisioning
 
-- Each role declares its wiki access per stage in its own spec:
+- Each role declares its wiki access per stage in its own spec. Built (#303): the access sits in one table, `STAGE_WIKI_ACCESS` in `src/job/roles.ts`, beside `STAGE_ROLES` and the rest of the job boundary, rather than in each role's module; spec, merge and publish are `write`, every other stage `read`:
   - `none`: no wiki checkout;
   - `read`: a checkout at the wiki's base branch (`base`) or at the issue's wiki branch (`issue's branch`), with no commit tool for it;
   - `write`: a checkout at the issue's wiki branch, `agent/issue-N` in the wiki, or at the wiki's base when that branch doesn't exist yet. `pipeline_commit` commits and pushes it.
@@ -179,10 +179,12 @@ The flag thresholds are in the config under `usageFlags`. They only label the re
   - It pushes the wiki's `agent/issue-N` under the wiki lock.
   - Both use the writer's token and `ISSUE_PIPELINE_OPS=1`, so the pre-push hook lets them through.
   - This is the same push the `push` op does, through the same function (`push` in `src/checkouts.ts`).
+  - Built (#303): the job serves the request in-process (`pushServerOf` in `src/job/commit-push.ts`, one request at a time), through `pushHead`, which the `push` op shares, with the ops' credentials; a code push is recorded as `pipeline-commit` in `pushed.json`, which a claim adopts where it adopts `exit-push`.
 - **During a rebase** (the conflict resolver in `sync`, proposed in `fix`; and the wiki conflict resolver, proposed in the spec writer):
   - the commit records the resolution and pushes nothing, because the branch head is detached;
   - the role's lifecycle runs `rebase --continue`, gives the resolver the next conflict if there is one, and pushes once in `finish-sync` (or `publish`) after the rebase checks pass;
   - the tool's reply says the push was deferred.
+  - Built (#303): the job also defers every push in the `sync`, `merge` and `publish` stages, where `finish-sync`, `finish-wiki` and `publish` push after their checks. Until a lifecycle runs `rebase --continue`, the resolver still runs `git add` and `GIT_EDITOR=true git rebase --continue` itself, the one exception to "never run `rebase`" below; the sequencer's commits skip the pre-commit hook.
 - **Reply to the session:**
   - `{ code: { exitCode, stdout, stderr, sha | null }, wiki: { exitCode, stdout, stderr, sha | null } | null, pushed: "both" | "code" | "wiki" | "none" | "deferred", pushError: string | null }`;
   - `exitCode` and the output are git's own;
@@ -193,9 +195,9 @@ The flag thresholds are in the config under `usageFlags`. They only label the re
 
 ### Limiting git to `pipeline_commit`
 
-- **The prompts:** writer prompts say to commit only through `pipeline_commit`, and that the session must not run `git commit`, `push`, `rebase`, `reset`, `checkout` or `merge` itself.
-- **A pre-commit hook:** it refuses commits except from `pipeline_commit` (`ISSUE_PIPELINE_COMMIT=1`), in the code checkout and the wiki checkout both. The pre-push hook stays.
-- **No token in sessions:** writer sessions no longer get `GH_TOKEN`. That changes `sandbox-ready-jobs`: only jobs, never sessions, hold a token.
+- **The prompts:** writer prompts say to commit only through `pipeline_commit`, and that the session must not run `git commit`, `push`, `rebase`, `reset`, `checkout` or `merge` itself. Built (#303) for stage jobs' implementer, fixer, CI fixer and conflict resolver, with the resolver's `rebase --continue` exception; lanes keep plain git.
+- **A pre-commit hook:** it refuses commits except from `pipeline_commit` (`ISSUE_PIPELINE_COMMIT=1`), in the code checkout and the wiki checkout both. The pre-push hook stays. Built (#303) in job checkouts (`guardCommits` in `src/clone-setup.ts`, called from `cloneInto`); lanes' clones get none.
+- **No token in sessions:** writer sessions no longer get `GH_TOKEN`. That changes `sandbox-ready-jobs`: only jobs, never sessions, hold a token. Built (#303).
 - **What is still possible:** with bash, a session can still set the variable, run git itself, or push with Axlog's keyring login. Like today, the hooks only stop accidents until the sandbox comes. See the first open question.
 
 ## Done looks like
@@ -211,13 +213,13 @@ The flag thresholds are in the config under `usageFlags`. They only label the re
 
 | Interface | Kind | Where | Status |
 |---|---|---|---|
-| each role's wiki access per stage | data in the role's module | proposed, per role |
+| each stage's wiki access, `STAGE_WIKI_ACCESS` | data | `src/job/roles.ts`, beside `STAGE_ROLES` (moved from the role modules, #303) | built |
 | a machine's `TABLE` and `transition(state, result)` | data and pure function | new, one module per machine role (`src/roles/<role>/machine.ts`) | built (shared types in `src/roles/machine.ts`; each role's table comes with its part) |
 | the runner: `runMachine(machine, entry, effects)` | function, with effects injectable | new, `src/job/runner.ts` | built |
-| `commitArgsOf(args, wikiDir)` → `{ code, wiki }` argv, or the refusal | pure function | new, `src/job/pipeline-commit.ts` | proposed |
-| `pipeline_commit` tool | pi extension tool | new, `pipeline-commit.mjs` | proposed |
-| the job's push request over the control socket | socket message | `src/job/control.ts` | proposed |
-| `job.json` steps and pushes | file | `src/job/status.ts` | steps built; pushes proposed |
+| `commitArgsOf(args, scope)` → `{ code, wiki, dryRun }` argv, or the refusal; `scope` is `{ wikiDir, wikiAccess, allowed }` | pure function | new, `src/job/pipeline-commit.ts` | built (#303) |
+| `pipeline_commit` tool | pi extension tool | new, `src/job/pipeline-commit-tool.ts`, built as `pipeline-commit.mjs` | built (#303) |
+| the job's push request over the control socket | socket message | `src/job/control.ts`, with the messages in `src/job/control-protocol.ts` and the handler in `src/job/commit-push.ts` | built (#303) |
+| `job.json` steps and pushes | file | `src/job/status.ts` | built (pushes #303) |
 | the usage comment, and `usageRecord(launch, context)` building a record from a finished launch | GitHub comment and pure function | new, `src/job/usage-log.ts`, with the comment in `src/job/usage-comment.ts` and the write in the ops `usage` op (`src/ops/usage.ts`) | built |
 | `report.mjs usage` | CLI over the usage comments | new, `src/report.ts` and `src/report/usage.ts` | built |
 | each role's `locate(durable) → state` | pure function over the issue's state, GitHub and the remotes' heads | new, in each role's module | built for triage (`src/roles/triage/locate.ts`, #304); proposed for the others |
@@ -241,7 +243,7 @@ Unit tests on the pure functions, and integration tests that use local bare repo
 | A push the remote refuses keeps the commit, returns `pushError`, and the next call pushes both commits | integration, refusing remote | `pipeline_commit` |
 | During a rebase the commit records the resolution, pushes nothing and replies `deferred`; `finish-sync` pushes | integration | `pipeline_commit`, `finish-sync` |
 | `git commit` run directly in a writer's checkout is refused by the hook | integration | hook |
-| No session's environment holds `GH_TOKEN` or gh's token variables | unit | `sessionEnv` in `src/job/roles.ts` |
+| No session's environment holds `GH_TOKEN` or gh's token variables | unit | `agentEnvOf` in `src/job/roles.ts` |
 | The ops' existing tests pass unchanged | existing suites | ops |
 | `transition` returns only edges in `TABLE`, and throws on a result the state doesn't accept | property test over each machine | `TABLE`, `transition` |
 | Only `session` states return a session effect | table check over each machine | `TABLE` |

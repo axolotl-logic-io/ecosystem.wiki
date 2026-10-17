@@ -79,8 +79,8 @@ These apply to every role. They come from the wiki decisions named in brackets, 
   - the names of the environment its model sessions get;
   - its network, recorded but not enforced.
 - `src/job/roles.ts` holds one table from stage to role, and one rule for sessions: a session runs as writer when its agent is `issue-pipeline-writer`, and as reader otherwise. No session runs as merger.
-- Every session's environment drops gh's token variables. A writer, job or session, then gets only the token its `jobRoles.writer.tokenEnv` names, as `GH_TOKEN`. A merger job holds only its own `tokenEnv` token, and since no session runs as merger, no model holds merge credentials. A reader holds no token. Proposed (`pipeline-commit`): writer sessions lose the token too. `pipeline_commit` asks the job to push, so only jobs hold a token.
-- Known limit: a session with bash can still run `gh` and `git push` with Axlog's own keyring login, and `--no-verify` skips the pre-push hook. The hook and the prompts only guard against accidents. Real isolation needs the pipeline to run as a separate macOS user or in a container, with no GitHub credentials besides the token file.
+- Every session's environment drops gh's token variables and every role's `tokenEnv` variable. A writer job holds only the token its `jobRoles.writer.tokenEnv` names, and a merger job only its own `tokenEnv` token. Built (`pipeline-commit`, #303): no session holds a token. A writer session commits through `pipeline_commit`, which asks the job to push, so only jobs hold a token, and no model holds merge or push credentials.
+- Known limit: a session with bash can still run `gh` and `git push` with Axlog's own keyring login, and `--no-verify` skips the pre-commit and pre-push hooks. The hooks and the prompts only guard against accidents. Real isolation needs the pipeline to run as a separate macOS user or in a container, with no GitHub credentials besides the token file.
 - `job.mjs --print-boundary` prints the boundary.
 
 **Checkouts** (`worktrees-and-branches`, `wiki-docs`):
