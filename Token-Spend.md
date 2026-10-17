@@ -152,6 +152,8 @@ To start from a commit on an agent branch instead, skip step 1: the branch `agen
 
 Two commits come from code, not from a session's `pipeline_commit`, so they carry no `Pipeline-Session` trailer. "Start work on #N" spends no tokens. The WIP commit a job makes when it stops a writer at its hard context limit names the writer's launch key in its subject, "WIP: work KEY left uncommitted…".
 
+Commits made by a job started before the install that added the trailer also carry none. Such a job gives its writers a commit scope without the job's start, and `pipeline_commit` then commits without the trailer rather than refusing (PR #407). On project-buddy, that install was on 2026-10-17 at 17:55 UTC. It writes no `pushes.jsonl` either, so trace its commits with the transcripts, as in [Example: issue #381](#example-issue-381).
+
 ## Example: issue #381
 
 Commit `ad7243c` on `integration` is "Orchestrator: schedule lifted issues at their stopped stage (#381) (#384)", the squash merge of PR #384 from `agent/issue-381`.
@@ -192,7 +194,7 @@ These gaps remain:
 
 - **The escalation agent.** Its spend is only in its transcript, `runs/<slug>/escalation-agent/session-<time>.jsonl`; it writes no usage record.
 - **Lanes.** Lane sweeps' sessions are kept only by pi-subagents.
-- **Older records.** Usage records written before these fields existed have no `key`, `jobStartedAt`, `cacheWrite1h` or `cost`, and older commits carry no `Pipeline-Session` trailer. Trace them with the transcripts, as in [Example: issue #381](#example-issue-381).
+- **Older records.** Usage records written before these fields existed have no `key`, `jobStartedAt`, `cacheWrite1h` or `cost`, and commits by jobs started before the trailer was installed carry no `Pipeline-Session` trailer. Trace them with the transcripts, as in [Example: issue #381](#example-issue-381).
 
 ## Usage report
 
