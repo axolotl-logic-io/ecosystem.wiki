@@ -64,6 +64,8 @@ Proposed (`no-tests-of-implementation`), added to `SPEC_SCHEMA`:
   noTestsReason: string | null; // set only when every test that could be written would test implementation, not promised behaviour
 ```
 
+Built (#333): these proposed fields, and decision `no-work`, are in `SPEC_WRITER_SCHEMA` (`src/roles/spec-writer/reply.ts`), which spreads `SPEC_SCHEMA`'s fields, with `noTestsReason` typed `["string", "null"]`. The reader `specReadingOf(output, depth)` checks a reply with zod. `SPEC_SCHEMA` itself stays as it is for `workflow.js`'s stage.
+
 For review:
 - `questions` and `subIssues` are required even when unused, so a `ready` reply sends empty arrays.
 - A split must have 2 to 5 parts, but the schema allows 0 to 5, and the stage enforces the minimum.
@@ -255,7 +257,11 @@ These requirements move here from triage (`start-pr`) and the implementor (`open
 
 ## Test interfaces
 
-- **Machine (proposed):** `TABLE` and `transition` from `src/roles/spec-writer/machine.ts`, called directly. Each test gives a state and a result and asserts the next state, the effect and `data`. This replaces most step-machine tests below, which test today's code.
+- **Machine:** built (#333), unregistered until #334, so `--stage spec` still runs today's sweep stage. `TABLE`, `LIMITS` (`specAttempts: 2`), `transition` and `specWriterMachine` come from `src/roles/spec-writer/machine.ts`, `locate` from `locate.ts`, `specSession` (the session effect and its task) from `task.ts`, and `specReadingOf` (the reply reader) from `reply.ts`, all called directly. Each test gives a state and a result and asserts the next state, the effect and `data`. This replaces most step-machine tests below, which test today's code.
+  - Results: ops answer only `ok`, and the session answers `replied` or `failed`. States with more than one outcome (`claim`, `check-reply`, `check-commits`, `confirm-no-work`, `reset`, `publish-spec`) are checks that name their result, because an edge's next state is fixed.
+  - End states: `released` and `split-opened` (released), `asked` (saved at `triage`), `no-work` (stopped, code `no-work`), `pr-opened` (saved at `implement`), `wiki-only` (saved at `review`), `failed-twice` (stopped with `the spec writer failed twice`) and `split-refused` (stopped with the split's reason).
+  - `locate` reads back `startSha`, `startWikiSha` and `attempts` from the checkpoints. A spec already published with `specTestsSha` saved starts at `open-pr`, or at `close-old-pr` when wiki-only; every other start begins at `claim` and runs the session again.
+  - The effects' implementations, `interfaceGaps` in `check-reply`, and the `no-work` stop's `STOPS` entry are #334's.
 - **Step machine (today):** `next` from `stages/spec.ts` with `workflow-build-test-kit.mjs` (`buildState`, `SPEC_REPLY`, `SPEC_END`, `afterSession`, `afterReply`). Assert the launch (task, schema, agent, tools), `state.st` (`stage`, `spec`, `specFile`, `files`, `interfaces`), the comments and the stop.
 - **Pure module:** the interface coverage check, a function from the reply's `spec` and `interfaces` to the Behaviour items left uncovered, called directly. Built (#331): `interfaceGaps(spec, interfaces)` in `src/roles/spec-writer/coverage.ts` reads only each entry's `behaviours`, and returns the uncovered Behaviour items (the list items of the Behaviour section, nested ones included), normalised, in spec order, or `[]`. An entry covers an item when one of its `behaviours`, trimmed with each run of whitespace collapsed to one space, equals the item normalised the same way. With `interfaces` empty every item is uncovered; lifting that for `noTestsReason` is the caller's rule. The spec's sections are read by `specSection` in `src/spec-sections.ts`, which `src/spec-files.ts` shares.
 - **Built sweep:** `runWorkflow` with `args.through: "spec"` and an issue claimed at `spec`, scripting the spec session and the `ask`, `split` and `save-spec` replies. Read the outcome with `opsRequests`, `requestFor` and `releasedState`.
@@ -297,11 +303,11 @@ Rows marked `step machine` test today's stages. With `role-state-machines` they 
 | No PR otherwise (new) | machine | `needs-info`, `split` and `no-work` open no PR and delete a branch this stage created; a wiki-only spec closes an earlier PR and opens none | none yet |
 | PR fails (new) | machine | a failed `start-pr` stops the issue as a step failure | none yet |
 | Nothing at all (new) | machine | no tests, no wiki change and no code in `files` is a failed spec session | none yet |
-| Machine edges (new) | machine | each row of the table: the state, a result, the next state and effect | none yet |
+| Machine edges (new) | machine | each row of the table: the state, a result, the next state and effect | `roles-spec-writer-machine.test.mjs` (#333) |
 | Retry with the check's output (new) | machine | a failed check retries once with its output, then stops with `the spec writer failed twice` | none yet |
 | Questions and splits leave no code (new) | built sweep, ops CLI | `needs-info` and `split` reset the branch to `specStartSha` on the remote before `ask` or `split` | none yet |
 | Ready hands over the tests (new) | machine | `ready` saves `specTestsSha`, and the implementer's checkout is at or past it | none yet |
-| Role isolation (new) | lint or unit | the role's modules import nothing from the other roles' modules | none yet |
+| Role isolation (new) | lint or unit | the role's modules import nothing from the other roles' modules | `roles-spec-writer-machine.test.mjs` (#333) |
 | Kill anywhere (new) | `locate`, runner, fake `gh` | killed before and after each state and started again, the spec writer ends as an uninterrupted run: one `## Spec` comment, no duplicate sub-issues, and resets to the logged start heads | none yet |
 
 ## Open questions
