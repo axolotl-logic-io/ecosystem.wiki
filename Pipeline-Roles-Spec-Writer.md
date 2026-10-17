@@ -5,8 +5,7 @@ Draft from `integration` c1797bd (2026-10-16). It describes today's code, plus t
 ## Purpose
 
 The spec writer turns an issue that triage took into exactly what to build. It reads the practices, the wiki, the code and, if needed, the web. Then it hands the implementor one of three things: questions for the issue's author; a split into sub-issues; or a spec with everything needed to build it. A spec comes with:
-- the list of files the change touches;
-- the interfaces the tests will drive;
+- the interfaces the tests will drive, whose `new` entries' `where`s, the entry-point stubs, are the only paths it lists: a spec names no other files the change touches (Axlog, 2026-10-17, #388, #391);
 - proposed (`spec-writes-failing-tests`): commits on the issue's branch that stub each entrypoint that doesn't exist yet, and failing tests for every Behaviour item.
 
 The implementor makes those tests pass. The spec writer edits only tests and stubs, never the behaviour itself.
@@ -18,7 +17,7 @@ Proposed (`spec-writer-opens-pr`): the spec writer's lifecycle also creates the 
 - **Stage:** `spec` (`src/workflow/stages/spec.ts`, `spec-task.ts`, `spec-split.ts`, and the spec half of `build-replies.ts`).
 - **Ops:** `ask`, `split`, `save-spec` (`src/ops/ask.ts`, `split.ts`, `save-spec.ts`). Proposed (`spec-writer-opens-pr`): also `start-pr`, from triage, and `close-pr`, from the implementor (`src/ops/pr.ts`).
 - **Session:** spec writer, agent `issue-pipeline-specifier`, Opus, replies with `SPEC_SCHEMA` in the sweep and `SPEC_WRITER_SCHEMA` on the role runner. Built (#334): its tools are `read`, `grep`, `find`, `ls`, `edit`, `write`, `bash`, `web_search`, `fetch_content`, `get_search_content` and `codemode`, and the job adds `pipeline_commit`. Its env holds no gh token. Since #335 it is held to `contextLimits`, as the writers' sessions are, and `job.json` records its context budget (`roleBudgets.spec`, 300000 by default, which must be above `contextLimits.hard`).
-- **Job role:** `writer` (#334), so a spec job runs `exit-push` as it exits, though the session holds no token (`pipeline-commit`). The orchestrator still schedules `spec` as a reader, because a spec-stage issue has no `files` to order writers by.
+- **Job role:** `writer` (#334), so a spec job runs `exit-push` as it exits, though the session holds no token (`pipeline-commit`). The orchestrator still schedules `spec` as a reader, because a spec-stage issue has no stubs yet to order writers by.
 - **Proposed (`spec-writes-failing-tests`):**
   - verify's `fails-before-fix` check moves here, as a check of the spec writer's tests (see Lifecycle);
   - (`spec-writes-wiki`) it has wiki `write` access, and commits the spec's Wiki updates itself.
@@ -33,13 +32,21 @@ From `src/workflow/schemas.ts`. Every object is closed (`additionalProperties: f
   decision: "ready" | "needs-info" | "split"; // proposed: | "no-work"
   spec: string;        // the spec, ending with "<!-- end of spec -->"
   questions: string[]; // at most 5; asked when decision is "needs-info"
-  files: string[];     // repo paths or globs the change will touch; saved as st.files
   subIssues: Array<{   // at most 5; used when decision is "split"
     title: string;
-    body: string;      // the part's slice of the spec and its acceptance criteria
+    body: string;      // the part's slice of the spec and its acceptance criteria, sent as written
     after: number[];   // 0-based indexes of earlier parts that must merge first
-    files: string[];   // the part's files; the stage adds a "Files:" line to body
   }>;
+}
+```
+
+Since #391 neither the reply nor a split part has `files` (#388's decision: issues and specs name only entry-point stubs). Before, `files` listed the repo paths or globs the change would touch, was saved as `st.files`, and each part's `files` became a `Files:` line at the end of its body.
+
+Built (#391), added to `SPEC_WRITER_SCHEMA` only:
+
+```ts
+{
+  wikiOnly: boolean; // true only when the wiki pages it changed are the whole change, with noTestsReason set; a reply without it reads as false
 }
 ```
 
@@ -86,18 +93,18 @@ Entry: stage `spec`. `data`: `attempts` (sessions run, at most 2), `continuation
 | `session` | session | the spec writer, with `checkOutput` when retrying, and the committed files to continue from (Locate); it commits through `pipeline_commit` as it goes and replies with `SPEC_WRITER_SCHEMA`. Held to `contextLimits` (#335): past `soft` the job steers it once to commit the tests, stubs and spec draft it has and write the handoff; past `hard` the job stops it, writes the handoff (`stop-handoff.ts`), and its reply is a `handoff` | reply → `check-reply`; failed → `retry` |
 | `check-reply` | script | the end marker, the required sections, interface coverage | `ready` → `check-commits`; `no-work` → `confirm-no-work`; `needs-info` or `split` → `reset`; bad → `retry`; `handoff` → `resume`, adding 1 to `continuations` and none to `attempts`, while `continuations` < `maxContinuations`; else end `stopped(too-large)` (`out-of-room`) |
 | `resume` | script | `spec-commits`: lists what the stage committed since the start heads again (#335) | ok → `session`, a continuation whose task begins with the handoff lead |
-| `check-commits` | script | `spec-tests-check` (below) | pass, with code to build → `publish-spec`; pass, with only wiki pages in `files` and no failing tests → `publish-spec` (wiki-only); fail → `retry` |
+| `check-commits` | script | `spec-tests-check` (below) | pass, with code to build → `publish-spec`; pass, from a `wikiOnly` reply with `noTestsReason` set → `publish-spec` (wiki-only); fail → `retry` |
 | `confirm-no-work` | script | runs the spec writer's tests, if any, at the head, which is the base plus those tests | pass → `reset`; fail → `retry` |
 | `retry` | script | records the failure in `checkOutput` | `attempts` < 2 → `session`; else end `stopped(the spec writer failed twice)` |
 | `reset` | script | resets the branch to `startSha` and the wiki branch to `startWikiSha`, and pushes both (`--force-with-lease`). A branch this stage created (`startSha` null) is deleted on GitHub instead. Deletes the handoff file (#335) | `needs-info` → `ask`; `split` → `split`; `no-work` → `stop-no-work` |
 | `ask` | script | `ask` | ok → end `saved(triage)`, with `agent:needs-info` and the spec so far |
 | `split` | script | `split` | ok → end `released`, with `agent:split` on the parent |
 | `stop-no-work` | script | posts the evidence | ok → end `stopped(no-work)`, label `agent:stopped-no-work` |
-| `publish-spec` | script | `save-spec` when the spec is too long for the state; posts the `## Spec` comment; then removes the spec draft from the branch in one pushed commit and deletes the handoff file, so the implementer doesn't take it for its own (#335) | ok, with code in `files` → `open-pr`; ok, wiki-only → `close-old-pr` |
+| `publish-spec` | script | `save-spec` when the spec is too long for the state; posts the `## Spec` comment; then removes the spec draft from the branch in one pushed commit and deletes the handoff file, so the implementer doesn't take it for its own (#335) | ok, not wiki-only → `open-pr`; ok, wiki-only → `close-old-pr` |
 | `open-pr` | script | `start-pr`: finds the branch's PR, or opens a draft PR with the derived title and body (Branch and PR, below); updates the body of one it finds | ok → end `saved(implement)` |
 | `close-old-pr` | script | closes a PR left open by an earlier spec of this issue, with its signed comment; nothing when there is none | ok → end `saved(review)` on the wiki-only path, with no PR |
 
-Ends save these hand-off fields: `spec` or `specFile`, `files`, `interfaces`, `specTestsSha`, `noTestsReason`, `specWritesTests` (true), and from `open-pr` `pr`, `headSha` and `implemented: false` (#334).
+Ends save these hand-off fields: `spec` or `specFile`, `interfaces`, `wikiOnly`, `specTestsSha`, `noTestsReason`, `specWritesTests` (true), and from `open-pr` `pr`, `headSha` and `implemented: false` (#334). Since #391 they save no `files`. Locate reads the saved `wikiOnly`; a state saved before #391, with `files` and no `wikiOnly`, keeps the old reading: wiki-only when `noTestsReason` is set and every entry of `files` is under the wiki's folder.
 
 **From the finalizer (proposed: `merge-only-when-ready`, `finalizer-role`).** The finalizer sends an issue back to `spec` with a `finalizeNote` in two cases:
 - **No PR:** locate finds the spec published and its tests committed, so the job goes straight to `open-pr`, which opens the draft, and saves at `implement`. The implementor's no-work checks then carry it on.
@@ -112,16 +119,15 @@ Ends save these hand-off fields: `spec` or `specFile`, `files`, `interfaces`, `s
 Checkpoints: `startSha`, `startWikiSha`, `attempts`, `continuations` (#335). A crash restart keeps them all, so it neither moves the reset target nor resets a limit. A restart after a lifted stop keeps only the start heads, the reset targets, and clears `attempts` and `continuations`, as it resets every limit (#392): before, it kept `attempts`, so a spec stopped by `failed-twice` stopped again on its lift before any session ran.
 
 **`spec-tests-check`**, run in `check-commits`, passes when:
-- the files changed since the base are only test files (`testPathGlobs`), the stub files of `new` interfaces, and the wiki. The spec draft, `.issue-pipeline/spec-draft.md`, doesn't count, and needn't be in `files`: `publish-spec` removes it, so it never merges (#335);
+- the files changed since the base are only test files (`testPathGlobs`), the stub files of `new` interfaces, and the wiki; any other changed file fails `not-allowed`. The spec draft, `.issue-pipeline/spec-draft.md`, doesn't count: `publish-spec` removes it, so it never merges (#335). Nothing has to list them: since #391 the reply has no `files`, and the `not-in-files` rule (#385) is gone;
 - `wiki-check` passes when the wiki changed;
-- each changed file is in `files`, where a changed wiki page counts as `<wiki dir>/<page>.md` (the config's wiki `dir`, default `wiki/`, so `wiki/Home.md`), with or without its `.md`, so `wiki/Home` matches too (#385). The task asks for the `.md` form;
 - each `new` interface's `where` file exists and names it;
 - `lint` and `typecheck` pass;
 - at least one test file changed, even with no new interfaces, unless `noTestsReason` is set. With it set, no test file and no stub changed, and the test-command checks are skipped;
 - the test command fails;
 - the test command passes with the spec writer's test files put back as they were at the base, so the failures come from the new tests and the stubs broke nothing.
 
-A `ready` reply with no tests, no wiki change and no code file in `files` fails the check: there's nothing to build.
+A `wikiOnly` reply that changed no test and no wiki page fails the check with `nothing-to-build`: there's nothing to build (#391). A `noTestsReason` reply that isn't wiki-only passes with nothing committed: it is a code change the implementer makes.
 
 ## Inputs
 
@@ -133,7 +139,7 @@ A `ready` reply with no tests, no wiki change and no code file in `files` fails 
 
 ## Outputs
 
-- **Ready:** the state at `implement` with `spec` (at most 12,000 characters), `specFile` when the spec was longer, `files`, and (proposed) `interfaces`. A signed `## Spec` comment on the issue.
+- **Ready:** the state at `implement` with `spec` (at most 12,000 characters), `specFile` when the spec was longer, and `interfaces`; no `files` since #391. A signed `## Spec` comment on the issue.
 - **Ready, proposed (`spec-writes-failing-tests`, `spec-writes-wiki`):**
   - the issue's branch on GitHub holds the stubs and failing tests;
   - the wiki's `agent/issue-N` holds the spec's Wiki updates;
@@ -185,20 +191,20 @@ A `ready` reply with no tests, no wiki change and no code file in `files` fails 
 - It changes only test files and stub files. It writes no behaviour, refactors nothing, and touches no other file. The commit check enforces this.
 - It commits only through `pipeline_commit`, which pushes to the issue's branch and the wiki's `agent/issue-N`. It commits its tests, stubs and spec draft as it goes, not only at the end (#335), so a restart or a continuation finds them (Locate). The draft lives at `.issue-pipeline/spec-draft.md` on the issue's branch; the spec itself stays a comment and never becomes the issue description. The draft is on the code branch rather than a wiki page because a wiki draft page would fail `wiki-check`'s unlinked-page rule and be published with the wiki. Once the `## Spec` comment is posted, `publish-spec` removes it in one commit, and the squash merge drops a file added and then removed.
 - The implementor gets the tests and stubs as commits on the branch it checks out, along with the spec.
-- A restart past spec checks that every test and stub file the spec documents, in its Tests section and Files list, is on the branch (Axlog, 2026-10-16). Wiki pages, under the wiki folder, aren't checked, since the code checkout never holds them (#334). Those files are the spec writer's responsibility, so a missing one stops the issue with `agent:stopped-spec-files`. It isn't handed to the implementor, and the issue isn't specified again. The stop applies only to a spec whose writer wrote them: the saved state marks it `specWritesTests`, which this spec writer (#305) sets. Today's spec stage writes no tests and sets it false. For its specs, a restart lists the missing files in the issue's log and gives them to the implementor as unfinished work.
+- A restart past spec checks that every test and stub file the spec documents, in its Tests section and as the `where` of a `new` interface, is on the branch (Axlog, 2026-10-16; the interfaces in place of the Files list since #391, whose `files` an older state may still hold and the check ignores). A restart carries `interfaces` over in place of `files`, so the check has them. Wiki pages, under the wiki folder, aren't checked, since the code checkout never holds them (#334). Those files are the spec writer's responsibility, so a missing one stops the issue with `agent:stopped-spec-files`. It isn't handed to the implementor, and the issue isn't specified again. The stop applies only to a spec whose writer wrote them: the saved state marks it `specWritesTests`, which this spec writer (#305) sets. Today's spec stage writes no tests and sets it false. For its specs, a restart lists the missing files in the issue's log and gives them to the implementor as unfinished work.
 
 ### Branch and PR (`spec-writer-opens-pr`, built #334 for stage jobs)
 
 These requirements move here from triage (`start-pr`) and the implementor (`open-pr`).
 - The spec writer's lifecycle creates `agent/issue-N`, from the base or, for a stacked issue, from the prerequisite's branch. Its first pushed commit puts it on GitHub.
-- On `ready` with code in `files`, the script opens a draft PR for the branch, or finds the one already open. It opens none for `needs-info`, `split` or `no-work`, and deletes a branch it created for them.
+- On `ready` unless the reply is wiki-only, the script opens a draft PR for the branch, or finds the one already open. It opens none for `needs-info`, `split` or `no-work`, and deletes a branch it created for them.
 - The PR's text is derived by script, not written by a model:
   - title: "<issue title> (#N)". The "(#N)" puts the issue number in the squash commit;
   - body: "Closes #N", then the spec's Behaviour section, then a link to the issue (`https://github.com/<repo>/issues/<N>`), labelled as the `## Spec` comment, because the `post` op returns no comment id (#334, `prBodyOf` in `src/roles/spec-writer/pr.ts`). "Closes #N" puts the PR under the issue's Development section and closes the issue on merge into the default branch.
   - The title stays `start-pr`'s, which reads the issue.
 
   A later spec of the same issue updates the body in place.
-- An empty commit "Start work on #N" is added only when the branch has no commit past its base, as when `noTestsReason` is set and only code files are listed.
+- An empty commit "Start work on #N" is added only when the branch has no commit past its base, as when `noTestsReason` is set and the spec writer committed nothing.
 - The PR stays a draft through implement, review and checks. The finalizer marks it ready before merging, as the merger does today.
 - A wiki-only spec opens no PR. A PR an earlier spec of the issue opened is closed with a signed comment naming the wiki branch, and the issue goes to `review` on the wiki-only path. `close-pr` on a PR that isn't open posts nothing (#334).
 - A failed `start-pr` stops the issue as a step failure, since every later stage needs the PR.
@@ -219,10 +225,10 @@ These requirements move here from triage (`start-pr`) and the implementor (`open
   - stops with `agent:stopped-no-work`, which leaves the issue open for a person to close or reopen with more detail.
 - **Nothing to implement:** after a `ready` spec, the implementor has no work when both:
   - no failing tests (`noTestsReason` set);
-  - every entry in `files` is a wiki page the spec writer already committed.
+  - the reply says `wikiOnly`: the wiki pages the spec writer already committed are the whole change (#391). Before #391 the script read this from `files`, every entry a wiki page.
 
   The script checks this, and the issue goes straight to the wiki-only path, with no PR, and the state is saved at `review`. No implementor job starts.
-- **Nothing at all:** a `ready` reply with no tests, no wiki change and no code file in `files` counts as a failed spec session: there's nothing to build and nothing to say `no-work` about.
+- **Nothing at all:** a `wikiOnly` reply with no tests and no wiki change counts as a failed spec session (`nothing-to-build`): there's nothing to build and nothing to say `no-work` about.
 
 ### End marker and failures
 
@@ -232,7 +238,7 @@ These requirements move here from triage (`start-pr`) and the implementor (`open
 
 ### Ready
 
-- `ready` saves the spec, posts it as a signed `## Spec` comment, records `files` (and, proposed, `interfaces` and `specTestsSha`), and moves the issue to `implement`. Proposed: it runs only after the commit check passes.
+- `ready` saves the spec, posts it as a signed `## Spec` comment, records `interfaces` (and, proposed, `specTestsSha`), and no `files` (#391), and moves the issue to `implement`. Proposed: it runs only after the commit check passes.
 - A spec longer than 12,000 characters (`SPEC_LIMIT`) is written whole to `spec.md` in the run dir through `save-spec` first, and `specFile` records its path. A failed `save-spec` stops the issue with `could not save the full spec`.
 - When `specFile` is set, every later prompt (implementer, reviewers, fixer, re-reviewers, acceptance) names `spec.md` and tells the session to read the whole spec there, instead of giving the clipped copy. `specText` in `src/workflow/prompts.ts` alone decides how a prompt shows the spec. Prompts don't point at the posted `## Spec` comment, because sessions get no gh token and `issue.md` is written before the comment exists.
 
@@ -245,7 +251,7 @@ These requirements move here from triage (`start-pr`) and the implementor (`open
 ### Split
 
 - `split` is offered only at depth 0. When `splitSuggested` is set, the task opens with triage's reason and asks for a split unless the spec shows the change fits one session.
-- Each part is a complete, independently testable change. It has a title, a body with its slice of the spec and its own acceptance criteria, `files`, and `after` (0-based indexes of earlier parts that must merge first). The stage ends each body with a `Files:` line and calls `split`. `split` writes the `After #a merges.` line, opens the sub-issues, and labels the parent `agent:split`.
+- Each part is a complete, independently testable change. It has a title, a body with its slice of the spec and its own acceptance criteria, naming entry points only where the part has stubs, and `after` (0-based indexes of earlier parts that must merge first). The stage sends each body as written, with no `Files:` line (#391), and calls `split`. `split` writes the `After #a merges.` line, opens the sub-issues, and labels the parent `agent:split`.
 - Parts are cut along file boundaries, because parts with no order run in parallel and each merge makes the rest rebase. Parts that must edit the same file are ordered with `after`, so they run in turn. Fewer parts are preferred to many that share files.
 - A split posts no `## Spec` comment and keeps no spec. The parent closes when all its sub-issues have closed.
 - A split with fewer than 2 parts stops the issue with `the spec writer's split had fewer than 2 parts`. A split of a sub-issue stops it with `a sub-issue can't split again`. A failed `split` op aborts the sweep.
@@ -254,9 +260,9 @@ These requirements move here from triage (`start-pr`) and the implementor (`open
 
 - Every requirement above has a test at one of the interfaces below, and `mise //apps/issue-pipeline:check` passes.
 - The role's stage, ops and reply readers live in modules the other roles don't import, apart from the shared parts the index lists.
-- An issue run with `through: "spec"` from `spec` ends at `implement` with a posted spec, `files` and `interfaces` set, or at `agent:needs-info`, `agent:split` or a stop. It launches no implementor session.
+- An issue run with `through: "spec"` from `spec` ends at `implement` with a posted spec and `interfaces` set, or at `agent:needs-info`, `agent:split` or a stop. It launches no implementor session.
 - Proposed: at `implement`, the branch at `specTestsSha` builds, lints and type-checks. Its new tests fail and every other test passes.
-- A spec the implementor builds from always has the end marker stripped, its full text reachable (`spec` or `specFile`), `files` set, and every Behaviour item tied to a listed interface.
+- A spec the implementor builds from always has the end marker stripped, its full text reachable (`spec` or `specFile`), and every Behaviour item tied to a listed interface.
 - The wiki's `spec-step` and `spec-reads-practices` sections describe the role as built, including the Test interfaces section.
 
 ## Test interfaces
@@ -266,13 +272,13 @@ These requirements move here from triage (`start-pr`) and the implementor (`open
   - End states: `released` and `split-opened` (released), `asked` (saved at `triage`), `no-work` (stopped, code `no-work`), `pr-opened` (saved at `implement`), `wiki-only` (saved at `review`), `failed-twice` (stopped with `the spec writer failed twice`) and `split-refused` (stopped with the split's reason).
   - `locate` reads back `startSha`, `startWikiSha`, `attempts` and `continuations` from the checkpoints, a missing count as 0. A spec already published with `specTestsSha` saved starts at `open-pr`, or at `close-old-pr` when wiki-only; every other start begins at `claim` and runs the session again.
   - Built (#334): the effects' implementations (`specWriterChecks`), `interfaceGaps` in `check-reply`, and the `open-pr` payload `{number, body}` with its `prOpened` edge, which saves `pr`, `headSha` and `implemented: false`.
-- **Step machine (today):** `next` from `stages/spec.ts` with `workflow-build-test-kit.mjs` (`buildState`, `SPEC_REPLY`, `SPEC_END`, `afterSession`, `afterReply`). Assert the launch (task, schema, agent, tools), `state.st` (`stage`, `spec`, `specFile`, `files`, `interfaces`), the comments and the stop.
+- **Step machine (today):** `next` from `stages/spec.ts` with `workflow-build-test-kit.mjs` (`buildState`, `SPEC_REPLY`, `SPEC_END`, `afterSession`, `afterReply`). Assert the launch (task, schema, agent, tools), `state.st` (`stage`, `spec`, `specFile`, `interfaces`, and no `files`), the comments and the stop.
 - **Pure module:** the interface coverage check, a function from the reply's `spec` and `interfaces` to the Behaviour items left uncovered, called directly. Built (#331): `interfaceGaps(spec, interfaces)` in `src/roles/spec-writer/coverage.ts` reads only each entry's `behaviours`, and returns the uncovered Behaviour items (the list items of the Behaviour section, nested ones included), normalised, in spec order, or `[]`. An entry covers an item when one of its `behaviours`, trimmed with each run of whitespace collapsed to one space, equals the item normalised the same way. With `interfaces` empty every item is uncovered; lifting that for `noTestsReason` is the caller's rule. The spec's sections are read by `specSection` in `src/spec-sections.ts`, which `src/spec-files.ts` shares.
 - **Built sweep:** `runWorkflow` with `args.through: "spec"` and an issue claimed at `spec`, scripting the spec session and the `ask`, `split` and `save-spec` replies. Read the outcome with `opsRequests`, `requestFor` and `releasedState`.
 - **Ops CLI:** `runOps` for `ask`, `split` and `save-spec` against `ops-test-kit.mjs` and the fake `gh`. Assert labels, comments and sub-issues with `effectsOf`.
 - **Stage job:** `runJob` with `--stage spec` for the writer boundary: no gh token in pi's env, and `pipeline_commit` with its commit scope present (built #334, `job-boundary.test.mjs`).
 - **Role on the runner:** built (#334). `specWriter(setup)` in `test/spec-writer-git-test-kit.mjs` runs the registered role with its real checks in a real job checkout, on bare code and wiki origins, with a mock session that commits and pushes its files; the ops are the fakes of `spec-writer-run-test-kit.mjs` over the fake `gh`. `roles-spec-writer-kill.test.mjs` kills the machine before and after every call, with check fakes.
-- **Commit check:** `specTestsCheck(change, settings)`, a function from the spec head, the base, `files`, `interfaces` and the config's `testPathGlobs` and `commands` to pass or a reason. It is tested like `fails-before-fix`, with `verify-test-kit.mjs` against a real repo. Built (#331): `src/roles/spec-writer/check.ts` returns `{pass: true, wikiOnly} | {pass: false, rule, reason}`, where `rule` names the first rule broken, in the order `not-allowed`, `not-in-files`, `stub-missing`, `no-tests` or `tests-with-reason`, `nothing-to-build`, `lint`, `typecheck`, `wiki`, `tests-pass` and `reverted-fails`, and `reason` names the file or page, or the command's log and its output's tail. The caller checks the worktree out at the spec head and sets it up first. The reverted run shares verify's `revertedTest` (`src/ops/fails-before-fix.ts`), in a temp worktree labelled `spec-tests-reverted`. `check-commits` runs it at the job checkout's head (#334), from `startSha`, or the prerequisite's branch for a new stacked branch, or the base.
+- **Commit check:** `specTestsCheck(change, settings)`, a function from the spec head, the base, `interfaces`, `noTestsReason`, the reply's `wikiOnly` and the config's `testPathGlobs` and `commands` to pass or a reason. It is tested like `fails-before-fix`, with `verify-test-kit.mjs` against a real repo. Built (#331): `src/roles/spec-writer/check.ts` returns `{pass: true, wikiOnly} | {pass: false, rule, reason}`, where `rule` names the first rule broken, in the order `not-allowed`, `stub-missing`, `no-tests` or `tests-with-reason`, `nothing-to-build`, `lint`, `typecheck`, `wiki`, `tests-pass` and `reverted-fails`, and `reason` names the file or page, or the command's log and its output's tail. The caller checks the worktree out at the spec head and sets it up first. The reverted run shares verify's `revertedTest` (`src/ops/fails-before-fix.ts`), in a temp worktree labelled `spec-tests-reverted`. Since #391 the change has no `files` and the `not-in-files` rule is gone; a pass's `wikiOnly` is the reply's, with `noTestsReason` set. `check-commits` runs it at the job checkout's head (#334), from `startSha`, or the prerequisite's branch for a new stacked branch, or the base.
 
 ## Test plan
 
@@ -282,10 +288,10 @@ Rows marked `step machine` test today's stages. With `role-state-machines` they 
 |---|---|---|---|
 | Spec sections and practices | step machine | the spec task names every section and every practices file | `workflow-stages-spec-next.test.mjs`, `practices.test.mjs` |
 | End marker | step machine | a reply without the marker retries once, then stops with `the spec writer failed twice`; a saved and posted spec has no marker | `workflow-stages-spec-retry-next.test.mjs` |
-| Ready | step machine | saves, posts the signed spec, records `files`, moves to implement | `workflow-stages-spec-next.test.mjs` |
+| Ready | step machine | saves, posts the signed spec, saves no `files`, moves to implement | `workflow-stages-spec-next.test.mjs` |
 | Long spec | built sweep, ops CLI | a spec over 12,000 characters sends `save-spec` before it saves state and sets `specFile`; `save-spec` writes `spec.md` | `workflow-stages-spec-next.test.mjs`, `ops-issue-ops.test.mjs` |
 | Needs info | step machine | `needs-info` sends `ask` and returns the issue to `triage`; without questions it reads as `ready`; a failed `ask` aborts | `workflow-stages-spec-next.test.mjs` |
-| Split rules | step machine, ops CLI | 2 to 5 parts open sub-issues with `Files:` and `After #a merges.`; 1 part stops; depth 1 stops; a suggested split opens the task with triage's reason | `workflow-stages-spec-split-next.test.mjs`, `ops-split.test.mjs` |
+| Split rules | step machine, ops CLI | 2 to 5 parts open sub-issues with their bodies as written, no `Files:` line, and `After #a merges.`; 1 part stops; depth 1 stops; a suggested split opens the task with triage's reason | `workflow-stages-spec-split-next.test.mjs`, `ops-split.test.mjs` |
 | Through spec | built sweep | `through: "spec"` launches no writer session and releases the issue at `implement` | `workflow-stages-through.test.mjs` |
 | Test interfaces section (new) | machine | the spec task asks for the Test interfaces section and the `interfaces` field, and says tests name the interface they drive | none yet |
 | Interfaces saved (new) | machine | a `ready` reply's `interfaces` are saved in state and reach the implementer's task | none yet |
@@ -297,17 +303,17 @@ Rows marked `step machine` test today's stages. With `role-state-machines` they 
 | Reason reaches review (new) | machine | `noTestsReason` is saved in state and appears in the tests lens's and acceptance's tasks | none yet |
 | Only tests and stubs (new) | commit check | a change to a non-test file that isn't a `new` interface's stub fails the check, naming the file | none yet |
 | Failures come from the new tests (new) | commit check | tests that pass at the spec head fail the check; a suite that still fails with the new test files put back fails it too | none yet |
-| Files cover the commits (new) | commit check | a changed file outside `files` fails the check | none yet |
+| Only allowed files change | commit check | a changed file that is no test, stub or wiki page fails `not-allowed`; a wiki edit passes with nothing listing it (#391) | `spec-tests-check.test.mjs` |
 | Broken stubs (new) | commit check | a stub that doesn't type-check fails the check through `typecheck` | none yet |
 | Wiki updates committed (new) | integration, bare remotes | a `ready` spec's wiki edits are on the wiki's `agent/issue-N`; `needs-info`, `split` and `no-work` reset it to `startWikiSha` | `roles-spec-writer.test.mjs` (#334) |
 | Wiki check in the spec check (new) | commit check | a changed wiki page with a broken link fails the check | none yet |
 | No work: already holds (new) | machine, ops CLI | `no-work` resets both branches and stops with `agent:stopped-no-work`; its tests must pass on the base, or it is a failed session | `roles-spec-writer.test.mjs` (#334) |
-| No work: nothing to implement (new) | machine | no failing tests and only wiki pages in `files` opens no PR and saves at `review`, starting no implementor | none yet |
+| No work: nothing to implement (new) | machine | a `wikiOnly` reply with `noTestsReason` opens no PR and saves at `review`, starting no implementor; a `noTestsReason` reply that isn't wiki-only opens a PR, wiki edit or not (#391) | `roles-spec-writer-wiki-only.test.mjs` |
 | Branch created (new) | machine, bare remotes | an issue with no branch gets `agent/issue-N` from the base, or from the prerequisite's branch when stacked; the first commit puts it on the remote | `roles-spec-writer.test.mjs` (#334) |
 | Draft PR on ready (new) | machine, ops CLI | `ready` with code opens one draft PR titled "<issue title> (#N)" whose body starts "Closes #N" and holds the Behaviour section; a second run finds it and updates the body | `roles-spec-writer.test.mjs` (#334); `pr-ops.test.mjs` covers `start-pr`; `pr-ops-start-pr.test.mjs` covers the body update (#332) |
 | No PR otherwise (new) | machine | `needs-info`, `split` and `no-work` open no PR and delete a branch this stage created; a wiki-only spec closes an earlier PR and opens none | `roles-spec-writer.test.mjs` (#334) |
 | PR fails (new) | machine | a failed `start-pr` stops the issue as a step failure | `roles-spec-writer.test.mjs` (#334) |
-| Nothing at all (new) | machine | no tests, no wiki change and no code in `files` is a failed spec session | none yet |
+| Nothing at all (new) | machine | a `wikiOnly` reply with no tests and no wiki change fails `nothing-to-build`, a failed spec session | `spec-tests-check.test.mjs`, `roles-spec-writer-wiki-only.test.mjs` |
 | Machine edges (new) | machine | each row of the table: the state, a result, the next state and effect | `roles-spec-writer-machine.test.mjs` (#333) |
 | Retry with the check's output (new) | machine | a failed check retries once with its output, then stops with `the spec writer failed twice` | `roles-spec-writer.test.mjs` (#334) |
 | Questions and splits leave no code (new) | built sweep, ops CLI | `needs-info` and `split` reset the branch to `startSha` on the remote before `ask` or `split` | `roles-spec-writer.test.mjs` (#334) |
@@ -318,7 +324,7 @@ Rows marked `step machine` test today's stages. With `role-state-machines` they 
 
 ## Open questions
 
-- **A deterministic floor for `noTestsReason`:** should the script refuse `noTestsReason` when the change's `files` include code outside `nonCodePathGlobs`? That would leave the model's judgement only for code changes, and settle docs-only changes by script.
+- **A deterministic floor for `noTestsReason`:** should the script refuse `noTestsReason` when the change includes code outside `nonCodePathGlobs`? Since #391 the reply lists no files, so the script would need another signal of what the change touches. That would leave the model's judgement only for code changes, and settle docs-only changes by script.
 - **Changed interfaces:** a `changed` interface's new call shape may not type-check against today's code, so a test written to it fails typecheck rather than an assertion. Should the spec writer change its signature with a stub body, breaking existing callers until the implementor fixes them? Or should it write tests only against the current shape, leaving the new shape to the spec text?
 - **No-work outcome:** should `no-work` close the issue as completed with the evidence, rather than stop it for a person (proposed: stop, since closing ends the conversation)? Should tests that show the behaviour already holds be kept as a test-only PR?
 - **Wrong tests:** if the implementor finds a spec test wrong, it can't change it. Proposed: it returns `blocked` naming the test, and the issue goes back to `spec`, counted, with the reason. The same applies to a blocking finding from the tests lens (see [Reviewer](Pipeline-Roles-Reviewer)).
