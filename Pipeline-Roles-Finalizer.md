@@ -254,6 +254,7 @@ The finalizer keeps this order. Weighing re-check cost, such as merging the issu
 | Close parent | ops CLI, step machine | closes when all sub-issues closed; names open ones | `finish-ops.test.mjs`, `workflow-stages-finish-next.test.mjs` |
 | Cleanup | ops CLI | removes only what is safe | `cleanup-ops.test.mjs` |
 | Merger boundary | stage job | merger role, network, no model token | `job-roles.test.mjs`, `job-boundary.test.mjs` |
+| Merge as the finalizer role (#416) | runner, fake `gh`; stage job | gate, wiki steps and resolver, merge request, outcomes, wiki only, killed at any call, an old `merge` state, the merge queue from `--merge-queue` | `roles-finalizer.test.mjs`, `roles-finalizer-wiki.test.mjs`, `roles-finalizer-restart.test.mjs`, `job-role-finalizer.test.mjs` |
 | Role isolation (new) | lint or unit | the role's modules import nothing from the other roles' modules | none yet |
 | Kill anywhere (new) | `locate`, runner, fake `gh` | killed before and after each step and started again, the finalizer ends as an uninterrupted run: rebased and pushed once per base head, merged once, published once, closed once | none yet |
 
