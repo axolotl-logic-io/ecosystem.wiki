@@ -4,12 +4,12 @@ Draft from `integration` c1797bd (2026-10-16). It describes today's code; adjust
 
 ## Purpose
 
-Triage decides whether the pipeline takes an issue on, before anyone reads the code closely. It answers one of four ways: take it (`ready`), ask its author questions (`needs-info`), take it but suggest the spec writer cut it into parts (`split`), or turn it down (`reject`). On `ready` it opens the issue's draft PR and hands the spec writer short notes. It never edits code, never writes a spec and never opens sub-issues.
+Triage decides whether the pipeline takes an issue on, before anyone reads the code closely. It answers one of four ways: take it (`ready`), ask its author questions (`needs-info`), take it but suggest the spec writer cut it into parts (`split`), or turn it down (`reject`). On `ready` it hands the spec writer short notes. On the role runner it opens no branch or PR, since the spec writer opens them (#334); the sweep's triage still opens the issue's draft PR. It never edits code, never writes a spec and never opens sub-issues.
 
 ## Scope today
 
 - **Stage:** `triage`. The role lives in `src/roles/triage/`: `reply.ts` (the reply and its decision), `task.ts` (the task, comments, stop reasons and plan limit), `locate.ts` (where a run starts) and `script.ts` (its steps and end), registered in `src/roles/registry.ts` (#304). `src/workflow/stages/triage.ts` is a thin adapter over the same modules for workflow.js.
-- **Ops:** `ask` (`src/ops/ask.ts`) and `start-pr` (`src/ops/pr.ts`). Proposed (`spec-writer-opens-pr`): `start-pr` moves to the spec writer, and triage opens no branch or PR.
+- **Ops:** `ask` (`src/ops/ask.ts`). The sweep's triage also sends `start-pr` (`src/ops/pr.ts`); on the role runner `start-pr` has moved to the spec writer, and triage opens no branch or PR (`spec-writer-opens-pr`, #334).
 - **Session:** triage, agent `issue-pipeline-reader`, Opus, replies with `TRIAGE_SCHEMA`. It has read-only tools.
 - **Job role:** `reader`.
 
@@ -34,7 +34,7 @@ For review:
 
 ## Lifecycle (built, #304)
 
-Triage's own steps, in order. It is a linear script, not a state machine (`role-state-machines`), and runs on the shared runner (`src/roles/triage/script.ts`). Steps 1 to 3 and 7 are the job's (claim, checkout and `issue.md`, then the release through the end's save); the role's steps are `triage` (4 and 5), `announce` and `start-pr` (6), then the end, whose `after` op runs `ask` or `stop`. Only step 4 runs a model. Wiki access: `read`, in the job's `docs/`, at the issue's wiki branch, or at the wiki's base when that branch doesn't exist; code access: `read`, in `repo/` (#338). See [Shared](Pipeline-Roles-Shared) for how the wiki is provisioned.
+Triage's own steps, in order. It is a linear script, not a state machine (`role-state-machines`), and runs on the shared runner (`src/roles/triage/script.ts`). Steps 1 to 3 and 7 are the job's (claim, checkout and `issue.md`, then the release through the end's save); the role's steps are `triage` (4 and 5) and `announce` (6), then the end, whose `after` op runs `ask` or `stop`. Only step 4 runs a model. Wiki access: `read`, in the job's `docs/`, at the issue's wiki branch, or at the wiki's base when that branch doesn't exist; code access: `read`, in `repo/` (#338). See [Shared](Pipeline-Roles-Shared) for how the wiki is provisioned.
 
 1. **Claim** the issue (`claim`). A wrong stage, a stop label, or an author who isn't allowed releases it untouched.
 2. **Check out** the base read-only, or the prerequisite's branch when stacked, and the wiki at its base.
@@ -42,7 +42,7 @@ Triage's own steps, in order. It is a linear script, not a state machine (`role-
 4. **Session:** triage, read-only, replying with `TRIAGE_SCHEMA`.
 5. **Read the reply** (`src/roles/triage/reply.ts`, `decisionOf`). A depth-1 `split`, or `needs-info` with no questions, reads as `reject`.
 6. **Act:**
-   - `ready`: `announce` posts the taking comment, `start-pr` opens the draft PR (empty commit) when the issue has none, and the end saves the state at `spec` with the plan; proposed: the spec writer opens the PR;
+   - `ready`: `announce` posts the taking comment, and the end saves the state at `spec` with the plan, leaving `pr` as it was. It opens no PR: the spec writer does (#334). The sweep's triage still sends `start-pr`;
    - `needs-info`: the end releases the issue, and its `after` op runs `ask` on the saved state;
    - `split`: `announce` posts the taking comment, and the end saves the state at `spec` with `splitSuggested`;
    - `reject`: `announce` posts the reason, and the end's `after` op runs `stop`.
@@ -64,7 +64,7 @@ Triage's own steps, in order. It is a linear script, not a state machine (`role-
 
 ## Outputs
 
-- **Ready:** the state at `spec` with `plan` and a signed "Taking this issue" comment. `splitSuggested` cleared. Today also the draft PR (`pr`, `headSha`) from `start-pr`; proposed: none (`spec-writer-opens-pr`).
+- **Ready:** the state at `spec` with `plan` and a signed "Taking this issue" comment. `splitSuggested` cleared. On the role runner no draft PR (`spec-writer-opens-pr`, #334); the sweep's triage also saves the draft PR (`pr`, `headSha`) from `start-pr`.
 - **Split suggested:** the state at `spec` with `plan` and `splitSuggested` set to the reason, and a comment saying a spec follows that may split it.
 - **Needs info:** label `agent:needs-info` and a comment with up to 5 numbered questions. The issue leaves the pipeline until an allowed user answers.
 - **Reject:** a stop with `agent:stopped-triage-rejected` and the reason.
@@ -79,8 +79,8 @@ Triage's own steps, in order. It is a linear script, not a state machine (`role-
 - `ready`:
   - moves the issue to `spec`, keeps `plan` clipped to 4,000 characters, and clears `splitSuggested`;
   - posts a signed comment that it is taking the issue, with the reason;
-  - today, runs `start-pr` when the issue has no PR yet: an empty commit "Start work on #N" on `agent/issue-<n>`, and a draft PR titled "<issue title> (#N)" whose body starts with "Closes #N" and carries the plan. A failed `start-pr` is only logged, and `open-pr` creates the PR later.
-  - Proposed (`spec-writer-opens-pr`): triage creates no branch and opens no PR. The spec writer does both once it has a spec (see [Spec writer](Pipeline-Roles-Spec-Writer), Branch and PR).
+  - in the sweep, runs `start-pr` when the issue has no PR yet: an empty commit "Start work on #N" on `agent/issue-<n>`, and a draft PR titled "<issue title> (#N)" whose body starts with "Closes #N" and carries the plan. A failed `start-pr` is only logged, and `open-pr` creates the PR later.
+  - On the role runner (`spec-writer-opens-pr`, #334): triage creates no branch and opens no PR. The spec writer does both once it has a spec (see [Spec writer](Pipeline-Roles-Spec-Writer), Branch and PR).
 - `split` (depth 0) moves the issue to `spec` with the reason in `splitSuggested`, logs `triage: split-suggested - <reason>`, and opens no draft PR. Triage opens no sub-issues.
 - `needs-info` posts the questions through `ask`, labels `agent:needs-info`, and closes the issue's claims. With no questions it reads as `reject`. A failed `ask` aborts the sweep.
 - `reject` posts the reason and stops the issue with `agent:stopped-triage-rejected`.
@@ -101,7 +101,7 @@ Triage's own steps, in order. It is a linear script, not a state machine (`role-
 - Every requirement above has a test at one of the interfaces below, and `mise //apps/issue-pipeline:check` passes.
 - The role's stage, reply reader and prompt live in modules the other roles don't import, apart from the shared parts the index lists.
 - A triage run ends in exactly one of: the issue at `spec` with `plan` set, `agent:needs-info` with questions posted, or a stop with its label. It never launches a writer session or opens a sub-issue.
-- Proposed: an issue that leaves triage has no branch and no PR from triage (`spec-writer-opens-pr`).
+- An issue that leaves the role runner's triage has no branch and no PR from triage (`spec-writer-opens-pr`, #334).
 - The wiki's `triage` section describes the role as built, and `linked-draft-prs` names the spec writer as the role that opens the PR.
 
 ## Test interfaces
@@ -121,9 +121,9 @@ Triage's own steps, in order. It is a linear script, not a state machine (`role-
 | Sub-issue task | step machine | a depth-1 task forbids splitting | `workflow-stages-triage-next.test.mjs` |
 | Sub-issue split reads as reject | step machine, role runner, pure module | a depth-1 `split` reply stops with `triage-rejected` and the reject comment; `decisionOf` for every decision at depths 0 and 1 | `roles-triage.test.mjs`, `roles-triage-reply.test.mjs`, `workflow-stages-triage-next.test.mjs` |
 | Restart | step machine | the task names the handoff and branch (#283) | `workflow-stages-triage-next.test.mjs` |
-| Ready | step machine, built sweep | moves to spec, posts the taking comment, sends `start-pr` (proposed: sends none); plan clipped to 4,000; an issue with a PR gets none; a failed `start-pr` is only logged | `workflow-stages-triage-next.test.mjs`, `workflow-stages-triage.test.mjs` |
+| Ready | step machine, built sweep | moves to spec, posts the taking comment, sends `start-pr` in the sweep, none on the role runner (#334); plan clipped to 4,000; an issue with a PR gets none; a failed `start-pr` is only logged | `workflow-stages-triage-next.test.mjs`, `workflow-stages-triage.test.mjs` |
 | Draft PR (proposed: moves to the spec writer) | ops CLI | a new branch gets a draft with "(#N)", "Closes #N" and the plan; an existing PR is only labelled | `pr-ops.test.mjs` |
-| No PR from triage (new) | runner, fake `gh` | a `ready` triage creates no branch and opens no PR | none yet |
+| No PR from triage | runner, fake `gh` | a `ready` triage creates no branch and opens no PR | `roles-triage.test.mjs` (#334) |
 | Split suggested | step machine, built sweep | depth 0 moves to spec with `splitSuggested`, no draft PR and no sub-issues; a later ready clears it | `workflow-stages-triage-next.test.mjs`, `workflow-stages-triage.test.mjs` |
 | Needs info | step machine, ops CLI | questions are asked; none reads as reject; a failed `ask` aborts; `ask` numbers the questions, labels and closes claims | `workflow-stages-triage-next.test.mjs`, `ops-issue-ops.test.mjs` |
 | Reject | step machine, built sweep | the reason is posted, then the stop | `workflow-stages-triage-next.test.mjs`, `workflow-stages-triage.test.mjs` |

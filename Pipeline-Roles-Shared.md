@@ -144,7 +144,7 @@ The flag thresholds are in the config under `usageFlags`. They only label the re
 
 ### Wiki provisioning
 
-- Each role declares its wiki access per stage in its own spec. Built (#303): the access sits in one table, `STAGE_WIKI_ACCESS` in `src/job/roles.ts`, beside `STAGE_ROLES` and the rest of the job boundary, rather than in each role's module; spec, merge and publish are `write`, every other stage `read`. Until the spec writer commits the spec's wiki updates, a bridge (2026-10-17) keeps implement, fix and checks `write` too, so the implementer and fixer make those updates and commit them through `pipeline_commit`, and the CI fixer fixes the pages `wiki-check` fails, as they could before #303; the spec writer's runner integration (#300, part 5d) sets them back to `read`:
+- Each role declares its wiki access per stage in its own spec. Built (#303): the access sits in one table, `STAGE_WIKI_ACCESS` in `src/job/roles.ts`, beside `STAGE_ROLES` and the rest of the job boundary, rather than in each role's module; spec, merge and publish are `write`, every other stage `read`. From 2026-10-17 a bridge kept implement, fix and checks `write` too, until the spec writer committed the spec's wiki updates; #334 removed it, so only the spec writer and the merger stages write the wiki:
   - every stage has at least `read` (`every-role-reads-wiki`, Axlog 2026-10-16; built in #338, where `STAGE_WIKI_ACCESS` is typed `read | write`), the orchestrator's sessions inside stage jobs included. `none` survives only as what a repo with no wiki, or a wiki mirror that can't be cloned, gets: no `docs/`;
   - `read`: a checkout at the wiki's base branch (`base`) or at the issue's wiki branch (`issue's branch`), with no commit tool for it;
   - `write`: a checkout at the issue's wiki branch, `agent/issue-N` in the wiki, or at the wiki's base when that branch doesn't exist yet. `pipeline_commit` commits and pushes it.
@@ -158,8 +158,8 @@ The flag thresholds are in the config under `usageFlags`. They only label the re
 ### `pipeline_commit`
 
 - It is a pi tool, provided by a pipeline extension (`-e pipeline-commit.mjs`) to the sessions that commit: the spec writer (stubs and tests, `spec-writes-failing-tests`), the implementor's sessions, and the merger's wiki conflict resolver (proposed: part of the spec writer). It is how a session commits, and every successful commit is pushed.
-- **Paths a session may commit,** set by its role and checked before git runs:
-  - the spec writer: test files (`testPathGlobs`), the stub files of its `new` interfaces, and the wiki (`spec-writes-wiki`). The commit check after the session enforces the stub rule;
+- **Paths a session may commit,** set by its role and checked before git runs, except the spec writer's:
+  - the spec writer: test files (`testPathGlobs`), the stub files of its `new` interfaces, and the wiki (`spec-writes-wiki`). A stub can be any source file, so `pipeline_commit` lets it commit any path, and `spec-tests-check` enforces the test-file and stub rules after the session (#334); a broken rule retries the session;
   - the implementor's sessions: any code or test file, but no wiki file (`implementor-reads-wiki`);
   - the merger's wiki conflict resolver: the wiki only. Proposed (`merge-only-when-ready`): it moves to the spec writer, whose wiki access already covers it.
   - A refused path fails the call before any commit, naming the path.
@@ -246,7 +246,6 @@ Unit tests on the pure functions, and integration tests that use local bare repo
 | A wiki-only change succeeds and pushes only the wiki | integration | `pipeline_commit` |
 | Nothing to commit anywhere fails with git's exit code and message | integration | `pipeline_commit` |
 | A session with `read` wiki access commits code only, and its wiki edits are dropped and listed in `lostChanges` | integration | `pipeline_commit`, `job.json` |
-| Bridge, until part 5d: an implement job's writer commits a wiki page through `pipeline_commit` and it is pushed, and a wiki commit whose push was refused is pushed as the job exits | integration, bare remotes | `pipeline_commit`, `closeJobCheckout` |
 | A push the remote refuses keeps the commit, returns `pushError`, and the next call pushes both commits | integration, refusing remote | `pipeline_commit` |
 | During a rebase the commit records the resolution, pushes nothing and replies `deferred`; `finish-sync` pushes | integration | `pipeline_commit`, `finish-sync` |
 | `git commit` run directly in a writer's checkout is refused by the hook | integration | hook |

@@ -190,5 +190,5 @@ Refines `finalizer-role`, which moved sync to the finalizer. Keeps `final-securi
 
 - What "split" means at run time: five agents in one sweep as today, five stage-job roles under the orchestrator, or five separate processes each claiming the stages it owns.
 - Whether the split is code organisation only (modules and tests regrouped by role) or also changes the job boundary (`STAGE_ROLES` in `src/job/roles.ts`).
-- How the five roles map onto the existing `reader`, `writer` and `merger` job roles. Triage, the spec writer and the reviewer are all `reader` today. With `spec-writes-failing-tests` the spec writer commits, so its job becomes a `writer`.
+- How the five roles map onto the existing `reader`, `writer` and `merger` job roles. Triage and the reviewer are `reader`. With `spec-writes-failing-tests` the spec writer commits, so its job is a `writer` (#334).
 - Where `checks` belongs (see each spec).
