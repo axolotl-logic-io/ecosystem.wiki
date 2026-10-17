@@ -180,6 +180,7 @@ A `ready` reply with no tests, no wiki change and no code file in `files` fails 
 - It changes only test files and stub files. It writes no behaviour, refactors nothing, and touches no other file. The commit check enforces this.
 - It commits only through `pipeline_commit`, which pushes to the issue's branch and the wiki's `agent/issue-N`.
 - The implementor gets the tests and stubs as commits on the branch it checks out, along with the spec.
+- A restart past spec checks that every test and stub file the spec documents, in its Tests section and Files list, is on the branch (Axlog, 2026-10-16). Those files are the spec writer's responsibility, so a missing one stops the issue with `agent:stopped-spec-files`. It isn't handed to the implementor, and the issue isn't specified again. The stop applies only to a spec whose writer wrote them: the saved state marks it `specWritesTests`, which this spec writer (#305) sets. Today's spec stage writes no tests and sets it false. For its specs, a restart lists the missing files in the issue's log and gives them to the implementor as unfinished work.
 
 ### Branch and PR (proposed: `spec-writer-opens-pr`)
 
