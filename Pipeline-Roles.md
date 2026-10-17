@@ -27,9 +27,9 @@ Every handoff is the issue's saved state (the hidden state comment) at a new `st
 |---|---|---|---|
 | triage | spec writer | `spec` | `plan`, `splitSuggested`; today also `pr` (draft, unless a split was suggested), proposed: no PR |
 | spec writer (needs info, answered) | triage | `triage` | the spec so far |
-| spec writer | implementor | `implement` | `spec` (and `specFile` when clipped), `files`, `interfaces` (proposed), `plan`, `pr` (draft; proposed: opened by the spec writer), `stackedOn`; proposed (`spec-writes-failing-tests`): `specTestsSha`, and the stubs and failing tests as commits on the branch |
+| spec writer | implementor | `implement` | `spec` (and `specFile` when clipped), `interfaces` (proposed; the `new` ones' `where` are the only paths a spec names, #391), `plan`, `pr` (draft; proposed: opened by the spec writer), `stackedOn`; proposed (`spec-writes-failing-tests`): `specTestsSha`, and the stubs and failing tests as commits on the branch |
 | implementor | reviewer | `review` | PR ready for review, `headSha`, `flows`, `prTitle`, `prBody`; proposed: the PR stays a draft and its text isn't touched, so only `headSha` and `flows` |
-| spec writer (wiki-only, proposed) | reviewer | `review` | `flows` (wiki only), no PR |
+| spec writer (wiki-only, proposed) | reviewer | `review` | `flows` (wiki only), `wikiOnly`, no PR |
 | reviewer | implementor | `fix` | open `findings`, `round`, `securityRounds`, `reviewedSha` |
 | implementor (fix pushed) | reviewer | inside `fix` today | the fix diff and the open findings |
 | reviewer (clean review or re-review) | implementor | `checks` (#340) | `reviewedSha`, `testsOnly` cleared |
@@ -129,7 +129,7 @@ Each role's lifecycle checks by script, before any session, whether its stage ha
 |---|---|---|
 | any | the claim finds the issue closed, stopped or at another stage | release, as today |
 | spec | the spec writer replies `no-work`, and its tests (if any) pass on the base | reset the branches, then stop with `agent:stopped-no-work` (new stop code) |
-| after spec | no failing tests, and only wiki pages in `files` | open no PR (closing one an earlier spec opened) and save at `review` (wiki-only path); no implementor job |
+| after spec | no failing tests, and a reply that says `wikiOnly` (its wiki pages are the whole change) | open no PR (closing one an earlier spec opened) and save at `review` (wiki-only path); no implementor job |
 | after implement | no code change while spec tests still fail | stop: `the implementer changed nothing` |
 | after implement | no code change and no wiki change | stop as not doable, as today |
 | fix | no open blocking findings | `checks` (#340) |

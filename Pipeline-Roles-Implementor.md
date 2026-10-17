@@ -93,7 +93,7 @@ Checkpoints saved in the issue's state: `continuations`, `fixRounds`, `conflictF
 
 | State | Kind | Does | Result → next |
 |---|---|---|---|
-| `implement-work?` | script | no code in `files` means no work: the spec writer sends wiki-only issues straight to `review` | work → `setup`; none → end `saved(review)` |
+| `implement-work?` | script | a spec whose reply said `wikiOnly` has no code to build: the spec writer sends wiki-only issues straight to `review`, so this only guards a stale `implement` (#391) | work → `setup`; none → end `saved(review)` |
 | `setup` | script | `commands.setup` | ok → `implementer` |
 | `implementer` | session | the implementer, or a continuation with `handoff.md` | `done` → `flows`; `handoff`, `continuations` < max → `implementer`; `handoff` at max → end `stopped`; `blocked` naming a spec test, call shape or wiki page, `specReturns` < max → end `saved(spec)` with the reason; other `blocked` → end `stopped(blocked)` |
 | `flows` | script | `flowsOf`, and the spec's tests at the head | code change → end `saved(review)`; no code change → end `stopped(the implementer changed nothing)` |
@@ -131,7 +131,7 @@ Checkpoints saved in the issue's state: `continuations`, `fixRounds`, `conflictF
 
 ## Inputs
 
-- From the spec writer, at `implement`: `spec` or `specFile`, `files`, `plan`, `pr` (the draft PR, opened by the spec writer; proposed: `spec-writer-opens-pr`), and `stackedOn` for a stacked issue. Proposed: `interfaces`, `specTestsSha`, and the stubs and failing tests as commits on the branch.
+- From the spec writer, at `implement`: `spec` or `specFile`, `interfaces` (the `new` ones' `where` are the stubs to build; specs name no other files, #391), `plan`, `pr` (the draft PR, opened by the spec writer; proposed: `spec-writer-opens-pr`), and `stackedOn` for a stacked issue. Proposed: `specTestsSha`, and the stubs and failing tests as commits on the branch.
 - From the reviewer, at `fix`: open `findings` (correctness, tests, scope, acceptance or security), `round`, and the review comments.
 - From the reviewer, at `checks`: a clean review (`reviewedSha`), with `testsOnly` cleared and no sync (`sync-at-edges`, #340).
 - From the merger, at `sync`: a branch behind its base or in conflict, with `passedSha` kept. Proposed: from the finalizer, at `fix`: `conflict` and `retest` findings. The `fix` entry's start sync handles a `conflict` finding.
