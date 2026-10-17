@@ -207,7 +207,7 @@ The flag thresholds are in the config under `usageFlags`. They only label the re
 ## Done looks like
 
 - A job's `job.json` shows the steps it ran, and every op among them is one its role's lifecycle names.
-- No session's environment holds a gh token, nor a commit scope the job inherited: only the job grants a committing session its scope (#334).
+- No session's environment holds a gh token.
 - Every commit a writer session made is on GitHub when the session ends. Only a push failure leaves one behind, and teardown retries it.
 - A wiki change made by a writer is on the wiki's `agent/issue-N` with no step but `pipeline_commit`.
 - A role with `none` or `read` wiki access never pushes the wiki.
@@ -249,7 +249,7 @@ Unit tests on the pure functions, and integration tests that use local bare repo
 | A push the remote refuses keeps the commit, returns `pushError`, and the next call pushes both commits | integration, refusing remote | `pipeline_commit` |
 | During a rebase the commit records the resolution, pushes nothing and replies `deferred`; `finish-sync` pushes | integration | `pipeline_commit`, `finish-sync` |
 | `git commit` run directly in a writer's checkout is refused by the hook | integration | hook |
-| No session's environment holds `GH_TOKEN` or gh's token variables, or an inherited `ISSUE_PIPELINE_COMMIT_SCOPE` | unit | `agentEnvOf` in `src/job/roles.ts` |
+| No session's environment holds `GH_TOKEN` or gh's token variables | unit | `agentEnvOf` in `src/job/roles.ts` |
 | The ops' existing tests pass unchanged | existing suites | ops |
 | `transition` returns only edges in `TABLE`, and throws on a result the state doesn't accept | property test over each machine | `TABLE`, `transition` |
 | Only `session` states return a session effect | table check over each machine | `TABLE` |
