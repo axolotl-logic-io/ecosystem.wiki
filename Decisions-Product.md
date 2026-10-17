@@ -47,6 +47,10 @@ Claude Haiku names each chat after the user's 1st, 3rd, 5th, 7th and 14th messag
 
 Text in a reply that isn't meant for the user shows as a quiet note (Axlog, 2026-10-11). A text part is a working note when a later inline tool part in the same reply is a lookup (Axlog, 2026-10-12): text before `search_manual` is a note; text before `update_memory` or `cite_manual` is not. Each `TOOL_PARTS` entry says which. The rule is presentational only, applies to saved chats on reload, and a note is smaller, muted and labelled.
 
+## `central-chat`
+
+Each user has a central chat at `/chat`, in no project, for talking an idea through before it is a project, or asking without picking one (Axlog, 2026-10-16, #299, #309). The user doesn't land on it: `/` and the page after sign-in stay Home ("I no longer want the user to land on it"). Home keeps its projects link, with a Chat link to `/chat` beside it ("The old landing page should have a Chat next to the Projects"). Every signed-in page's header links to the central chat and to Projects, then Buddies, Settings and Account, and the projects page stays ("The projects page should still be there and be available in the header"). Talking in the central chat creates no project and changes no project's memory. Both chat pages render one `ChatScreen` (`src/components/chat-screen.tsx`), which gives a project chat its link back and a central chat none. Rejected: landing on the central chat after sign-in or at `/`.
+
 ## `not-found-is-200`
 
 A Not found page answers HTTP 200, not 404 (Axlog, 2026-10-12; issue #46). `loading.tsx` on the id routes streams the shell before `notFound()` runs, and the page carries `noindex`. The loading skeletons stay. Rejected: an ownership check in `proxy.ts`; dropping `loading.tsx` on the id routes; a lookup in a layout above the loading boundary.
