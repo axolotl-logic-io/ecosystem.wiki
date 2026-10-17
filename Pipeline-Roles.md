@@ -206,7 +206,8 @@ Settled by the operating session in automatic mode, 2026-10-17, as the reading o
 - **Conflicts and failed retests go back to today's stages.** A rebase conflict saves the issue at `sync`, where the conflict resolver runs, and a failed retest saves it at `checks`, where the CI fixer runs. The `conflict` and `retest` findings are deferred.
 - **The security review runs where it does today.** A clean rebase of a passed head re-runs only the tests, and a conflicted one goes through acceptance and security again.
 - **Deferred too:** the ready check and the returns for missing verdicts (`merge-only-when-ready`); the wiki conflict resolver's move to the spec writer; and sending review findings about a wrong spec test, or a `noTestsReason` that doesn't hold, to the spec writer. The finalizer keeps today's merge gate, and those findings go to the fixer, as today.
-- **Back to spec:** an implementer that returns `blocked` naming a spec test, a call shape or a wiki page sends the issue back to `spec` with its reason, at most `maxSpecReturns` times (default 1). Past that, `blocked` stops the issue, as today. This answers the Implementor page's open question.
+- **Back to spec is deferred:** an implementer's `blocked` stops the issue, as today, and `specReturns` isn't built. Sending an issue back to `spec` needs the spec writer to redo a published spec and its tests, which it can't yet.
+- **Deferred too:** `verify` running the spec writer's tests again as they were at `specTestsSha` (`spec-writes-failing-tests`). After a rebase that commit is no longer on the branch, so it needs its own design. `verify` checks as today.
 - **The re-review and the check-fix review** stay sessions inside the implementor's `fix` and `checks` entries.
 - **The `sync` stage stays,** run by the implementor, for a conflict at merge, a stacked issue whose prerequisite moved, and lanes.
 

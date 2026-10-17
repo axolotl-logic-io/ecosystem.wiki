@@ -309,7 +309,7 @@ Rows marked `step machine` test today's stages. With `role-state-machines` they 
 
 ## Open questions
 
-- **Back to spec:** how many times can an issue go back from `implement` or `fix` to `spec` for a wrong spec test before it stops? Settled ([`roles-6-10-scope`](Pipeline-Roles#roles-6-10-scope)): `maxSpecReturns` times, default 1, for the implementer's `blocked`. Past that, `blocked` stops the issue, as today.
+- **Back to spec:** how many times can an issue go back from `implement` or `fix` to `spec` for a wrong spec test before it stops? Deferred ([`roles-6-10-scope`](Pipeline-Roles#roles-6-10-scope)): for now `blocked` stops the issue, as today.
 - **Implementor's own tests:** should they have to fail before the fix, as `fails-before-fix` requires of every test today? The proposal says no, since the spec's tests already prove the change.
 - **Checks:** does `checks` stay here, or does `verify` and `ci-status` move to the reviewer or the finalizer as the gate (the finalizer now retests before merging), leaving only the CI fixer here? Today it is one `writer` stage.
 - **Fix rounds:** the fixer and re-review share one stage machine (`stages/fix.ts`, `rereview.ts`). Splitting them means a new handoff stage, such as `rereview`, and moving the round count. With the lifecycles (proposed), the re-reviewers are the reviewer role's sessions running inside this role's `fix` lifecycle; a separate `rereview` stage would give one role per job, at the cost of a job start per round.
