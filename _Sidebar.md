@@ -13,5 +13,6 @@
 - [Issue pipeline](Issue-Pipeline)
   - [Agent labels](Agent-Labels)
   - [Running the issue pipeline](Running-the-Issue-Pipeline)
+  - [Token spend](Token-Spend)
   - [Pipeline roles](Pipeline-Roles)
 - [Wiki style guide](style-guide)

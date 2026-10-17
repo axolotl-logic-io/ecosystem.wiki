@@ -6,7 +6,7 @@ A pi-subagents workflow that turns GitHub issues from the users on its config's 
 |---|---|
 | `workflow.js` | The sweep. Runs in the pi-subagents sandbox and uses no model tokens itself. |
 | `ops.mjs` | The only code that runs `git` and `gh` or reads tokens. Called through the `issue-pipeline-ops` agent. Built into one file from `apps/issue-pipeline/src/ops.ts`, the CLI entry, and the strict-TS modules it imports from `src/**/*.ts` (#166; the ops in `src/ops/`, #186; the entry itself, #187). |
-| `report.mjs` | The reports (#302): `node report.mjs usage --config <path>` prints what the usage log says about how roles spend context. See [Usage report](#usage-report). Built into one file from `apps/issue-pipeline/src/report.ts` and `src/report/`. |
+| `report.mjs` | The reports (#302): `node report.mjs usage --config <path>` prints what the usage log says about how roles spend context. See [Usage report](Token-Spend#usage-report). Built into one file from `apps/issue-pipeline/src/report.ts` and `src/report/`. |
 | `repos/<owner>__<repo>.json` | Per-repo config. `repos/example.json` lists every field. |
 | `secrets/` | Optional token files, one per repo (create it, `chmod 700`). Without one, `gh`'s own login is used. |
 | `$PI_CODING_AGENT_DIR/agents/issue-pipeline/` | The four agents: `issue-pipeline-ops` (command runner), `issue-pipeline-reader` (read-only), `issue-pipeline-specifier` (reads, edits, writes and runs commands, with web search; it commits only through `pipeline_commit`, #334), `issue-pipeline-writer`. |
@@ -76,7 +76,7 @@ One account posts everything, so every pipeline comment starts with a signature:
 <sub>agent `issue-pipeline-reader` · model `claude-sonnet-5-5` · run `<run id>`</sub>
 ```
 
-Roles are triage, spec writer, implementer, reviewer (correctness / tests / scope), aggregator, fixer (round n), re-reviewer (lens, round n), check fixer, check-fix reviewer, acceptance verifier, and the steps that run no model: local checks, CI, sync, merger and coordinator (stops and parent closing). The run id finds the session with `subagent({ action: "status", id })`. Agent commits end with a `Pipeline-Agent:` trailer.
+Roles are triage, spec writer, implementer, reviewer (correctness / tests / scope), aggregator, fixer (round n), re-reviewer (lens, round n), check fixer, check-fix reviewer, acceptance verifier, and the steps that run no model: local checks, CI, sync, merger and coordinator (stops and parent closing). The run id finds the session with `subagent({ action: "status", id })`. Agent commits end with a `Pipeline-Agent:` trailer. To trace a commit to the sessions that made it and their cost, see [Trace a commit to its spend](Token-Spend#trace-a-commit-to-its-spend).
 
 A hidden `<!-- agent-pipeline:comment role=... -->` marker in the signature is how the pipeline tells its own comments apart. A comment from the same account without the marker counts as a person's: if you reply to the pipeline's questions from that account, it counts as an answer.
 
@@ -298,21 +298,9 @@ What the watchdog remembers between ticks (restart counts, steers, the jobs it s
 
 Lanes and `/pipeline-start` still work, and a lane's live lease holds the orchestrator off that issue (`lane:<lane>`). Run one or the other on a repo, not both, since a lane's sweep doesn't see the orchestrator's caps or file sets.
 
-## Usage report
+## Token spend
 
-Each role session and job leaves a record in its issue's hidden usage comment (see "Usage log" in [Pipeline roles: shared](Pipeline-Roles-Shared#usage-log-proposed-log-usage-at-finish)). To see where context bloats, run:
-
-```bash
-node ~/.pi/agent/issue-pipeline/report.mjs usage --config ~/.pi/agent/issue-pipeline/repos/<owner>__<repo>.json [--since <date>] [--role <role>] [--issue <n>]
-```
-
-It reads the repo's issue comments in one paged listing (changed at or after `--since`, when given), keeps the config account's usage comments, and leaves out records from before `--since`. It prints:
-
-- per role, state and model, the session count and the median, 90th percentile and maximum of the first turn's context, the peak context and the total tokens, by nearest rank;
-- the flagged sessions, each with its reasons: `first-context` (the first turn's context passed `usageFlags.firstContext`), `past-soft` (the peak passed `soft`), `tool-output` (the largest tool output passed `usageFlags.toolOutputShare` of the peak) and `first-grew` (the first turn's context grew from the previous attempt's at the same issue and state);
-- each role's five tools with the most output.
-
-`usageFlags` in the repo config sets the thresholds (defaults: `firstContext` 40000 tokens, `toolOutputShare` 0.25, which must be above 0 and at most 1). The flags only label the report: they stop nothing. A missing `--config`, an unknown flag or a bad date, role or issue exits 1 with the reason.
+Every place the pipeline spends tokens, what each records, and how to trace a commit to the sessions and cost behind it are on [Token spend](Token-Spend). The usage report's command is there too, under [Usage report](Token-Spend#usage-report).
 
 ## Rebase conflicts
 

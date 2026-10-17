@@ -86,6 +86,8 @@ Every role, machine or linear script, and the orchestrator, can be interrupted a
 
 Every session's tokens and context are logged when it finishes, so the points where context bloats can be found. The log feeds `context-bloat-pass`, and nothing in the pipeline reads it to decide anything.
 
+Built so far: triage and spec writer jobs write `job` records; no `session` record is written yet. [Gaps not yet recorded](Token-Spend#gaps-not-yet-recorded) on the Token spend page lists what is missing.
+
 - **Where:** one usage comment per issue, signed by the pipeline account and edited in place, found by its marker `<!-- issue-pipeline:<issue>:usage -->` (Axlog, 2026-10-16: public is fine, with nothing sensitive or personal in it). The records sit inside an HTML comment as JSON lines, under one visible line: "Issue pipeline usage records (hidden; see the wiki)". Editing doesn't notify the issue's subscribers, and the log lives on GitHub, so it works from any machine.
 - **Size:** a comment holds 65,536 characters, roughly 100 to 200 records. When the next record wouldn't fit, the runner starts a new comment with the marker `usage-2`, then `usage-3`, and so on.
 - **Writes:** the runner sends each record line to the ops `usage` op, since only the ops CLI runs gh; the op reads the comment, appends the line and edits it, or posts the next comment when it is full. Only the job holding the issue's lease writes, and the runner writes one record at a time, so writes never race. A failed write is retried once, then logged and dropped: usage is never worth stopping an issue.

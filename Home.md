@@ -15,6 +15,7 @@ project-buddy is a personal website that teaches Blender through each user's own
 - [Issue pipeline](Issue-Pipeline): the agent pipeline that turns GitHub issues into merged PRs, and its decisions.
   - [Agent labels](Agent-Labels): every `agent:*` label the pipeline sets, and how to resume a stopped issue.
   - [Running the issue pipeline](Running-the-Issue-Pipeline): how to set up, start, steer and pause the pipeline, and how to run one issue now.
+  - [Token spend](Token-Spend): every place development work spends model tokens, what each records, and how to trace a commit to its sessions and cost.
 
 ## Editing
 
