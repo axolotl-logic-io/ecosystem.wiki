@@ -55,7 +55,7 @@ Restart (proposed: `every-role-resumes`): an interrupted tick runs again from a 
 
 1. **Snapshot:** the open issues through `openIssues` and `classify`, each issue's saved state, and its `job.json`.
 2. **Ledger:** add what the jobs spent since the last tick.
-3. **Watchdog:** restart dead jobs, steer silent or failing sessions, kill and stop jobs whose writer session went over budget.
+3. **Watchdog:** restart dead jobs, steer silent or failing sessions, kill and stop jobs whose writer session went over budget, and stop an issue whose claim keeps failing (#430).
 4. **Escalations:** write what the rules can't settle.
 5. **Escalation agent** (optional, read-only): recommend, and act only with `escalationAgentActs`.
 6. **Schedule:** decide which stage jobs start and why the others are held. Proposed: only for the roles chosen.
@@ -66,7 +66,7 @@ Restart (proposed: `every-role-resumes`): an interrupted tick runs again from a 
 
 - The repo config. These keys are read:
   - `maxJobs`, `stageCaps`, `tokensPerHour` and `orchestratorIntervalSeconds`;
-  - the watchdog's `maxResumes`, `silentMinutes` and `failureStreak`;
+  - the watchdog's `maxResumes`, `silentMinutes`, `failureStreak` and `claimFailureStreak`;
   - `escalationAgent`, `escalationAgentActs`, `escalationAgentTimeoutSeconds` and `escalationAgentModel`;
   - the sweep's `allowedUsers`, `skipLabels` and `takeNewWork`;
   - `leaseHours` and `jobRoles`.
@@ -153,6 +153,7 @@ Restart (proposed: `every-role-resumes`): an interrupted tick runs again from a 
 - **Silent session:** after `silentMinutes` (default 30) with no event, it is steered once. If it stays silent as long again, its job gets SIGTERM and is started again next tick, counted as a restart. Ops launches are never checked.
 - **Repeated failures:** at `failureStreak` (default 3) failures in a row of one tool, the session is steered once per streak. The steer quotes the last error in a fence it can't close, as data.
 - **Over budget:** a writer session (implementer, fixer, CI fixer or conflict resolver) whose live context passes its context budget gets SIGTERM once. After the job exits, the issue stops with `agent:stopped-budget` and is never restarted. Other sessions have no watchdog max: the job records their `tokenBudget` as null (Axlog, 2026-10-16).
+- **Failing claim** (#430): a stage job whose claim failed ends finished with the claim's error as `claimError` in `job.json`'s outcome. Each ended job counts once, by its `startedAt`. When `claimFailureStreak` (default 3) such jobs of an issue end in a row with the same error, the issue stops with `agent:stopped-error`; the stop comment gives the error and how to resume, and the stop saves the stage the jobs ran as the stopped stage. A different error starts the count at 1, and a job that ends any other way (its claim passed, or it failed or stopped for another reason) clears it. The count runs while the issue is saved at `stopped` with no stop label (lifted), since a lifted issue's claim can fail before it turns the state back; a stop label, or the rule's own stop, clears it, so a lifted issue's claim is tried again with the count at 0.
 - What it remembers is saved only once every action of the tick is done, so a failed action is worked out again next tick.
 
 ### Escalations and the escalation agent (today)
