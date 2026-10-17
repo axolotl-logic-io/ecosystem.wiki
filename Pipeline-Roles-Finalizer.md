@@ -9,7 +9,7 @@ Draft from `integration` c1797bd (2026-10-16). It describes today's code; adjust
 The finalizer takes an issue that is reviewed and approved, merges the base into its branch, retests it, and then either sends findings back to the implementor or merges and closes the PR (Axlog, 2026-10-16: "The merger should be reimagined as the "finalizer". It does the merge, retests, and kicks back findings to the implementor or merges and closes the PR").
 
 - It runs no model session and repairs nothing. A conflict or a failed retest becomes a finding for the implementor.
-- It takes over the implementor's `sync` stage: bringing the branch up to date with the base now happens here, once, right before the merge.
+- It takes over the implementor's `sync` stage: bringing the branch up to date with the base now happens here, once, right before the merge. After implementation, this rebase is the only sync. The implementor syncs only at the start of its entries, before any edit ([`sync-at-edges`](Pipeline-Roles#sync-at-edges)).
 - The security review runs again on the merged head, as the last check before landing (`final-security-review`). The finalizer hands off to the reviewer for it and lands only the head it passed. A base that moves after that review sends the issue back to the merge.
 - It publishes the issue's wiki commits, closes the issue and any finished parent, and frees closed issues' local resources, as the merger does today.
 - It is the only role that holds merge credentials. It also pushes the rebased branch. Neither token reaches a model, because it runs no session.
@@ -110,6 +110,7 @@ Being up to date with the base, the tests and CI aren't part of the check: the f
 ### Bring up to date and retest (proposed: `finalizer-role`)
 
 - The finalizer rebases onto the base (today's `sync-base`, moved from the implementor). For a stacked issue it waits while the prerequisite is open, and rebases onto the base once it has merged.
+- Proposed ([`sync-at-edges`](Pipeline-Roles#sync-at-edges)): this rebase, after the merge-order wait, is the only sync after implementation. No sync runs after a review clears, and none while an implementor entry runs. The implementor's other syncs come at the start of its entries, before any edit.
 - A clean rebase keeps the verdicts. The diff from the base is the reviewed and approved diff, so only the retest runs, as today's `testsOnly` rule does. A rebase that conflicts is aborted; the finalizer never resolves it.
 - The retest is today's `verify`, minus the fails-before-fix check, plus CI at the new head. A pass records `verifiedSha` at the head the finalizer will merge.
 - A head that already contains the base's head and equals `verifiedSha` with CI green skips both.
@@ -117,7 +118,7 @@ Being up to date with the base, the tests and CI aren't part of the check: the f
 ### Findings to the implementor (proposed: `finalizer-role`)
 
 A conflict or a failed retest is a finding, saved with the issue's findings and sent to the implementor at `fix`:
-- `conflict`: the base's head, the conflicting files and commits. The implementor's conflict resolver does the rebase, in the `fix` entry.
+- `conflict`: the base's head, the conflicting files and commits. The `fix` entry's start sync does the rebase, and the implementor's conflict resolver resolves it there, before any other edit (`sync-at-edges`).
 - `retest`: what failed (a test, lint, typecheck, the lockfile, a CI check), with its output clipped. The implementor's CI fixer handles it.
 
 The finalizer posts a signed note on the PR naming the findings, marked `<!-- issue-pipeline:<issue>:finalize-note:<n> -->`, and counts the return in `finalizeReturns` (a checkpoint). Code the implementor changes then goes through its `checks`, the check-fix review, `accept` and `security` again, as a resolved conflict or a check fix does today, and comes back to `finalize`.
@@ -258,4 +259,4 @@ When the ready check finds something missing, the finalizer posts the same kind 
 
 ## Sources
 
-The requirements above take in the wiki decisions this role follows, as of wiki `f1b2944` (2026-10-16): `merge-by-script`, `merge-order`, `stacked-branches`, `base-branch-may-differ-from-default`, `wiki-docs`, `wiki-flows`, `worktrees-and-branches`, `integration-branch` (Decisions-Accounts). Once the specs are approved, `prune-wiki-decisions` deletes or trims the wiki sections the specs make redundant. From this split, not on the wiki yet: `merge-only-when-ready`, `finalizer-role`, `final-security-review`.
+The requirements above take in the wiki decisions this role follows, as of wiki `f1b2944` (2026-10-16): `merge-by-script`, `merge-order`, `stacked-branches`, `base-branch-may-differ-from-default`, `wiki-docs`, `wiki-flows`, `worktrees-and-branches`, `integration-branch` (Decisions-Accounts). Once the specs are approved, `prune-wiki-decisions` deletes or trims the wiki sections the specs make redundant. From this split, not on the wiki yet: `merge-only-when-ready`, `finalizer-role`, `final-security-review`. From this split, on the wiki: [`sync-at-edges`](Pipeline-Roles#sync-at-edges).

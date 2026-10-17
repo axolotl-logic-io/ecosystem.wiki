@@ -42,7 +42,7 @@ The spec writer, the implementor and the reviewer each run as an explicit state 
   - an end: `saved(stage)`, `stopped(code)`, `released` or `held` (stage again next tick). Built (#304): a `stopped` or `released` end may name an `after` op, such as `ask` or `stop`, which the runner runs after the end's save, with the state just saved as its `state`; its failure ends the run as a failed step would. It is named `after`, not `then`, because of Biome's `noThenProperty`. Rejected: a runner-level stop effect, which covers `stop` but not `ask`, and hand-off tricks that set `stage` and leave the op to a later job.
 - **Entry:** a job enters its role's machine at the state for the issue's stage. A machine covers all its role's stages, so the table shows how they connect. Each stage boundary in a table is one of two ends:
   - `saved(stage)`: saves the issue at the stage and ends the job. The orchestrator schedules the next job;
-  - `next(stage)` (`implementor-one-job`): saves the issue at the stage and carries on at that stage's entry in the same job, with the same checkout and lease. Only the implementor uses it, for fix → sync → checks.
+  - `next(stage)` (`implementor-one-job`): saves the issue at the stage and carries on at that stage's entry in the same job, with the same checkout and lease. Only the implementor uses it, for fix → sync → checks (proposed: fix → checks, since a sync runs only at an entry's start, [`sync-at-edges`](Pipeline-Roles#sync-at-edges)).
 
   Saving at every boundary keeps the issue's stage current while the job runs, so the orchestrator sees it and a restart begins at the right stage.
 - **Loops:** every cycle in the table passes through an edge guarded by a count in `data` with its limit from the config. A test checks this over the table.
@@ -77,7 +77,7 @@ Every role, machine or linear script, and the orchestrator, can be interrupted a
 - **Crash loops:** the orchestrator counts restarts per issue and stage (today's `maxResumes`, proposed renamed `maxRestarts`), and stops the issue with `agent:stopped-job` past the limit.
 - **Lost and repeated work, accepted:**
   - an interrupted session reruns from its task;
-  - an interrupted rebase restarts `sync` from the pushed head, and the resolver resolves its conflicts again;
+  - an interrupted rebase restarts `sync` from the pushed head, and the resolver resolves its conflicts again (proposed: the resumed implementor entry runs its start sync again, `sync-at-edges`);
   - review lenses that had replied run again;
   - a CI or verify run starts over.
 - **The orchestrator:** a tick is a pure function of a fresh snapshot, so an interrupted tick just runs again. Its start records (already kept for the gap before a job writes `job.json`) stop it starting a job twice.
@@ -180,7 +180,7 @@ The flag thresholds are in the config under `usageFlags`. They only label the re
   - Both use the writer's token and `ISSUE_PIPELINE_OPS=1`, so the pre-push hook lets them through.
   - This is the same push the `push` op does, through the same function (`push` in `src/checkouts.ts`).
   - Built (#303): the job serves the request in-process (`pushServerOf` in `src/job/commit-push.ts`, one request at a time), through `pushHead`, which the `push` op shares, with the ops' credentials; a code push is recorded as `pipeline-commit` in `pushed.json`, which a claim adopts where it adopts `exit-push`.
-- **During a rebase** (the conflict resolver in `sync`, proposed in `fix`; and the wiki conflict resolver, proposed in the spec writer):
+- **During a rebase** (the conflict resolver in `sync`, proposed in the start sync of an implementor entry, `sync-at-edges`; and the wiki conflict resolver, proposed in the spec writer):
   - the commit records the resolution and pushes nothing, because the branch head is detached;
   - the role's lifecycle runs `rebase --continue`, gives the resolver the next conflict if there is one, and pushes once in `finish-sync` (or `publish`) after the rebase checks pass;
   - the tool's reply says the push was deferred.

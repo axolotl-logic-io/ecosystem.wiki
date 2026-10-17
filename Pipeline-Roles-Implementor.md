@@ -4,7 +4,7 @@ Draft from `integration` c1797bd (2026-10-16). It describes today's code; adjust
 
 ## Purpose
 
-The implementor turns a spec into commits on the issue's branch and keeps that branch healthy until merge. It builds the change, fixes review findings, rebases onto the base, and fixes failing checks. Proposed (`finalizer-role`): rebasing onto the base moves to the finalizer, and the implementor resolves conflicts only when the finalizer sends a `conflict` finding. Every model session it runs can write code. It never merges.
+The implementor turns a spec into commits on the issue's branch and keeps that branch healthy until merge. It builds the change, fixes review findings, rebases onto the base, and fixes failing checks. Proposed (`finalizer-role`, refined by [`sync-at-edges`](Pipeline-Roles#sync-at-edges)): the implementor rebases onto the base only at the start of each entry, before any edit, and resolves the conflicts that rebase finds. After implementation, the finalizer's rebase in `finalize` is the only other sync. Every model session it runs can write code. It never merges.
 
 Proposed (`spec-writes-failing-tests`, `implementor-reads-wiki`):
 - it starts from the spec writer's stubs and failing tests, and its job is to make them pass;
@@ -18,7 +18,7 @@ Proposed (`spec-writes-failing-tests`, `implementor-reads-wiki`):
   - `implement` (`stages/implement.ts`, the implementer half of `build-replies.ts`).
   - `open-pr` (`stages/open-pr.ts`, `flow-step.ts`, `src/workflow/flows.ts`). Proposed (`spec-writer-opens-pr`): the stage goes; `implement` moves the issue straight to `review`.
   - The fixer half of `fix` (`stages/fix.ts`).
-  - `sync` (proposed: moves to the finalizer; the conflict resolver stays here, in `fix`) (`stages/sync.ts`, `sync-conflict.ts`, `conflict-resolver.ts`, `conflict-memo.ts`, `conflict-target.ts`, `stacked.ts`).
+  - `sync` (proposed: no stage of its own; its states run at the start of each implementor entry, with the conflict resolver, and the finalizer rebases in `finalize`, `sync-at-edges`) (`stages/sync.ts`, `sync-conflict.ts`, `conflict-resolver.ts`, `conflict-memo.ts`, `conflict-target.ts`, `stacked.ts`).
   - `checks` (`stages/checks.ts`, `checks-round.ts`, `checks-reply.ts`, `ci-fix.ts`, `ci-fixer.ts`).
   - Continuations for every writer (`stages/continuation.ts`).
 - **Ops:** `push`, `open-pr`, `close-pr` (`src/ops/pr.ts`; proposed: `open-pr` and `close-pr` move to the spec writer); `sync-base`, `finish-sync` (`src/ops/sync.ts`, `src/rebase.ts`, `src/stack.ts`); `verify` (`src/ops/verify.ts`, `fails-before-fix.ts`); `ci-status`; `wiki-check`.
@@ -27,7 +27,7 @@ Proposed (`spec-writes-failing-tests`, `implementor-reads-wiki`):
   - fixer: Opus, replies with `FIX_SCHEMA`.
   - conflict resolver: replies with `CIFIX_SCHEMA`.
   - CI fixer: Opus, replies with `CIFIX_SCHEMA`.
-- **Job role:** `writer` for implement, open-pr, fix, sync and checks (proposed: implement, fix, sync and checks).
+- **Job role:** `writer` for implement, open-pr, fix, sync and checks (proposed: implement, fix and checks, since sync has no stage of its own, `sync-at-edges`).
 
 ## Session reply schemas
 
@@ -71,12 +71,12 @@ For review:
 
 The implementor runs as one state machine covering its four stages. The shared rules (the table and `transition`, effects, the runner, restarts, budget) are in [Shared](Pipeline-Roles-Shared#role-machines-proposed-role-state-machines). Wiki access: `read` in every stage (`implementor-reads-wiki`), at the issue's wiki branch, or at the wiki's base when that branch doesn't exist. Sessions commit only through `pipeline_commit`, which pushes the code.
 
-Every job starts with `claim` (not ours → end `released`) and `checkout`: the issue's branch at its pushed head, or the prerequisite's when stacked, at or past `specTestsSha`. It then enters at the state for the issue's stage. Proposed (`implementor-one-job`): one job runs fix → sync → checks. Proposed (`finalizer-role`): fix → checks, since `sync` moves to the finalizer. `next(stage)` saves the issue at the stage and carries on in the same job; `saved(stage)` ends it. So a `fix` job runs until the issue reaches `accept`, a stop, or waits on CI (`held`). An `implement` job ends at `review`, since review is the reviewer's.
+Every job starts with `claim` (not ours → end `released`) and `checkout`: the issue's branch at its pushed head, or the prerequisite's when stacked, at or past `specTestsSha`. It then enters at the state for the issue's stage. Proposed (`sync-at-edges`): the start sync (below) runs first, before any edit, in an `implement` entry, a `fix` entry, and a job that resumes an interrupted implementor entry (a killed job, a crash, a rate-limit deferral or an orchestrator restart). It runs nowhere else: not while an entry runs, not between its continuation sessions (a planned handoff at `contextLimits.soft` or `hard` is not an interruption), and not in a `checks` entry, unless that entry resumes an interrupted one. Proposed (`implementor-one-job`): one job runs fix → sync → checks. Proposed (`finalizer-role`): fix → checks, since `sync` moves to the finalizer. `next(stage)` saves the issue at the stage and carries on in the same job; `saved(stage)` ends it. So a `fix` job runs until the issue reaches `accept`, a stop, or waits on CI (`held`). An `implement` job ends at `review`, since review is the reviewer's.
 
 `data`: `continuations`, `fixRounds`, `conflictFixes`, `ciFixRounds`, `specReturns` (limits from the config: `maxContinuations`, `maxFixRounds`, `maxConflictFixes`, the checks round limits, and a new back-to-spec limit), plus `reply`, `findings` and `verifiedSha`.
 
 **From the finalizer (proposed: `finalizer-role`).** The finalizer sends the issue to `fix` with findings of two new kinds, and a note on the PR that each writer's task includes:
-- `conflict`: the finalizer's rebase onto the base conflicted. The `fix` entry runs the rebase itself (`sync-base`) and the conflict resolver, the states that were the `sync` entry, then pushes;
+- `conflict`: the finalizer's rebase onto the base conflicted. The `fix` entry's start sync runs the rebase (`sync-base`) and the conflict resolver, then pushes, resolving the finding;
 - `retest`: a test, lint, typecheck, lockfile or CI failure at the rebased head. The CI fixer fixes it.
 
 Either way the code changed, so the job goes on to `checks`, whose check-fix review covers the fix, then `accept` and `security` run again, and the issue returns to `finalize`. It also sends the issue to `fix` when a blocking finding is open at its head. Findings from the final security review (proposed: `final-security-review`) arrive the same way as any security finding, and the fixed code goes back through `checks`, `accept`, `security` and `finalize`.
@@ -84,7 +84,7 @@ Either way the code changed, so the job goes on to `checks`, whose check-fix rev
 **Locate (`every-role-resumes`).** Every start, after a crash too, works out what is done ([Shared](Pipeline-Roles-Shared#restart-from-what-is-done-proposed-every-role-resumes)). The issue's saved stage picks the entry, and the entry's `…-work?` check skips a stage already done. Beyond that:
 - `implement`: when the branch already has a code change since `specTestsSha` and the spec tests pass, it goes straight to `flows`; otherwise the implementer runs again, on a branch that holds its pushed commits;
 - `fix`: the fixer runs again with the open findings; findings already resolved are in the saved state;
-- `sync` (proposed: `fix` with a `conflict` finding): an interrupted rebase starts over from the pushed head;
+- `sync` (proposed: the start sync, `sync-at-edges`): a resumed entry runs the start sync again, so an interrupted rebase starts over from the pushed head;
 - `checks`: `verify` and `ci-status` only read, so they run again.
 
 Checkpoints saved in the issue's state: `continuations`, `fixRounds`, `conflictFixes`, `ciFixRounds` and `specReturns`, each saved when it goes up.
@@ -102,21 +102,21 @@ Checkpoints saved in the issue's state: `continuations`, `fixRounds`, `conflictF
 
 | State | Kind | Does | Result → next |
 |---|---|---|---|
-| `fix-work?` | script | open blocking findings? | none → `next(checks)`; a `conflict` finding → `rebase`; a `retest` finding → `ci-fixer`; others → `fixer` |
+| `fix-work?` | script | open blocking findings? (the start sync has already resolved a `conflict` finding) | none → `next(checks)`; a `retest` finding → `ci-fixer`; others → `fixer` |
 | `fixer` | session | the fixer, with the open findings, the spec path and the practices | `done` → `prepare-rereview`; `handoff` as for the implementer; `blocked` as for the implementer |
 | `prepare-rereview` | script | `prepare-review` since `reviewedSha` | ok → `rereview` |
 | `rereview` | session | the re-reviewers of the lenses with open findings (the reviewer role's sessions; see Open questions) | replies → `update-findings` |
 | `update-findings` | script | applies the verdicts | all resolved → `next(checks)`; open, `fixRounds` < max → `fixer`; open at max → end `stopped` with the findings' stop reason |
 
-**Conflict states, in `fix` (today the entry `sync`; proposed: entered only for a finalizer `conflict` finding)**
+**Start sync (today the entry `sync`; proposed: `sync-at-edges`, the start of every `implement` and `fix` entry and of a resumed entry, before any edit)**
 
 | State | Kind | Does | Result → next |
 |---|---|---|---|
-| `sync-work?` | script | does the branch contain the target's head (the base, or the prerequisite's head when stacked)? | yes → `next(checks)`, no comment, the finding resolved; no → `rebase` |
+| `sync-work?` | script | does the branch contain the target's head (the base, or the prerequisite's head when stacked)? | yes → the entry's first state, no comment, a `conflict` finding resolved; no → `rebase` |
 | `rebase` | script | `sync-base` | clean → `finish-sync`; conflict → `resolver` |
 | `resolver` | session | the conflict resolver, for the conflicting commit; its commits record the resolution | done → `continue` |
 | `continue` | script | `rebase --continue` | clean → `finish-sync`; next conflict, `conflictFixes` < max → `resolver`; at max → end `stopped` |
-| `finish-sync` | script | checks the rebase and pushes, resolving the `conflict` finding | ok → `next(checks)`; rejected → end `stopped(rejected)` |
+| `finish-sync` | script | checks the rebase and pushes, resolving a `conflict` finding | ok → the entry's first state (`implement-work?`, `fix-work?`, or `checks-work?` for a resumed `checks` entry); rejected → end `stopped(rejected)` |
 
 **Entry `checks`**
 
@@ -133,14 +133,14 @@ Checkpoints saved in the issue's state: `continuations`, `fixRounds`, `conflictF
 
 - From the spec writer, at `implement`: `spec` or `specFile`, `files`, `plan`, `pr` (the draft PR, opened by the spec writer; proposed: `spec-writer-opens-pr`), and `stackedOn` for a stacked issue. Proposed: `interfaces`, `specTestsSha`, and the stubs and failing tests as commits on the branch.
 - From the reviewer, at `fix`: open `findings` (correctness, tests, scope, acceptance or security), `round`, and the review comments.
-- From the reviewer, at `sync`: a clean review (`reviewedSha`). Proposed: the fix entry goes straight on to `checks`.
-- From the merger, at `sync`: a branch behind its base or in conflict, with `passedSha` kept. Proposed: from the finalizer, at `fix`: `conflict` and `retest` findings.
+- From the reviewer, at `sync`: a clean review (`reviewedSha`). Proposed (`sync-at-edges`): at `checks`, with no sync.
+- From the merger, at `sync`: a branch behind its base or in conflict, with `passedSha` kept. Proposed: from the finalizer, at `fix`: `conflict` and `retest` findings. The `fix` entry's start sync handles a `conflict` finding.
 - The issue's checkout and wiki checkout (read-only in a stage job, #303), `handoff.md` from an earlier session, and the config's `practices` and `commands`.
 
 ## Outputs
 
 - At `review`: the PR ready for review with the implementer's title and body (keeping "(#N)" and "Closes #N"), `headSha`, `flows`, `implemented: true`. Proposed (`spec-writer-opens-pr`): the spec writer's draft PR, untouched, with `headSha`, `flows` and `implemented: true`.
-- At `sync`, after a fix round the reviewer cleared: the pushed fix.
+- At `sync`, after a fix round the reviewer cleared: the pushed fix. Proposed (`sync-at-edges`): at `checks`, with no sync.
 - At `accept`: `verifiedSha` and `verifySummary` for a head that passed every check.
 - At `merge`: a clean rebase of a head that had passed everything (`testsOnly`), once its tests pass again. Proposed: none; the finalizer does this.
 - Stops with their labels and comments when a limit is reached.
@@ -196,10 +196,20 @@ Checkpoints saved in the issue's state: `continuations`, `fixRounds`, `conflictF
 
 ### Sync
 
+Proposed ([`sync-at-edges`](Pipeline-Roles#sync-at-edges), Axlog, 2026-10-17: "Sync should happen at the beginning, before the edits, and the end."):
+- The implementor syncs only at the start of an entry, before any edit:
+  - `implement`, so the branch starts at the base's head;
+  - `fix`, after any return to the implementor: review, acceptance or security findings, or a finalizer `conflict` or `retest` finding;
+  - a job that resumes an interrupted implementor entry: a killed job, a crash, a rate-limit deferral or an orchestrator restart.
+- The only other sync is the finalizer's rebase in `finalize`, after the merge-order wait ([Finalizer](Pipeline-Roles-Finalizer)).
+- No sync runs while an entry runs, between its continuation sessions, or as a step of its own after a review clears. A planned handoff at `contextLimits.soft` or `hard` is not an interruption. Today's `review` or `rereview` → `sync` → `checks` path goes straight to `checks`.
+- A start sync that conflicts runs the conflict resolver first, in that entry, before the writer edits.
+
+Today:
 - `sync-base` rebases the branch onto the base, or onto the prerequisite's branch for a stacked issue, and replies the new `stackedOn`. A clean rebase moves to `checks`. A head unchanged by the rebase moves on without a comment.
 - A conflict never waits for a human. `sync-base` leaves the rebase stopped in the checkout, and the conflict resolver finishes it. Where the sides contradict, it keeps what the base now does, re-applies the branch's change on top as far as it still makes sense, and says what it chose. It also fixes code that merged cleanly but broke. `finish-sync` checks the rebase finished on the current base with no markers before pushing.
 - The conflict resolver doesn't read the practices.
-- A resolver that returns `cannot-fix` leaves the issue at `sync` for next sweep. A rejected resolution retries up to the last attempt, then stops. A failed resolver session aborts the rebase and stops.
+- A resolver that returns `cannot-fix` leaves the issue at `sync` for next sweep (proposed: at its entry's stage, where the next job's start sync tries again). A rejected resolution retries up to the last attempt, then stops. A failed resolver session aborts the rebase and stops.
 - Limits: `maxSyncs` (3; project-buddy 100) rebases and `maxConflictFixes` (2; project-buddy 100) resolvers. Nothing is charged for a resolver or a re-check: the rebase allowance is gone (`budgets-bound-context`, Axlog, 2026-10-16).
 - A resolver that runs out of room hands off to a continuation on the rebase still in progress. Past `maxContinuations` the rebase is aborted and the issue stops with `agent:stopped-too-large`.
 - A clean rebase of a head that passed every check, acceptance and the security review sets `testsOnly`, so only the tests run again.
@@ -211,7 +221,7 @@ Checkpoints saved in the issue's state: `continuations`, `fixRounds`, `conflictF
 - Every stacking decision on the ops side lives in `src/stack.ts`: where a claim starts the checkout, which ref `sync-base` rebases onto, and what `prepare-review`, `verify` and `finish-sync` measure from. The stages' side is `src/workflow/stages/stacked.ts`: they pass `st.stackedOn` in their payloads and copy the `stackedOn` a sync replies.
 - `sync-base` rebases onto the prerequisite's head while it is open, and onto the base once its PR merged or its issue closed as completed. It replays only the dependent's own commits (`rebase --onto <target> <saved prerequisite head>`), so a squash-merged prerequisite leaves none of its commits behind.
 - An issue closed as completed counts as merged. If one is closed as done without its PR merging, the dependent unstacks early, drops the prerequisite's commits, and its checks run on the base alone.
-- When the prerequisite's head moves or it merges, a stacked issue at `sync` through `merge` restarts at `sync` (`restackToSync`). Only one moved back from `merge` keeps its passed head, so a clean rebase re-runs only the tests. One moved back from `checks`, `accept` or `security` goes through acceptance and the security review again. Proposed (`finalizer-role`): the finalizer handles a stacked issue's rebase when it reaches `finalize`, so nothing restarts it at `sync`.
+- When the prerequisite's head moves or it merges, a stacked issue at `sync` through `merge` restarts at `sync` (`restackToSync`). Only one moved back from `merge` keeps its passed head, so a clean rebase re-runs only the tests. One moved back from `checks`, `accept` or `security` goes through acceptance and the security review again. Proposed (`finalizer-role`, `sync-at-edges`): nothing restarts a stacked issue at `sync`. It rebases onto the prerequisite's head, or onto the base once the prerequisite merged, at its next implementor entry's start or in `finalize`.
 
 ### Checks
 
@@ -284,8 +294,9 @@ Rows marked `step machine` test today's stages. With `role-state-machines` they 
 | No PR text (new) | pure module | an implementer reply with `prTitle` or `prBody` is malformed | none yet |
 | One job (new) | stage job, runner | a job entered at `fix` with every finding resolved and green checks saves at `checks` on the way, and ends at `accept` in one checkout | none yet |
 | One job restarts mid-way (new) | stage job, `locate` | a job killed in `checks` starts again at `checks`, not `fix` |
-| Finalizer findings (new) | machine, local git | a `conflict` finding runs the rebase and the resolver inside `fix`, then `checks`; a `retest` finding runs the CI fixer, then `checks`; both end at `accept` | none yet |
-| Sync with nothing to do (new) | machine | a branch already on the target's head saves at `checks` with no `sync-base` and no comment | partly: `sync-base` reports an unchanged head today |
+| Finalizer findings (new) | machine, local git | a `conflict` finding runs the rebase and the resolver in the `fix` entry's start sync, then `checks`; a `retest` finding runs the CI fixer, then `checks`; both end at `accept` | none yet |
+| Sync with nothing to do (new) | machine | a start sync on a branch already on the target's head goes on to the entry's first state with no `sync-base` and no comment | partly: `sync-base` reports an unchanged head today |
+| Sync at edges (new) | machine, stage job | `sync-base` runs before any writer session in an `implement` entry, a `fix` entry and a resumed entry; a start-sync conflict runs the resolver before the writer; no `sync-base` runs between continuations, after a clean review or re-review, or in `checks` after a fix in the same job | none yet |
 | Checks with nothing to do (new) | machine | a head equal to `verifiedSha`, with nothing moved and no `retest` finding, saves at `accept`, running no op | none yet |
 | Implementer changed nothing (new) | machine | `done` with no code change and failing spec tests stops with `the implementer changed nothing` | none yet |
 | Wiki read-only (new) | stage job | an implementor session's wiki edits aren't committed and are recorded in `lostChanges` | none yet |
@@ -302,4 +313,4 @@ Rows marked `step machine` test today's stages. With `role-state-machines` they 
 
 ## Sources
 
-The requirements above take in the wiki decisions this role follows, as of wiki `f1b2944` (2026-10-16): `implementer-handoff`, `bounded-fix-loop`, `conflicts-never-stop`, `verification`, `wiki-flows`, `stacked-branches`, `linked-draft-prs`, `worktrees-and-branches`, `wiki-docs`, `spec-reads-practices`, `flakes-are-failures`. From this split, not on the wiki yet: `tests-added-derived`, `spec-names-test-interfaces`, `spec-writes-failing-tests`, `implementor-reads-wiki`, `pipeline-commit`, `pr-text-derived` (awaiting Axlog's answer) (decisions in the owner's notes, not public). Once the specs are approved, `prune-wiki-decisions` deletes or trims the wiki sections the specs make redundant.
+The requirements above take in the wiki decisions this role follows, as of wiki `f1b2944` (2026-10-16): `implementer-handoff`, `bounded-fix-loop`, `conflicts-never-stop`, `verification`, `wiki-flows`, `stacked-branches`, `linked-draft-prs`, `worktrees-and-branches`, `wiki-docs`, `spec-reads-practices`, `flakes-are-failures`. From this split, not on the wiki yet: `tests-added-derived`, `spec-names-test-interfaces`, `spec-writes-failing-tests`, `implementor-reads-wiki`, `pipeline-commit`, `pr-text-derived` (awaiting Axlog's answer) (decisions in the owner's notes, not public). From this split, on the wiki: [`sync-at-edges`](Pipeline-Roles#sync-at-edges). Once the specs are approved, `prune-wiki-decisions` deletes or trims the wiki sections the specs make redundant.

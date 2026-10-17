@@ -112,7 +112,7 @@ Restart (proposed: `every-role-resumes`): an interrupted tick runs again from a 
   |---|---|
   | triage | `triage` |
   | spec writer | `spec` |
-  | implementor | `implement`, `open-pr` (proposed: removed, `spec-writer-opens-pr`), `fix`, `sync` (proposed: moves to the finalizer), `checks` |
+  | implementor | `implement`, `open-pr` (proposed: removed, `spec-writer-opens-pr`), `fix`, `sync` (proposed: no stage of its own; it runs at the start of each implementor entry and in `finalize`, [`sync-at-edges`](Pipeline-Roles#sync-at-edges)), `checks` |
   | reviewer | `review`, `accept`, `security` (proposed: also `final-security`) |
   | merger (proposed: finalizer, `finalizer-role`) | `merge`, `publish` (proposed: `finalize`, replacing `sync` and `merge`, then `land` and `publish`) |
 
@@ -130,7 +130,7 @@ Restart (proposed: `every-role-resumes`): an interrupted tick runs again from a 
 ### Scheduling rules (today)
 
 - **Caps:** at most `maxJobs` live jobs (default 4), and at most each stage's `stageCaps` (default 2 for `triage`, `spec`, `review`, `accept` and `security`).
-- Proposed (`implementor-one-job`): an implementor job moves through fix, sync and checks. It counts once toward `maxJobs`, and toward the stage cap of the stage its `job.json` names now. The snapshot reads that stage each tick. An issue with a live job still gets no decision, whatever stage its state names.
+- Proposed (`implementor-one-job`): an implementor job moves through fix, sync and checks (proposed: fix and checks, `sync-at-edges`). It counts once toward `maxJobs`, and toward the stage cap of the stage its `job.json` names now. The snapshot reads that stage each tick. An issue with a live job still gets no decision, whatever stage its state names.
 - **Writers are gated on files:**
   - Proposed (`spec-writes-failing-tests`): `spec` jobs commit stubs and tests, but run before `st.files` exists. They stay ungated, since their files land only on the issue's own branch, and the commit check requires every file they touched to be in the `files` they declare. Overlap counts from `implement` on, as today.
   - The spec's `st.files` is the change's file set. A restart after a stop keeps it. An issue without it takes its body's `Files: …` line, which a split writes, and an issue with neither takes `**`.

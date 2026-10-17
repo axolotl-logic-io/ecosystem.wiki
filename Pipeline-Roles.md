@@ -12,7 +12,7 @@ The specs leave out session token budgets (the per-role budgets in `ROLE_BUDGETS
 |---|---|---|---|
 | Triage | [Triage](Pipeline-Roles-Triage) | `triage` | triage (reader) |
 | Spec writer | [Spec writer](Pipeline-Roles-Spec-Writer) | `spec`; proposed: also creates the branch and opens the draft PR (`spec-writer-opens-pr`) | spec writer (specifier) |
-| Implementor | [Implementor](Pipeline-Roles-Implementor) | `implement`, `open-pr` (proposed: removed), `fix` (the fixer), `sync` (proposed: moves to the finalizer), `checks` | implementer, fixer, conflict resolver, CI fixer (all writer) |
+| Implementor | [Implementor](Pipeline-Roles-Implementor) | `implement`, `open-pr` (proposed: removed), `fix` (the fixer), `sync` (proposed: no stage of its own; it runs at the start of each implementor entry and in `finalize`, [`sync-at-edges`](#sync-at-edges)), `checks` | implementer, fixer, conflict resolver, CI fixer (all writer) |
 | Reviewer | [Reviewer](Pipeline-Roles-Reviewer) | `review`, `fix` (the re-review), `accept`, `security`; proposed: also `final-security` | three lenses, aggregator, re-reviewers, check-fix reviewers, acceptance verifier, security reviewer (all reader) |
 | Finalizer (today the merger; proposed: `finalizer-role`) | [Finalizer](Pipeline-Roles-Finalizer) | `merge`, `publish`, plus closing parents and cleanup; proposed: `finalize` (taking over the implementor's `sync`), `land` and `publish` | none (the wiki conflict resolver runs inside merge and publish today; proposed: it moves to the spec writer, `merge-only-when-ready`) |
 | Orchestrator | [Orchestrator](Pipeline-Roles-Orchestrator) | none: it starts the other roles' stage jobs, and the operator chooses which roles it runs (proposed) | the escalation agent, optional and off by default |
@@ -133,7 +133,7 @@ Each role's lifecycle checks by script, before any session, whether its stage ha
 | after implement | no code change while spec tests still fail | stop: `the implementer changed nothing` |
 | after implement | no code change and no wiki change | stop as not doable, as today |
 | fix | no open blocking findings | `sync`, as today (proposed: `checks`) |
-| sync (proposed: in `finalize`) | the branch already contains the target's head | `checks`, with no rebase (proposed: the finalizer skips the rebase, and the retest too when the head is `verifiedSha` with CI green) |
+| sync (proposed: at the start of each implementor entry and in `finalize`, `sync-at-edges`) | the branch already contains the target's head | `checks`, with no rebase (proposed: the entry goes on with no rebase; the finalizer skips the rebase, and the retest too when the head is `verifiedSha` with CI green) |
 | checks | head equals `verifiedSha`, and nothing moved | `accept`, or `merge` with `testsOnly` (proposed: `accept` only) |
 | review | empty diff | stop: `nothing to review` |
 | accept | head equals `acceptedSha` (new), with the diff unchanged | `security` |
@@ -154,6 +154,32 @@ Each spec names the ones it needs. All live in `apps/issue-pipeline/test/` and r
 - **Ops CLI:** `runOps()` in `ops-run-test-kit.mjs` sends one framed request to `src/ops.ts`, against real git repos (`ops-fixture.mjs`, `ops-test-kit.mjs`, `verify-test-kit.mjs`) and the fake `gh` (`fake-gh.mjs`). Read GitHub effects with `effectsOf` and `stateOf` from `gh-effects.mjs`.
 - **Stage job:** `runJob` and `startJob` in `job-test-kit.mjs` run `node src/job.ts` with a fake `ops.mjs` and a fake RPC `pi` (`fake-rpc-pi.mjs`). Assert the ops log (`logOf`), pi's command lines and env (`piCommands`), and `job.json` (`statusOf`).
 - **Orchestrator:** the pure scheduler, watchdog and stacking rules with recorded snapshots (`orchestrator-fixtures.mjs`), and the tick with `orchestrator-world-test-kit.mjs`.
+
+## Split decisions
+
+Decisions made for the split that are public. The others are in the owner's notes.
+
+### sync-at-edges
+
+Axlog (2026-10-17): "Sync should happen at the beginning, before the edits, and the end. The implementor writing the code shouldn't be syncing and once started, they should finish and then merge the result. If the whole agent gets interrupted or the issue bounces away and back, there should be a sync in those cases. Essentially minimizing when/where we sync."
+
+The operating session settled the details in automatic mode (2026-10-17). A sync brings a branch up to the base: it rebases the branch onto the base, or onto the prerequisite's head while the issue is stacked. A sync runs only at these points:
+1. At the start of each implementor entry, before any edit:
+   - `implement`, so the branch starts at the base's head;
+   - `fix`, after any return to the implementor: review, acceptance or security findings, or a finalizer `conflict` or `retest` finding;
+   - a job that resumes an interrupted implementor entry: a killed job, a crash, a rate-limit deferral or an orchestrator restart.
+2. In `finalize`, after the merge-order wait, as the [Finalizer](Pipeline-Roles-Finalizer#lifecycle-proposed-finalizer-role-final-security-review) page describes.
+
+A sync never runs in between:
+- not while an implementor entry runs;
+- not between an entry's continuation sessions. A planned handoff at `contextLimits.soft` or `hard` is not an interruption;
+- not as a step of its own after a review clears. Today's path from `review` or `rereview` through `sync` to `checks` goes straight to `checks`.
+
+A rebase at an entry's start that conflicts runs the conflict resolver first, in that entry, before the writer edits. The finalizer still never resolves a conflict. It sends a `conflict` finding, and the `fix` entry's start sync handles it.
+
+Why: every sync moves the base under the issue. Checks then have to run again, and today acceptance and security too. On 2026-10-17, #303 went back from `accept` to `sync` when #330 merged, and #316 waited behind #304 and #303 and still needs its own re-check. A sync at an entry's start costs nothing extra, since checks follow every writer entry anyway. The sync in `finalize` is the one before landing.
+
+Refines `finalizer-role`, which moved sync to the finalizer. Keeps `final-security-review`.
 
 ## Open questions for the whole split
 
