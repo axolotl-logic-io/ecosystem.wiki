@@ -88,7 +88,7 @@ These apply to every role. They come from the wiki decisions named in brackets, 
 - The checkout's `origin` is the real remote. It is set up like the clone: credential helper, name and email, and the pre-push hook that refuses pushes except from the ops tool. `src/clone-setup.ts` holds that setup for both clones.
 - With a wiki, the job keeps `work/<slug>/wiki-mirror.git`, fetched without `--prune` under the wiki lock, and clones it into `<job dir>/docs`, beside the code checkout `<job dir>/repo` (`separate-checkouts`, #338); the job dir is the sessions' cwd and isn't a git repo. Every stage gets `docs/` (`every-role-reads-wiki`). A repo with no wiki yet gets no wiki checkout.
 - On every exit (finished, failed, or stopped after the interrupt save), the job:
-  - records the paths left uncommitted as `lostChanges` in `job.json`, and drops them;
+  - saves what is left uncommitted as patches in the `dropped/` folder of the issue's run directory, records the paths as `lostChanges` and the patches as `droppedPatches` in `job.json`, and drops the changes; nothing ever applies a patch (`dropped-changes-saved`, #369);
   - runs the `push` op for a writer with commits on neither `origin/<base>` nor `origin/agent/issue-N`;
   - keeps unpushed wiki commits as `agent/issue-N` in the wiki mirror, where the issue's next job starts from them (and deletes that ref when there are none);
   - removes the checkout.
