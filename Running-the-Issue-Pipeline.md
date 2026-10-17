@@ -115,6 +115,7 @@ Schedules copy the script when created. After editing `workflow.js`, run `/pipel
 | Finish current work but take no new issues | Set `takeNewWork: false` in the repo config (Axlog, 2026-10-14). Lanes keep working issues already labeled `agent:working` and answered questions, and skip the rest. Set it back to `true`, or remove it, to take new issues again. The next sweep reads it. |
 | Merge into a branch other than the default | Set `baseBranch` in the repo config and retarget the open PRs with `gh pr edit <n> --base <branch>`. The pipeline closes each issue after its PR merges, since GitHub doesn't for a non-default base. project-buddy uses `integration`; `scripts/deploy.sh` moves `main`. The next sweep reads it. |
 | Keep the pipeline off a kind of issue | List its labels in `skipLabels` in the repo config. project-buddy skips `deploy`, its deploy tickets. The next sweep reads it. |
+| Tell a running session something | Send it a message with `job.mjs --steer`; see [Steer a running session](#steer-a-running-session). It works for a writer, for example to tell an implementer to wrap up early. |
 | See why it stopped | Read the comment it posted, then `runs/<owner>__<repo>/issue-<n>/` for logs and diffs. |
 
 ## Change the pipeline
@@ -177,7 +178,15 @@ It claims #N, runs only that stage, releases the issue and prints the sweep's su
 
 **`job.json`.** While a job runs, `runs/<slug>/issue-N/job.json` holds its `pid`, `issue`, `stage`, `lane`, `startedAt`, the steer `socket` and its `outcome` (null while it runs), and one record per launch it started: `key`, `kind` (`session` or `ops`), `pid`, `session` (the JSONL path, null for ops), `startedAt`, `lastEventAt`, `toolFailures` (consecutive failed calls of the tool that failed last; a success, or another tool's failure, starts the count again), `lastToolFailure` (that last failure's `tool` and `error` text, clipped to 2 000 characters; null after a success), `usage` (summed from its assistant messages), `tokenBudget` (a writer session's budget, `min(roleBudgets[role], sessionTokenCap)`, which the watchdog stops it past; null for any other session, for ops and in an older file (Axlog, 2026-10-16)), `contextTokens` (the token total of its latest assistant message that reported usage, its live context size; 0 before the first, and in an older file), `peakContext` (the highest turn context the session has shown, a turn's context being the input, cache-read and cache-write tokens of one assistant message; `0` for ops and for a session with no usage yet, and for a launch in an older file), `firstContext` (the first turn's context; null before it, for ops and in an older file), `turns` (the assistant messages that reported usage), `contextStop` (`{"context":N}` when a writer session passed `contextLimits.hard` at turn context N and was stopped, null otherwise; an older file's `result` field is ignored), `resumed` and `outcome` (null until its result goes back to the sweep, then `ok` or `failed`). An older file may still hold a `<key>.retry` record from the reader retry the job no longer runs (#272); it reads like any other record. The job rewrites it atomically (a temp file renamed over it) on every record a session prints and whenever a launch starts or ends. When the job ends, `outcome` is `{"kind":"finished"}`, `{"kind":"stopped","signal":…}` or `{"kind":"failed","error":…}`, with `endedAt`. When the job removes its own checkout at exit (see [worktrees-and-branches](Issue-Pipeline#worktrees-and-branches)), `lostChanges` lists the uncommitted paths it dropped (wiki paths under the wiki's folder), `[]` when there were none; a writer's exit push appears as the launch `exit-push-1`. A stage that runs a registered role (`src/roles/registry.ts`, #301) also lists its role's `steps`, one per effect it ran: `at` (the state or step), `effect` (`op`, `check`, `session` or `end`), `name`, `startedAt`, `endedAt` and `result` (both null while it runs); a sweep stage's file has no `steps`. A job whose file can't be written runs on and says why on stderr.
 
-**Context limits.** The job holds each writer session (implementer, fixer, CI fixer and the rebase conflict resolver, the sessions of the `issue-pipeline-writer` agent) to the config's `contextLimits`, measured on each turn's context: one steer past `soft` telling it to hand off, and past `hard` an `abort` (then `SIGKILL` after 5 s) and a `handoff` result. Any other session (triage, spec writer, reviewers, re-reviewers, aggregator, acceptance verifier, security reviewer) is neither steered nor stopped, however large its context grows, and isn't retried (Axlog, 2026-10-16). Its turn contexts still show in `peakContext` and in the context log.
+**Context limits.** The job holds each writer session (implementer, fixer, CI fixer and the rebase conflict resolver, the sessions of the `issue-pipeline-writer` agent) to the config's `contextLimits`, by default `soft` 175000 and `hard` 225000 tokens (`wrap-up-at-175k`). It measures each turn's context: the input, cache-read and cache-write tokens of one assistant message.
+
+- **Wrap-up steer at `soft`.** The session gets one steer. It tells the session to finish the edit it is in the middle of and start no new ones, make it build and commit it, write `handoff.md` as the summary for the next round, and return `handoff`. The summary says what is done, what is left in order, the decisions made and why, the traps and dead ends found, and the branch state with the last commit and whether the checks pass, since the next session starts from it alone. Each writer's task states the same rule up front, with both limits.
+- **Stop at `hard`.** The job sends an `abort` (then `SIGKILL` after 5 s), and the session's result is a `handoff`.
+- **Stop handoff.** When the session left no `handoff.md`, or left it as it found it, the job writes one: a header saying the session was stopped before it wrote its summary, `git log --oneline` of the session's commits since it started, `git status --short` and `git diff --stat HEAD` of its uncommitted work, and its last assistant text, cut to 2000 characters. The next round's task points at `handoff.md` as usual.
+- **WIP commit.** Before writing that handoff, the job commits the uncommitted work as one `WIP:` commit through the commit hooks (`kill-saves-writer-work`), and the exit push pushes it. It leaves the work uncommitted when the checkout is off its branch, mid rebase, merge, cherry-pick or revert (a conflict resolver keeps its rebase in progress), or has unmerged paths, or when the hooks refuse the commit; the handoff says which.
+- **Config check.** `loadConfig` refuses a `hard` at or above any writer's watchdog budget, `min(roleBudgets[role], sessionTokenCap)` for the implementer, fixer and CI fixer (300000 by default), because the watchdog would then kill the session before the job stops it.
+
+Any other session (triage, spec writer, reviewers, re-reviewers, aggregator, acceptance verifier, security reviewer) is neither steered nor stopped, however large its context grows, and isn't retried (Axlog, 2026-10-16). Its turn contexts still show in `peakContext` and in the context log.
 
 **Context log.** As each session launch ends, the job appends one JSON line to `runs/<slug>/issue-N/context.jsonl`, which the next job never overwrites (Axlog, 2026-10-16): `at`, `issue`, `stage`, `key`, `role` (the budget role: `triage`, `spec`, `implementer`, `reviewer`, `aggregator`, `fixer`, `rereviewer`, `ciFixer` or `verifier`; the conflict resolver logs as `fixer`, the security reviewer as `reviewer` and the check-fix reviewers as `rereviewer`), `agent` (the installed agent), `model`, `ended` (`ok` or `failed` as its result says, `handoff` when it returned a handoff or the job stopped it at `hard`, or `killed` when it ended while the job was stopping on SIGTERM or SIGINT, as the watchdog sends), `peakContext` (its highest turn context), `contextTokens` (its latest message's token total at the end), `firstContext` (its first turn's context, null with no turn), `turns` (the messages that reported usage), `usage` (summed `input`, `output`, `cacheRead` and `cacheWrite`) and `contextStop` (`{"context":N}` when a writer was stopped at `hard`, else null). It holds numbers and names only, never a prompt, reply or tool text. A session that never started writes no line, and a write that fails is reported on stderr and the job goes on. Peak context per role and stage, with percentiles, and the ten largest sessions:
 
@@ -195,13 +204,7 @@ jq -s -r 'def pct(p): sort | .[(length * p | ceil) - 1];
 
 **Resume.** Run the same stage with `--resume` to carry on a stopped job's sessions. A session launch with no outcome in the earlier `job.json` whose file is still on disk reopens with `pi --session <that file>` and a prompt saying the session was interrupted; its tokens are its recorded `usage` plus the new process's, so each counts once. Any other launch starts fresh, as does every launch when there is no readable earlier `job.json`. Ops launches are never resumed. `--resume` is refused for a stage that runs a registered role: the job exits 1 with `job: --resume doesn't apply to stage <stage>; it restarts from what is done` on stderr before it checks anything out, since such a stage always restarts from what the issue's saved state shows is done.
 
-**Steer.** Send a message to a live session of a running job:
-
-```
-node $ISSUE_PIPELINE_ROOT/job.mjs --config <…> --issue N --steer <launch key> --message "<text>"
-```
-
-The job listens on the socket `job.json` names (`runs/<slug>/issue-N/job.sock`, or a hashed name in the temp folder when that path is too long for a socket) and passes the message to pi as an RPC `steer`. The command exits 0 when pi accepted it, and 1 with the reason when there is no running job, the key is not a live session, or pi refused.
+**Steer.** Send a message to a live session of a running job, a writer's included; see [Steer a running session](#steer-a-running-session).
 
 **Boundary.** Print what a stage job would run with, starting nothing (no claim, ops, pi, `job.json` or socket):
 
@@ -210,6 +213,34 @@ node $ISSUE_PIPELINE_ROOT/job.mjs --config <…> --issue N --stage <stage> --pri
 ```
 
 It prints one JSON line, `{"role","checkout","env","network"}`, where `checkout` is the job's own checkout, `work/<slug>/jobs/issue-N-<stage>` (not created by the print), `env` lists the names, never the values, of the environment its role's sessions get, and exits 0. It can't be combined with `--steer`. The repo config's optional `jobRoles` key sets each role's (`reader`, `writer`, `merger`) `tokenEnv`, the job variable whose value that role's sessions get as `GH_TOKEN`, and `network`, the hosts it may reach (recorded only), for example `"jobRoles": {"writer": {"tokenEnv": "PIPELINE_WRITER_TOKEN"}}`. A malformed `jobRoles` fails the job with exit 1. See [Job boundaries](Issue-Pipeline#job-boundaries).
+
+## Steer a running session
+
+To send a message by hand to a live session of a running stage job, use `job.mjs --steer`. It works for a writer's session (implementer, fixer, CI fixer or conflict resolver) as well as a reader's, for example to tell an implementer to wrap up early.
+
+1. Find the session's launch key, a session launch in the issue's `job.json` with no `outcome` yet:
+
+   ```sh
+   jq -r '.launches[] | select(.kind == "session" and .outcome == null) | .key' \
+     "$ISSUE_PIPELINE_ROOT/runs/SLUG/issue-ISSUE_NUMBER/job.json"
+   ```
+
+2. Send it the message:
+
+   ```sh
+   node "$ISSUE_PIPELINE_ROOT/job.mjs" \
+     --config "$ISSUE_PIPELINE_ROOT/repos/SLUG.json" \
+     --issue ISSUE_NUMBER --steer LAUNCH_KEY --message "MESSAGE"
+   ```
+
+   - `SLUG`: the repo as `<owner>__<repo>`, `axolotl-logic__project-buddy` for project-buddy.
+   - `ISSUE_NUMBER`: the issue the job works on.
+   - `LAUNCH_KEY`: the key from step 1. An implementer's looks like `i7-implement-3`.
+   - `MESSAGE`: the text the session gets.
+
+The job listens on the socket `job.json` names (`runs/<slug>/issue-N/job.sock`, or a hashed name in the temp folder when that path is too long for a socket) and passes the message to pi as an RPC `steer`, which the session reads at its next turn. The command exits 0 when pi accepted it, and 1 with the reason when there is no running job, the key is not a live session, or pi refused.
+
+A message by hand changes nothing in the job's own wrap-up steer and stop (see **Context limits** under [Stage jobs](#stage-jobs)).
 
 ## Orchestrator
 

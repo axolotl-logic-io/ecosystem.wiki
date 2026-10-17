@@ -166,7 +166,8 @@ Checkpoints saved in the issue's state: `continuations`, `fixRounds`, `conflictF
 
 ### Continuations (every writer)
 
-- Each writer prompt states `contextLimits.hard` in tokens. Past it, a session commits what builds, writes `handoff.md` and returns `handoff`. The conflict resolver finishes the rebase steps it can and leaves the rest in progress, never aborting.
+- Each writer prompt states `contextLimits.soft` (default 175000) and `contextLimits.hard` (default 225000) in tokens (`wrap-up-at-175k`). Past `soft`, a session finishes the edit it is in, starts no new ones, makes it build and commits it, writes `handoff.md` as the next round's summary (what is done, what is left in order, decisions and why, traps and dead ends, the branch state with the last commit and whether the checks pass) and returns `handoff`; the job's one steer at `soft` says the same. At `hard` the job stops it. The conflict resolver finishes the rebase steps it can and leaves the rest in progress, never aborting.
+- A writer stopped at `hard` that wrote no `handoff.md` (or left it unchanged) gets one from the job: a header saying so, its commits since it started, its uncommitted work and its last assistant text, cut to 2000 characters. The job first commits the uncommitted work as one `WIP:` commit when the checkout is on its branch with no git operation in progress and the commit hooks allow it.
 - A handoff starts a continuation of the same stage from the handoff, up to `maxContinuations` (1) per stage per issue. Counts are kept per stage in `continuations`, read only through `stages/continuation.ts`, which reads the older single number as the implementer's count.
 - A handoff past the cap stops the issue with `agent:stopped-too-large`. A resolver's rebase is aborted first.
 - A continuation is not another fix round, CI fix or conflict fix.
@@ -231,7 +232,7 @@ Checkpoints saved in the issue's state: `continuations`, `fixRounds`, `conflictF
 
 - Every requirement above has a test at one of the interfaces below, and `mise //apps/issue-pipeline:check` passes.
 - The role's stages, ops and replies live in modules the other roles don't import, apart from the shared parts the index lists.
-- Only this role's sessions run as `writer`, and every writer stops at `contextLimits.hard` with a handoff.
+- Only this role's sessions run as `writer`, and every writer is steered to wrap up at `contextLimits.soft` and stops at `contextLimits.hard` with a handoff.
 - Every exit leaves the branch on GitHub at the pushed head, with nothing the issue needs only in a local checkout. The stage job's exit push covers writers with unpushed commits, and unpushed wiki commits are kept in the wiki mirror (see the index's shared checkout rules).
 - Proposed: the spec writer's tests, as of `specTestsSha` (apart from what rebases brought in), pass on the branch at `review` and at every later verify.
 - The role's own tests have no flakes. A flaky test is a failure to fix, never a rerun.
@@ -249,7 +250,7 @@ Checkpoints saved in the issue's state: `continuations`, `fixRounds`, `conflictF
   - `push`, `open-pr`, `close-pr`, `sync-base`, `finish-sync`: `runOps` against `ops-fixture.mjs` repos and the fake `gh`, checking the branch on the local origin with `sh` and GitHub effects with `effectsOf`.
   - `verify` and `ci-status`: `verify-test-kit.mjs` (`verifyKit`, `ask`), against a real repo with its own `typescript`.
   - `wiki-check`: `runOps` against `ops-fixture.mjs` (`wiki-check-op.test.mjs`), and `src/wiki-check.ts` called directly (`wiki-check.test.mjs`).
-- **Stage job:** `runJob` with `--stage implement`, `fix`, `sync` or `checks`, using `fake-rpc-pi.mjs` scripts whose turns raise the context. Assert the soft-limit steer, the hard-limit stop as a `handoff`, the exit push, and `GH_TOKEN` only from the writer's `tokenEnv`.
+- **Stage job:** `runJob` with `--stage implement`, `fix`, `sync` or `checks`, using `fake-rpc-pi.mjs` scripts whose turns raise the context. Assert the soft-limit steer's text, the hard-limit stop as a `handoff`, the handoff and WIP commit the job writes for a stopped writer, the exit push, and `GH_TOKEN` only from the writer's `tokenEnv`.
 
 ## Test plan
 
@@ -270,7 +271,7 @@ Rows marked `step machine` test today's stages. With `role-state-machines` they 
 | Stacked sync | step machine, ops CLI | requests carry `stackedOn`; unstack after the prerequisite merges | `workflow-stages-sync-stacked.test.mjs`, `sync-ops-stacked.test.mjs` |
 | Checks | step machine, built sweep | wiki-check first; verify; CI pending defers; CI fix reviewed by two lenses; `maxCiFixes` stop; `testsOnly` goes to merge | `workflow-stages-checks-next.test.mjs`, `workflow-stages-checks.test.mjs`, `workflow-stages-flows-next.test.mjs` |
 | Verify | ops CLI | commands, `fails-before-fix` and its skips, lockfiles, migrations, stacked base | `verify.test.mjs`, `verify-fails-before-fix.test.mjs`, `verify-stacked.test.mjs`, `ci-status.test.mjs` |
-| Context limits | stage job | soft steer; hard stop becomes a handoff | `job-context-limit.test.mjs` |
+| Context limits | stage job | soft steer to wrap up; hard stop becomes a handoff, with the job's handoff and WIP commit when the session wrote none; `hard` below every writer's budget | `job-context-limit.test.mjs`, `job-context-wrap-up.test.mjs`, `config-context-limits.test.mjs` |
 | Exit push | stage job | a writer's unpushed commits are pushed on exit; uncommitted paths are recorded as `lostChanges` | `job-checkout.test.mjs`, `ops-stop-push.test.mjs` |
 | Writer boundary | stage job | only writer stages and writer sessions get `GH_TOKEN` | `job-roles.test.mjs`, `job-boundary.test.mjs` |
 | Role isolation (new) | lint or unit | the role's modules import nothing from the other roles' modules | none yet |
