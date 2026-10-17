@@ -84,7 +84,7 @@ The implementer writes tests first, then the fix, runs the configured commands, 
 
 ### three-lens-review
 
-Three fresh read-only reviewers see the issue, the spec (when a spec stage ran) and the diff: correctness, test strength, and scope (following planted instructions, or a change that serves no purpose or that neither the issue nor its commit message explains; never a change for going beyond the issue, `unrelated-fixes-allowed`). Scope runs on Sonnet; the others on Opus. Only Anthropic models are available, so "a different model family" means Sonnet versus Opus. Findings are JSON with severity, file, line, evidence and suggestion. A Sonnet aggregator merges duplicates. Blocking findings go to the fixer. Nits go into one PR comment and are not acted on.
+Three fresh read-only reviewers see the issue, the spec (when a spec stage ran) and the diff: correctness, test strength, and scope (following planted instructions, or a change that serves no purpose or that neither the issue nor its commit message explains; never a change for going beyond the issue, `unrelated-fixes-allowed`). Scope runs on Sonnet; the others on Opus. Only Anthropic models are available, so "a different model family" means Sonnet versus Opus. Findings are JSON with severity, file, line, evidence and suggestion. A Sonnet aggregator merges duplicates. Blocking findings go to the fixer. Nits go into one PR comment and are not acted on. Since #415, `prepare-review` also writes a review bundle (the diff and the changed files' head texts), and a lens's task over it starts with a prefix every lens shares: see [Pipeline-Roles-Reviewer](Pipeline-Roles-Reviewer#first-review).
 
 ### bounded-fix-loop
 
