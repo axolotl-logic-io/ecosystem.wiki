@@ -380,3 +380,11 @@ Settled by the operating session in automatic mode, 2026-10-17. Part of cutting 
 
 Rejected: listing reads made through `bash` (`cat`, `sed -n`), which would mean parsing shell commands. Nothing a job hands a session or an extension changed shape: the ledger is plain markdown appended to the handoff, and the handoff lead only gains a sentence.
 
+### spec-practices-digest
+
+Settled by the operating session in automatic mode, 2026-10-17. The spec writer read about 53 KB of practices in full before every session, and retyped its whole committed spec draft into its ready reply. Both cost context in every spec session.
+
+- **Practices digest:** the spec writer reads [Coding practices digest](Coding-Practices-Digest), about 2.2k tokens, in place of `AGENTS.md`, `CONTRIBUTING.md` and [Code and tooling decisions](Decisions-Code-and-tooling). It opens a full file only for a rule that bears on its work. The page opens by naming the files it summarises, which win where they differ, and the spec writer updates it in its wiki commit when it changes a practice the digest covers. The config's `practicesDigest` names it. Writers and reviewers still read the full files ([Spec writer](Pipeline-Roles-Spec-Writer), "Reading").
+- **Spec by reference:** a ready reply may set `specInDraft` and leave `spec` empty. The job reads the committed spec draft at the checkout's head into the reply before the reply check in the session and the role read it ([Spec writer](Pipeline-Roles-Spec-Writer), "Spec by reference"). A reply without `specInDraft` still gives the spec inline.
+
+Rejected: a digest in the repo beside `CONTRIBUTING.md`, because the practices pages already live on the wiki and the spec writer already commits wiki pages. Also rejected: `spec` as an object such as `{ file }`, which would change the type of a field the stage's other readers share.

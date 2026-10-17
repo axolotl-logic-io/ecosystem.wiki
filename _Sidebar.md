@@ -7,6 +7,7 @@
   - [Accounts](Decisions-Accounts)
   - [Site and UI](Decisions-Site-and-UI)
   - [Code and tooling](Decisions-Code-and-tooling)
+  - [Coding practices digest](Coding-Practices-Digest)
 - [Blender AI tutor](Blender-AI-Tutor)
   - [How the build runs](How-the-Build-Runs)
   - [Retrospectives](Retrospectives)
