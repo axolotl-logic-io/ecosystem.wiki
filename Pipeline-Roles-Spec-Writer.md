@@ -17,7 +17,7 @@ Proposed (`spec-writer-opens-pr`): the spec writer's lifecycle also creates the 
 
 - **Stage:** `spec` (`src/workflow/stages/spec.ts`, `spec-task.ts`, `spec-split.ts`, and the spec half of `build-replies.ts`).
 - **Ops:** `ask`, `split`, `save-spec` (`src/ops/ask.ts`, `split.ts`, `save-spec.ts`). Proposed (`spec-writer-opens-pr`): also `start-pr`, from triage, and `close-pr`, from the implementor (`src/ops/pr.ts`).
-- **Session:** spec writer, agent `issue-pipeline-specifier`, Opus, replies with `SPEC_SCHEMA` in the sweep and `SPEC_WRITER_SCHEMA` on the role runner. Built (#334): its tools are `read`, `grep`, `find`, `ls`, `edit`, `write`, `bash`, `web_search`, `fetch_content`, `get_search_content` and `codemode`, and the job adds `pipeline_commit`. Its env holds no gh token. Until #335 it isn't held to `contextLimits`, and `job.json` records no context budget for it.
+- **Session:** spec writer, agent `issue-pipeline-specifier`, Opus, replies with `SPEC_SCHEMA` in the sweep and `SPEC_WRITER_SCHEMA` on the role runner. Built (#334): its tools are `read`, `grep`, `find`, `ls`, `edit`, `write`, `bash`, `web_search`, `fetch_content`, `get_search_content` and `codemode`, and the job adds `pipeline_commit`. Its env holds no gh token. Since #335 it is held to `contextLimits`, as the writers' sessions are, and `job.json` records its context budget (`roleBudgets.spec`, 300000 by default, which must be above `contextLimits.hard`).
 - **Job role:** `writer` (#334), so a spec job runs `exit-push` as it exits, though the session holds no token (`pipeline-commit`). The orchestrator still schedules `spec` as a reader, because a spec-stage issue has no `files` to order writers by.
 - **Proposed (`spec-writes-failing-tests`):**
   - verify's `fails-before-fix` check moves here, as a check of the spec writer's tests (see Lifecycle);
@@ -64,6 +64,8 @@ Proposed (`no-tests-of-implementation`), added to `SPEC_SCHEMA`:
 
 Built (#333): these proposed fields, and decision `no-work`, are in `SPEC_WRITER_SCHEMA` (`src/roles/spec-writer/reply.ts`), which spreads `SPEC_SCHEMA`'s fields, with `noTestsReason` typed `["string", "null"]`. The reader `specReadingOf(output, depth)` checks a reply with zod. `SPEC_SCHEMA` itself stays as it is for `workflow.js`'s stage.
 
+Built (#335): `SPEC_WRITER_SCHEMA` also requires `status` (`"done" | "handoff"`) and `summary`, as the writers' schemas do. A reply with status `handoff` reads as a handoff with its summary, whatever its other fields; that covers the session's own handoff and the reply the job builds for a session it stopped at `contextLimits.hard`, which fills the other fields with empty values. A finished session sets `done` with a one-line summary.
+
 For review:
 - `questions` and `subIssues` are required even when unused, so a `ready` reply sends empty arrays.
 - A split must have 2 to 5 parts, but the schema allows 0 to 5, and the stage enforces the minimum.
@@ -73,24 +75,25 @@ For review:
 
 The spec writer runs as a state machine. The shared rules (the table and `transition`, effects, the runner, restarts) are in [Shared](Pipeline-Roles-Shared#role-machines-proposed-role-state-machines). Only the `session` state runs a model. Wiki access: `write` (`spec-writes-wiki`), in the job's `docs/`, at the issue's wiki branch, or at the wiki's base when that branch doesn't exist. Code access: `write`, in `repo/` (#334). `pipeline_commit` lets the session commit any path; the test-file and stub rules are checked after the session by `spec-tests-check`.
 
-Built (#334): `job.mjs --stage spec` runs this machine (`roleOf("spec")` in `src/roles/registry.ts`), and refuses `--resume`. Its script checks are `src/roles/spec-writer/checks.ts` (the reply check with coverage, `publish-spec` and `close-old-pr`) and `checks-git.ts` (the start heads, `spec-tests-check`, the no-work test run and the resets). `claim` and `retry` answer ok, because the job has already claimed the issue. `workflow.js`'s spec stage is unchanged.
+Built (#334): `job.mjs --stage spec` runs this machine (`roleOf("spec")` in `src/roles/registry.ts`), and refuses `--resume`. Its script checks are `src/roles/spec-writer/checks.ts` (the reply check with coverage, `publish-spec` and `close-old-pr`) and `checks-git.ts` (the start heads and what the stage committed since them, `spec-tests-check`, the no-work test run, the removal of the spec draft and the handoff, and the resets). Its end states are in `ends.ts` (#335). `claim` and `retry` answer ok, because the job has already claimed the issue. `workflow.js`'s spec stage is unchanged.
 
-Entry: stage `spec`. `data`: `attempts` (sessions run, at most 2), `startSha`, `startWikiSha`, `reply`, `checkOutput`, `specTestsSha`.
+Entry: stage `spec`. `data`: `attempts` (sessions run, at most 2), `continuations` (sessions started from a handoff, at most the config's `maxContinuations`, #335), `startSha`, `startWikiSha`, `committed` (what the stage committed since the start heads, as `checkout` or `resume` listed it), `reply`, `checkOutput`, `specTestsSha`.
 
 | State | Kind | Does | Result → next |
 |---|---|---|---|
 | `claim` | script | `claim` | ok → `checkout`; not ours → end `released` |
-| `checkout` | script | checks out `agent/issue-N` when it exists on GitHub; otherwise creates it locally from the base, or from the prerequisite's branch for a stacked issue (`--stack-on`). The first `pipeline_commit` push creates it on GitHub. Checks out the wiki at the issue's wiki branch. Saves `startSha` (null when the branch is new) and `startWikiSha`; runs `commands.setup`; writes `issue.md`, triage's plan, `splitSuggested` and the practices list | ok → `session` |
-| `session` | session | the spec writer, with `checkOutput` when retrying; it commits through `pipeline_commit` and replies with `SPEC_SCHEMA` | reply → `check-reply`; failed → `retry` |
-| `check-reply` | script | the end marker, the required sections, interface coverage | `ready` → `check-commits`; `no-work` → `confirm-no-work`; `needs-info` or `split` → `reset`; bad → `retry` |
+| `checkout` | script | checks out `agent/issue-N` when it exists on GitHub; otherwise creates it locally from the base, or from the prerequisite's branch for a stacked issue (`--stack-on`). The first `pipeline_commit` push creates it on GitHub. Checks out the wiki at the issue's wiki branch. Saves `startSha` (null when the branch is new) and `startWikiSha`, unless an earlier start saved them; lists what the stage committed since them (#335: test files, other files such as stubs, whether the spec draft is at the head, and the wiki pages changed); runs `commands.setup`; writes `issue.md`, triage's plan, `splitSuggested` and the practices list | ok → `session` |
+| `session` | session | the spec writer, with `checkOutput` when retrying, and the committed files to continue from (Locate); it commits through `pipeline_commit` as it goes and replies with `SPEC_WRITER_SCHEMA`. Held to `contextLimits` (#335): past `soft` the job steers it once to commit the tests, stubs and spec draft it has and write the handoff; past `hard` the job stops it, writes the handoff (`stop-handoff.ts`), and its reply is a `handoff` | reply → `check-reply`; failed → `retry` |
+| `check-reply` | script | the end marker, the required sections, interface coverage | `ready` → `check-commits`; `no-work` → `confirm-no-work`; `needs-info` or `split` → `reset`; bad → `retry`; `handoff` → `resume`, adding 1 to `continuations` and none to `attempts`, while `continuations` < `maxContinuations`; else end `stopped(too-large)` (`out-of-room`) |
+| `resume` | script | `spec-commits`: lists what the stage committed since the start heads again (#335) | ok → `session`, a continuation whose task begins with the handoff lead |
 | `check-commits` | script | `spec-tests-check` (below) | pass, with code to build → `publish-spec`; pass, with only wiki pages in `files` and no failing tests → `publish-spec` (wiki-only); fail → `retry` |
 | `confirm-no-work` | script | runs the spec writer's tests, if any, at the head, which is the base plus those tests | pass → `reset`; fail → `retry` |
 | `retry` | script | records the failure in `checkOutput` | `attempts` < 2 → `session`; else end `stopped(the spec writer failed twice)` |
-| `reset` | script | resets the branch to `startSha` and the wiki branch to `startWikiSha`, and pushes both (`--force-with-lease`). A branch this stage created (`startSha` null) is deleted on GitHub instead | `needs-info` → `ask`; `split` → `split`; `no-work` → `stop-no-work` |
+| `reset` | script | resets the branch to `startSha` and the wiki branch to `startWikiSha`, and pushes both (`--force-with-lease`). A branch this stage created (`startSha` null) is deleted on GitHub instead. Deletes the handoff file (#335) | `needs-info` → `ask`; `split` → `split`; `no-work` → `stop-no-work` |
 | `ask` | script | `ask` | ok → end `saved(triage)`, with `agent:needs-info` and the spec so far |
 | `split` | script | `split` | ok → end `released`, with `agent:split` on the parent |
 | `stop-no-work` | script | posts the evidence | ok → end `stopped(no-work)`, label `agent:stopped-no-work` |
-| `publish-spec` | script | `save-spec` when the spec is too long for the state; posts the `## Spec` comment | ok, with code in `files` → `open-pr`; ok, wiki-only → `close-old-pr` |
+| `publish-spec` | script | `save-spec` when the spec is too long for the state; posts the `## Spec` comment; then removes the spec draft from the branch in one pushed commit and deletes the handoff file, so the implementer doesn't take it for its own (#335) | ok, with code in `files` → `open-pr`; ok, wiki-only → `close-old-pr` |
 | `open-pr` | script | `start-pr`: finds the branch's PR, or opens a draft PR with the derived title and body (Branch and PR, below); updates the body of one it finds | ok → end `saved(implement)` |
 | `close-old-pr` | script | closes a PR left open by an earlier spec of this issue, with its signed comment; nothing when there is none | ok → end `saved(review)` on the wiki-only path, with no PR |
 
@@ -102,14 +105,14 @@ Ends save these hand-off fields: `spec` or `specFile`, `files`, `interfaces`, `s
 
 **Locate (`every-role-resumes`).** Every start, after a crash too, works out what is done ([Shared](Pipeline-Roles-Shared#restart-from-what-is-done-proposed-every-role-resumes)):
 - `checkout` saves `startSha` and `startWikiSha` in the issue's state the first time, and later starts read them back, so a reset always goes to the heads the spec stage began from;
-- every start then runs the session again. Its pushed stubs, tests and wiki commits are on the branch, and its task says so. The reply isn't kept across a crash;
+- every start then runs the session again, and so does a handoff (#335). The session resumes from its commits and its handoff: `checkout`, or `resume` after a handoff, lists the test files, stubs, spec draft and wiki pages the stage committed since the start heads, and the task names them and says to continue from them, not to start the spec over or rewrite a committed test. The task says to read the handoff file first when it exists, and a continuation's task begins with the handoff lead. The reply isn't kept across a crash;
 - `split` opens only the sub-issues its markers show are missing; the `## Spec`, `ask` and no-work comments are updated in place by their markers;
 - `reset` is a `--force-with-lease` push to the saved start heads, a no-op when already done. It never discards a person's work (built #334): it leaves a branch and stops the issue as a failed step when the remote head isn't the one the job's checkout last fetched or pushed, or when it holds commits since the start head (or the base, for a new branch) that lack the spec writer's `Pipeline-Agent: spec writer` trailer line. The lease is on that known head. A spec session commit without the trailer stops the issue too, which keeps the commit rather than risking someone else's.
 
-Checkpoints: `startSha`, `startWikiSha`, `attempts`.
+Checkpoints: `startSha`, `startWikiSha`, `attempts`, `continuations` (#335). A crash restart keeps them all, so it neither moves the reset target nor resets a limit. A restart after a lifted stop clears `continuations`, as it resets the writer stages' continuations, and keeps the rest.
 
 **`spec-tests-check`**, run in `check-commits`, passes when:
-- the files changed since the base are only test files (`testPathGlobs`), the stub files of `new` interfaces, and the wiki;
+- the files changed since the base are only test files (`testPathGlobs`), the stub files of `new` interfaces, and the wiki. The spec draft, `.issue-pipeline/spec-draft.md`, doesn't count, and needn't be in `files`: `publish-spec` removes it, so it never merges (#335);
 - `wiki-check` passes when the wiki changed;
 - each changed file is in `files`, where a changed wiki page counts as `<wiki dir>/<page>` (the config's wiki `dir`, default `wiki/`, so `wiki/Home.md`);
 - each `new` interface's `where` file exists and names it;
@@ -139,7 +142,7 @@ A `ready` reply with no tests, no wiki change and no code file in `files` fails 
   - the spec writer's test files are derived from the diff from the base to `specTestsSha`, through `testPathGlobs` (`tests-added-derived`).
 - **Needs info:** label `agent:needs-info`, a comment with what it found and up to 5 questions, and the state back at `triage` with the spec so far.
 - **Split:** 2 to 5 sub-issues, label `agent:split` on the parent, no spec.
-- **Stops:** `the spec writer failed twice`, `could not save the full spec`, a bad split, or `budget`.
+- **Stops:** `the spec writer failed twice`, `could not save the full spec`, a bad split, `budget`, or `too-large` when a session runs out of room after its last continuation (#335).
 
 ## Requirements
 
@@ -180,7 +183,7 @@ A `ready` reply with no tests, no wiki change and no code file in `files` fails 
   - The same rule binds the implementor: tests it adds must pin behaviour too.
 - It writes failing tests for every Behaviour item, each through a listed interface, following the practices' test rules and `tests-pin-promised-behaviour`. Each test fails because the behaviour is missing: an assertion fails or a stub throws. A test that fails on a syntax, import or type error doesn't count, and the lint and typecheck check catches it.
 - It changes only test files and stub files. It writes no behaviour, refactors nothing, and touches no other file. The commit check enforces this.
-- It commits only through `pipeline_commit`, which pushes to the issue's branch and the wiki's `agent/issue-N`.
+- It commits only through `pipeline_commit`, which pushes to the issue's branch and the wiki's `agent/issue-N`. It commits its tests, stubs and spec draft as it goes, not only at the end (#335), so a restart or a continuation finds them (Locate). The draft lives at `.issue-pipeline/spec-draft.md` on the issue's branch; the spec itself stays a comment and never becomes the issue description. The draft is on the code branch rather than a wiki page because a wiki draft page would fail `wiki-check`'s unlinked-page rule and be published with the wiki. Once the `## Spec` comment is posted, `publish-spec` removes it in one commit, and the squash merge drops a file added and then removed.
 - The implementor gets the tests and stubs as commits on the branch it checks out, along with the spec.
 - A restart past spec checks that every test and stub file the spec documents, in its Tests section and Files list, is on the branch (Axlog, 2026-10-16). Wiki pages, under the wiki folder, aren't checked, since the code checkout never holds them (#334). Those files are the spec writer's responsibility, so a missing one stops the issue with `agent:stopped-spec-files`. It isn't handed to the implementor, and the issue isn't specified again. The stop applies only to a spec whose writer wrote them: the saved state marks it `specWritesTests`, which this spec writer (#305) sets. Today's spec stage writes no tests and sets it false. For its specs, a restart lists the missing files in the issue's log and gives them to the implementor as unfinished work.
 
