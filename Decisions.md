@@ -18,6 +18,7 @@ Each section below has its own page. Link to a decision as `[slug](Decisions-<Se
 - [`haiku-chat-names`](Decisions-Product#haiku-chat-names)
 - [`working-notes-quiet`](Decisions-Product#working-notes-quiet)
 - [`not-found-is-200`](Decisions-Product#not-found-is-200)
+- [`central-chat`](Decisions-Product#central-chat)
 
 ## [Personas](Decisions-Personas)
 

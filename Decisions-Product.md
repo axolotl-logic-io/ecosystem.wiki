@@ -50,3 +50,11 @@ Text in a reply that isn't meant for the user shows as a quiet note (Axlog, 2026
 ## `not-found-is-200`
 
 A Not found page answers HTTP 200, not 404 (Axlog, 2026-10-12; issue #46). `loading.tsx` on the id routes streams the shell before `notFound()` runs, and the page carries `noindex`. The loading skeletons stay. Rejected: an ownership check in `proxy.ts`; dropping `loading.tsx` on the id routes; a lookup in a layout above the loading boundary.
+
+## `central-chat`
+
+Each user has one central chat, in no project (#299, #316). Parts B (#309) and C (#310) extend this decision.
+- **One per user, on demand:** it is created the first time it is asked for, with the default buddy, and the same chat comes back after that (#315).
+- **No project:** it has no project memory and no interview, and its chat system message opens with the buddy's `centralChat` part where a project chat names its project. The shared, cached system message is the same as a project chat's with the same buddy. `readMemory` isn't called.
+- **Tools:** it offers `cite_manual` and `search_manual`, with no `update_memory`, and no tool gets a context, so none learns of a project. The cache breakpoint sits on the last tool sent in each place: `search_manual` here, `update_memory` in a project chat.
+- **Typing the tools (Axlog, 2026-10-17):** `src/tutor/tools/index.ts` keeps one tool-set type per place, with required keys (`ProjectTools`, `CentralTools`), and owns the `streamText` call: `streamTutorCalls` takes the reply's chat and the reply's shared settings, and switches on the chat's place, so `reply.ts` doesn't branch on it. A reply reads its calls through `TutorCalls`, whose steps are `TutorStep`, the fields of a step it reads. Rejected: an optional `update_memory` key on one tool set, which ai@7's `toolsContext` typing turns into `never`, so a project chat couldn't pass its context; and a union of the two tool sets in `streamText<…>`, which keeps only the shared keys.
