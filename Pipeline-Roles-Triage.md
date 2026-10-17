@@ -8,14 +8,14 @@ Triage decides whether the pipeline takes an issue on, before anyone reads the c
 
 ## Scope today
 
-- **Stage:** `triage` (`src/workflow/stages/triage.ts`, `triage-reply.ts`).
+- **Stage:** `triage`. The role lives in `src/roles/triage/`: `reply.ts` (the reply and its decision), `task.ts` (the task, comments, stop reasons and plan limit), `locate.ts` (where a run starts) and `script.ts` (its steps and end), registered in `src/roles/registry.ts` (#304). `src/workflow/stages/triage.ts` is a thin adapter over the same modules for workflow.js.
 - **Ops:** `ask` (`src/ops/ask.ts`) and `start-pr` (`src/ops/pr.ts`). Proposed (`spec-writer-opens-pr`): `start-pr` moves to the spec writer, and triage opens no branch or PR.
 - **Session:** triage, agent `issue-pipeline-reader`, Opus, replies with `TRIAGE_SCHEMA`. It has read-only tools.
 - **Job role:** `reader`.
 
 ## Session reply schema
 
-From `src/workflow/schemas.ts`. The object is closed (`additionalProperties: false`) and every field is required. The stage checks the reply by hand (`triage-reply.ts`).
+From `src/workflow/schemas.ts`. The object is closed (`additionalProperties: false`) and every field is required. The role checks the reply by hand (`src/roles/triage/reply.ts`).
 
 ```ts
 // TRIAGE_SCHEMA: the triage session's reply.
@@ -32,23 +32,25 @@ For review:
 - `needs-info` with an empty `questions` is read as `reject`, not as a malformed reply.
 - `split` from a sub-issue is read as `reject`, so the schema allows a decision the stage then refuses.
 
-## Lifecycle (proposed)
+## Lifecycle (built, #304)
 
-Triage's own steps, in order. It stays a linear script, not a state machine (`role-state-machines`), and runs on the shared runner. Only step 4 runs a model. Wiki access: `read`, at the wiki's base branch. See [Shared](Pipeline-Roles-Shared) for how the wiki is provisioned.
+Triage's own steps, in order. It is a linear script, not a state machine (`role-state-machines`), and runs on the shared runner (`src/roles/triage/script.ts`). Steps 1 to 3 and 7 are the job's (claim, checkout and `issue.md`, then the release through the end's save); the role's steps are `triage` (4 and 5), `announce` and `start-pr` (6), then the end, whose `after` op runs `ask` or `stop`. Only step 4 runs a model. Wiki access: `read`, at the wiki's base branch. See [Shared](Pipeline-Roles-Shared) for how the wiki is provisioned.
 
 1. **Claim** the issue (`claim`). A wrong stage, a stop label, or an author who isn't allowed releases it untouched.
 2. **Check out** the base read-only, or the prerequisite's branch when stacked, and the wiki at its base.
 3. **Write inputs:** `issue.md` (allowed users' text only), plus `depth`, `triages` and an earlier `splitSuggested`.
 4. **Session:** triage, read-only, replying with `TRIAGE_SCHEMA`.
-5. **Read the reply** (`triage-reply.ts`). A depth-1 `split`, or `needs-info` with no questions, reads as `reject`.
+5. **Read the reply** (`src/roles/triage/reply.ts`, `decisionOf`). A depth-1 `split`, or `needs-info` with no questions, reads as `reject`.
 6. **Act:**
-   - `ready`: post the taking comment, then `save-state` at `spec` with the plan. Today `start-pr` runs first (empty commit, draft PR); proposed: the spec writer opens the PR;
-   - `needs-info`: `ask`;
-   - `split`: post the taking comment, then `save-state` at `spec` with `splitSuggested`;
-   - `reject`: `stop`.
+   - `ready`: `announce` posts the taking comment, `start-pr` opens the draft PR (empty commit) when the issue has none, and the end saves the state at `spec` with the plan; proposed: the spec writer opens the PR;
+   - `needs-info`: the end releases the issue, and its `after` op runs `ask` on the saved state;
+   - `split`: `announce` posts the taking comment, and the end saves the state at `spec` with `splitSuggested`;
+   - `reject`: `announce` posts the reason, and the end's `after` op runs `stop`.
+
+   `announce` posts its comment keyed `triage` (`<!-- issue-pipeline:<n>:triage -->`), so a rerun edits it rather than posting it again.
 7. **Release** the lease, and remove the checkout.
 
-**Locate (proposed: `every-role-resumes`).** Every start runs triage again from claim ([Shared](Pipeline-Roles-Shared#restart-from-what-is-done-proposed-every-role-resumes)). The session reruns; the plan and rejection comments are updated in place by their markers, and labels are set as a set.
+**Locate (built, #304: `every-role-resumes`).** Every start runs triage again from its first step (`src/roles/triage/locate.ts`), with the run counted and its session charged, or a stop when `maxTriages` or the budget rules the session out ([Shared](Pipeline-Roles-Shared#restart-from-what-is-done-proposed-every-role-resumes)). The session reruns; the taking and rejection comments are updated in place by their marker, and labels are set as a set. The job refuses `--stage triage --resume` before it claims anything, and the orchestrator restarts a dead triage job without `--resume`.
 
 **No work (proposed: `no-work-skips-stages`).** The claim in step 1 already releases an issue that is closed, carries a stop label, or is at another stage, without a session. Triage's `reject` covers an issue the pipeline shouldn't take on. Proposed: when the issue is already done on the base, triage still replies `ready`, and the spec writer, who reads the code, says `no-work`.
 
@@ -109,6 +111,7 @@ Triage's own steps, in order. It stays a linear script, not a state machine (`ro
 - **Ops CLI:** `runOps` for `ask` (and `start-pr`, until it moves) against `ops-test-kit.mjs` and the fake `gh`. Assert the gh writes (comments, labels, claims closed, the draft PR's title and body).
 - **Restart routing:** the shared start-state rules (`start-state.test.mjs`, `start-state-too-large.test.mjs`) decide which stopped issues come back to triage.
 - **Stage job:** `runJob` with `--stage triage` for the reader boundary: no gh token in pi's env and no push on exit.
+- **Role runner:** `triage-role-test-kit.mjs` over `runner-test-kit.mjs`: the role's run with the mock session, fake ops and the fake `gh`, killed before or after any effect call and started again.
 
 ## Test plan
 
@@ -116,7 +119,7 @@ Triage's own steps, in order. It stays a linear script, not a state machine (`ro
 |---|---|---|---|
 | Launch | step machine | the first call counts the run, charges it and launches the session | `workflow-stages-triage-next.test.mjs` |
 | Sub-issue task | step machine | a depth-1 task forbids splitting | `workflow-stages-triage-next.test.mjs` |
-| Sub-issue split reads as reject (new) | step machine | a depth-1 `split` reply stops with `triage-rejected` | none yet |
+| Sub-issue split reads as reject | step machine, role runner, pure module | a depth-1 `split` reply stops with `triage-rejected` and the reject comment; `decisionOf` for every decision at depths 0 and 1 | `roles-triage.test.mjs`, `roles-triage-reply.test.mjs`, `workflow-stages-triage-next.test.mjs` |
 | Restart | step machine | the task names the handoff and branch (#283) | `workflow-stages-triage-next.test.mjs` |
 | Ready | step machine, built sweep | moves to spec, posts the taking comment, sends `start-pr` (proposed: sends none); plan clipped to 4,000; an issue with a PR gets none; a failed `start-pr` is only logged | `workflow-stages-triage-next.test.mjs`, `workflow-stages-triage.test.mjs` |
 | Draft PR (proposed: moves to the spec writer) | ops CLI | a new branch gets a draft with "(#N)", "Closes #N" and the plan; an existing PR is only labelled | `pr-ops.test.mjs` |
@@ -127,9 +130,9 @@ Triage's own steps, in order. It stays a linear script, not a state machine (`ro
 | Failures and limits | step machine | no structured output stops; a fourth run stops with `triage-limit`; a run the budget can't fit stops | `workflow-stages-triage-next.test.mjs` |
 | Allowed input | ops CLI | a named issue from an author not allowed is refused | `ops-sweep.test.mjs` |
 | Restart routing | pure module | a too-large stop with work restarts at triage; stopped with no work restarts fresh | `start-state.test.mjs`, `start-state-too-large.test.mjs` |
-| Reader boundary | stage job | triage gives pi no gh token and never pushes | `job-roles.test.mjs`, `job-boundary.test.mjs` |
-| Role isolation (new) | lint or unit | the role's modules import nothing from the other roles' modules | none yet |
-| Kill anywhere (new) | `locate`, runner, fake `gh` | killed before and after each step and started again, triage ends as an uninterrupted run, with one plan comment and the same labels | none yet |
+| Reader boundary | stage job | triage gives pi no gh token and never pushes; `--resume` is refused | `job-roles.test.mjs`, `job-boundary.test.mjs`, `job-role-triage.test.mjs` |
+| Role isolation | unit | the role's modules import nothing from the other roles' modules | `roles-triage.test.mjs` |
+| Kill anywhere | `locate`, role runner, fake `gh` | killed before and after each effect call and started again, triage ends as an uninterrupted run, with at most one triage comment and the same labels | `roles-triage.test.mjs` |
 
 ## Open questions
 

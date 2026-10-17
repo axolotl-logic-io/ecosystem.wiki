@@ -39,7 +39,7 @@ The spec writer, the implementor and the reviewer each run as an explicit state 
   - an op, with its payload;
   - a script check, such as `spec-tests-check` or a no-work check;
   - a model session, with its agent, schema and task. Only `session` states may return one, and the runner refuses it from any other state;
-  - an end: `saved(stage)`, `stopped(code)`, `released` or `held` (stage again next tick).
+  - an end: `saved(stage)`, `stopped(code)`, `released` or `held` (stage again next tick). Built (#304): a `stopped` or `released` end may name an `after` op, such as `ask` or `stop`, which the runner runs after the end's save, with the state just saved as its `state`; its failure ends the run as a failed step would. It is named `after`, not `then`, because of Biome's `noThenProperty`. Rejected: a runner-level stop effect, which covers `stop` but not `ask`, and hand-off tricks that set `stage` and leave the op to a later job.
 - **Entry:** a job enters its role's machine at the state for the issue's stage. A machine covers all its role's stages, so the table shows how they connect. Each stage boundary in a table is one of two ends:
   - `saved(stage)`: saves the issue at the stage and ends the job. The orchestrator schedules the next job;
   - `next(stage)` (`implementor-one-job`): saves the issue at the stage and carries on at that stage's entry in the same job, with the same checkout and lease. Only the implementor uses it, for fix → sync → checks.
@@ -47,11 +47,11 @@ The spec writer, the implementor and the reviewer each run as an explicit state 
   Saving at every boundary keeps the issue's stage current while the job runs, so the orchestrator sees it and a restart begins at the right stage.
 - **Loops:** every cycle in the table passes through an edge guarded by a count in `data` with its limit from the config. A test checks this over the table.
 - **Hand-off:** the machine's `data` is rebuilt by locate at each start. The issue's state gets only the hand-off fields the index's hand-off table lists and the role's checkpoints. Today's cross-stage flags (`rebasedOnly`, `resynced`, `held`) become hand-off fields or go away.
-- **Runner:** it runs locate, then the current state's effect, passes the result to `transition`, and reports each step in `job.json`.
+- **Runner:** it runs locate, then the current state's effect, passes the result to `transition`, and reports each step in `job.json`. Built (#304): the job's `Entry.context` (`RoleContext` in `src/roles/walk.ts`: the issue, the repo config, the budgets and models, the claim's paths and the run's start time) is passed to `locate` with the saved state, so a role stays pure and loads nothing itself. Rejected: a role that loads its own config, which puts I/O in a pure role.
 - **Budget:** a session's budget bounds its context, not the issue's spend; the runner charges nothing before a session effect (`budgets-bound-context`, Axlog, 2026-10-16). Only the orchestrator's watchdog stops a writer whose context passes its budget, with `stopped(budget)`.
 - **Failures the runner owns:** a network error ends `held`; any other failed effect the table doesn't list ends `stopped` with the step-failure code. Tables list only the failures a role handles itself.
 - **Prelude and teardown:** each machine starts with `claim` then `checkout` and ends with teardown (save, release the lease, push anything `pipeline_commit` failed to push, remove the checkout). The tables show them once.
-- **Linear roles:** triage and the finalizer run their steps in order on the same runner, with a locate step and no table.
+- **Linear roles:** triage and the finalizer run their steps in order on the same runner, with a locate step and no table. Triage is built (#304, `src/roles/triage/`). Built (#304): a linear step may give `recover(data, error)`, which turns that step's failed effect into data and lets the run go on, as triage's `start-pr` only logs a failed draft PR. Rejected: a runner-wide "ignore failure" flag, which can't say what the failure changes.
 
 ### Restart from what is done (proposed: `every-role-resumes`)
 
@@ -63,7 +63,7 @@ Every role, machine or linear script, and the orchestrator, can be interrupted a
 - **Every start is the same:** claim, check out fresh from the pushed heads, then **locate**. Locate is a script in each role that reads the durable state and picks the first state or step with work left. For the machines, it is mostly the entry's no-work check (see `no-work-skips-stages`): the checks that skip a stage with nothing to do also skip work already done. Each role spec lists its own locate rules.
 - **Sessions start fresh.** An interrupted session isn't resumed. It runs again from its task, on a checkout that already holds every commit it pushed, since `pipeline_commit` pushes each one. Its task says that earlier commits on the branch may be its own. Lost: uncommitted edits, and the session's unfinished reasoning.
 - **Every effect is safe to run twice.** Each op that changes something outside the job checks before it acts, on something visible on GitHub or in git:
-  - each signed comment carries a hidden marker, `<!-- issue-pipeline:<issue>:<kind> -->`, and is created or updated in place by that marker. A rerun replaces the comment rather than adding a second one;
+  - each signed comment carries a hidden marker, `<!-- issue-pipeline:<issue>:<kind> -->`, and is created or updated in place by that marker. A rerun replaces the comment rather than adding a second one. Built (#304) for queued comments: a comment in an ops request's envelope may give a `key`, and `commentByKey` (`src/comments.ts`) edits the pipeline account's comment with that key's marker, or posts one when there is none; it never edits another account's comment. Triage's `post` uses it. Rejected: a new upsert op, since a key on the envelope lets any op's queued comment be keyed. Not yet keyed: the comments `ask` and `stop` post themselves;
   - labels are set as a set, not toggled;
   - `start-pr` finds the branch's PR before opening one, and marking a PR ready is a no-op when it already is;
   - pushes use `--force-with-lease`, and a push whose target the remote already has does nothing;
@@ -220,8 +220,8 @@ The flag thresholds are in the config under `usageFlags`. They only label the re
 | `job.json` steps and pushes | file | `src/job/status.ts` | steps built; pushes proposed |
 | the usage comment, and `usageRecord(launch, context)` building a record from a finished launch | GitHub comment and pure function | new, `src/job/usage-log.ts`, with the comment in `src/job/usage-comment.ts` and the write in the ops `usage` op (`src/ops/usage.ts`) | built |
 | `report.mjs usage` | CLI over the usage comments | new, `src/report.ts` and `src/report/usage.ts` | built |
-| each role's `locate(durable) → state` | pure function over the issue's state, GitHub and the remotes' heads | new, in each role's module | proposed |
-| each op's check before it acts | ops replies | `src/ops/*` | proposed |
+| each role's `locate(durable) → state` | pure function over the issue's state, GitHub and the remotes' heads | new, in each role's module | built for triage (`src/roles/triage/locate.ts`, #304); proposed for the others |
+| each op's check before it acts | ops replies | `src/ops/*` | built for keyed `post` comments (`commentByKey`, #304); proposed for the others |
 | ops replies | CLI and functions | `ops.mjs`, `src/ops/*` | today, unchanged |
 
 ## Test plan
