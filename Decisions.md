@@ -70,6 +70,7 @@ Each section below has its own page. Link to a decision as `[slug](Decisions-<Se
 - [`tests-pin-promised-behaviour`](Decisions-Code-and-tooling#tests-pin-promised-behaviour)
 - [`e2e-test-database-speed`](Decisions-Code-and-tooling#e2e-test-database-speed)
 - [`flakes-are-failures`](Decisions-Code-and-tooling#flakes-are-failures)
+- [`web-tests-under-load`](Decisions-Code-and-tooling#web-tests-under-load)
 - [`biome-overload-false-positive`](Decisions-Code-and-tooling#biome-overload-false-positive)
 - [`gitguardian-false-positive`](Decisions-Code-and-tooling#gitguardian-false-positive)
 - [`monorepo-layout`](Decisions-Code-and-tooling#monorepo-layout)

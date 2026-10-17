@@ -78,6 +78,14 @@ Local runs use 80% of the cores as workers, 8 on a 10-core laptop: a full `npm r
 
 A flake is a failure: fix its cause or the measurement, and never rerun until it passes (Axlog). A passing repeat adds no evidence, and a diagnosis gets two hours before it goes back to Axlog.
 
+## `web-tests-under-load`
+
+A web test waits for the event that marks async work done, where one exists, rather than for a clock (orchestrator, #355). For example, `chat-message.browser.test.tsx` awaits `loadCodeHighlighting("python")` (`src/components/code-highlighting-test-kit.ts`, which warms the very highlighter Streamdown uses, from `src/components/code-highlighting.ts`) in a `beforeAll`, and `chat-view-citations.test.tsx` awaits the chat reading the stubbed reply's body to its end. Neither wait has a clock of its own.
+
+A clocked wait that remains covers only work with no event, such as Streamdown's lazy code-block chunk and one React commit. Its timeout is a top-level named constant, with a comment that gives what it covers, the worst time measured, and the load it was measured under (how the load was made and its load average), and it is set to at least 3 times that worst time. Under load (1-minute load averages of 44-76 on 10 cores), the untouched colour poll failed at `expect.poll`'s default 1000 ms on a first run, with a cold grammar import inside it.
+
+Rejected: raising the global Vitest or Testing Library timeouts, which would hide the next slow wait as well; and rerunning until green (`flakes-are-failures`).
+
 ## `biome-overload-false-positive`
 
 Biome's `noDeprecatedImports` checks imports, not calls, so it reports drizzle's `primaryKey` because one of its overloads (the variadic one) is deprecated, even where code calls the documented `primaryKey({ columns })`. Biome closed biomejs/biome#7636 as a trade-off of the rule's design, so no release will fix it (Axlog, 2026-10-14). `src/db/tables/monthly-spend.ts` calls `primaryKey({ columns })` and suppresses the rule on that one import with a `biome-ignore` that gives this reason and links the issue; `src/db/monthly-spend-table.test.ts` checks it is the only `biome-ignore` in `src/`. The rule stays on. Rejected: drizzle's undocumented `PrimaryKeyBuilder` class, turning the rule off, and waiting for a Biome release.
