@@ -228,6 +228,7 @@ The flag thresholds are in the config under `usageFlags`. They only label the re
 | `commitArgsOf(args, scope)` → `{ code, wiki, dryRun }` argv, or the refusal; `scope` is `{ wikiDir, wikiAccess, allowed }` | pure function | new, `src/job/pipeline-commit.ts` | built (#303) |
 | `pipeline_commit` tool | pi extension tool | new, `src/job/pipeline-commit-tool.ts`, built as `pipeline-commit.mjs` | built (#303) |
 | the job's push request over the control socket | socket message | `src/job/control.ts`, with the messages in `src/job/control-protocol.ts` and the handler in `src/job/commit-push.ts` | built (#303) |
+| a session's reply check over the control socket, which `structured_output` asks before it ends the session | socket message | `src/job/control.ts` and `src/job/control-protocol.ts`, with the checks in `src/job/reply-checks.ts`; a role's session effect names the check (`replyCheck`) | built for the spec writer (`spec-checks-in-session`) |
 | `job.json` steps and pushes | file | `src/job/status.ts` | built (pushes #303) |
 | the usage comment, and `usageRecord(launch, context)` building a record from a finished launch | GitHub comment and pure function | new, `src/job/usage-log.ts`, with the comment in `src/job/usage-comment.ts` and the write in the ops `usage` op (`src/ops/usage.ts`) | built |
 | `report.mjs usage` | CLI over the usage comments | new, `src/report.ts` and `src/report/usage.ts` | built |
