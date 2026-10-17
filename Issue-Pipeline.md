@@ -346,3 +346,15 @@ Readers (triage, the reviewers and their aggregator, the re-reviewer, the check 
 ### roles-6-10-scope
 
 Decided by Axlog, 2026-10-17. Steps 6 to 10 of the role split build less than the role pages describe. The final security review on the merged head (`final-security-review`) and weighing re-check cost in the finalizer's merge order are deferred, and today's `security` stage stays unchanged. The spec writer splits any part it expects to need more than two implement sessions. The full entry, with what the operating session settled under it, is [`roles-6-10-scope`](Pipeline-Roles#roles-6-10-scope).
+
+### spec-extends-changed-interfaces
+
+Settled by the operating session in automatic mode, 2026-10-17. The spec writer's commit check (`spec-tests-check`) allowed only test files, the stubs of `new` interfaces and wiki pages. On 2026-10-17, #417 stopped `not-allowed` at 22:10Z: its tests needed new fields on existing types, so its spec writer added them, but the check refused the files, and reverting them made the tests fail the typecheck. #416 stopped the same way on `src/roles/finalizer/locate.ts`, a new helper that its declared stub imported. Later issues extend existing interfaces too.
+
+The scope rule now allows two more kinds of change ([Spec writer](Pipeline-Roles-Spec-Writer), "The scope rule"):
+- **Type-only extensions:** a spec may extend an interface its reply declares `changed`, the status the reply schema already had, in that interface's file, when the diff only adds lines and those lines are type-level only. The check compares the file's JavaScript, as TypeScript emits it with types and comments erased, before and after.
+- **Helper stubs:** a new file that a `new` interface's stub imports by a relative import, directly or through other new files, may be added.
+
+A `not-allowed` failure names every offending file, each with its reason. The spec writer's task says to declare an extended interface `changed` and extend it with type-only additions, leaving its implementation to the implementor, and that every new source file needs its own `new` entry unless a declared stub imports it.
+
+Rejected: a line-by-line pattern check, which would have to parse TypeScript to tell an object type's member from an object literal's property. The emitted-code comparison can't miss a runtime change, and a layout it doesn't expect fails safe. Also rejected: a new interface kind for extensions, since `changed` already said it. No reply or saved-state shape changed, so replies and states saved before the change read as before.
