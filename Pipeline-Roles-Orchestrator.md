@@ -143,7 +143,7 @@ Restart (proposed: `every-role-resumes`): an interrupted tick runs again from a 
 - **Hold reasons:**
   - `global-cap`, `stage-cap`, `rate-limit`;
   - `files-overlap:#M`, `merge-order:#M`;
-  - `after:#M`, `after:#M:stopped`, `after:#M:closed-unmerged`, `stacked-on:#M`;
+  - `after:#M`, `after:#M:stopped`, `after:#M:closed-unmerged`, `stacked-on:#M`, `stacked-on-behind:#M`;
   - `lane:<lane>`;
   - proposed: `role-off:<role>`.
 
