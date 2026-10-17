@@ -73,7 +73,7 @@ For review:
 
 ## Lifecycle (proposed: state machine, `role-state-machines`)
 
-The spec writer runs as a state machine. The shared rules (the table and `transition`, effects, the runner, restarts) are in [Shared](Pipeline-Roles-Shared#role-machines-proposed-role-state-machines). Only the `session` state runs a model. Wiki access: `write` (`spec-writes-wiki`), at the issue's wiki branch, or at the wiki's base when that branch doesn't exist.
+The spec writer runs as a state machine. The shared rules (the table and `transition`, effects, the runner, restarts) are in [Shared](Pipeline-Roles-Shared#role-machines-proposed-role-state-machines). Only the `session` state runs a model. Wiki access: `write` (`spec-writes-wiki`), in the job's `docs/`, at the issue's wiki branch, or at the wiki's base when that branch doesn't exist. Code access: `read`, in `repo/`, since `spec` runs as a reader stage (#338); `pipeline_commit` refuses a `repo/` path there until the spec writer's test commits change that.
 
 Entry: stage `spec`. `data`: `attempts` (sessions run, at most 2), `startSha`, `startWikiSha`, `reply`, `checkOutput`, `specTestsSha`.
 

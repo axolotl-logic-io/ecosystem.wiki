@@ -34,7 +34,7 @@ For review:
 
 ## Lifecycle (built, #304)
 
-Triage's own steps, in order. It is a linear script, not a state machine (`role-state-machines`), and runs on the shared runner (`src/roles/triage/script.ts`). Steps 1 to 3 and 7 are the job's (claim, checkout and `issue.md`, then the release through the end's save); the role's steps are `triage` (4 and 5), `announce` and `start-pr` (6), then the end, whose `after` op runs `ask` or `stop`. Only step 4 runs a model. Wiki access: `read`, at the wiki's base branch. See [Shared](Pipeline-Roles-Shared) for how the wiki is provisioned.
+Triage's own steps, in order. It is a linear script, not a state machine (`role-state-machines`), and runs on the shared runner (`src/roles/triage/script.ts`). Steps 1 to 3 and 7 are the job's (claim, checkout and `issue.md`, then the release through the end's save); the role's steps are `triage` (4 and 5), `announce` and `start-pr` (6), then the end, whose `after` op runs `ask` or `stop`. Only step 4 runs a model. Wiki access: `read`, in the job's `docs/`, at the issue's wiki branch, or at the wiki's base when that branch doesn't exist; code access: `read`, in `repo/` (#338). See [Shared](Pipeline-Roles-Shared) for how the wiki is provisioned.
 
 1. **Claim** the issue (`claim`). A wrong stage, a stop label, or an author who isn't allowed releases it untouched.
 2. **Check out** the base read-only, or the prerequisite's branch when stacked, and the wiki at its base.

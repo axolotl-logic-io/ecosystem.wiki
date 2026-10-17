@@ -30,7 +30,7 @@ Today (the merger): it lands a change that every check and review has passed, an
 
 ## Lifecycle (proposed: `finalizer-role`, `final-security-review`)
 
-The finalizer has three entries: `finalize`, `land` and `publish`. Each is a linear script, not a state machine (`role-state-machines`), on the shared runner. Wiki access: `write`, at the issue's wiki branch, used only by `wiki-sync` and `publish`, which are ops. No session commits, and the finalizer runs no session: the final security review is the reviewer's, between `finalize` and `land`.
+The finalizer has three entries: `finalize`, `land` and `publish`. Each is a linear script, not a state machine (`role-state-machines`), on the shared runner. Wiki access: `write`, in the job's `docs/`, at the issue's wiki branch, used only by `wiki-sync` and `publish`, which are ops, and by the wiki conflict resolver. Code access: `read`, in `repo/`: `merge` and `publish` run as merger, so `pipeline_commit` refuses a `repo/` path there (#338). No session commits, and the finalizer runs no session: the final security review is the reviewer's, between `finalize` and `land`.
 
 Stage `finalize` replaces today's `sync` and `merge`. The reviewer's first security pass saves the issue at `finalize`.
 

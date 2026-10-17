@@ -78,7 +78,7 @@ For review:
 
 ## Lifecycle (proposed: state machine, `role-state-machines`)
 
-The reviewer runs as one state machine covering its three stages. The shared rules (the table and `transition`, effects, the runner, restarts, budget) are in [Shared](Pipeline-Roles-Shared#role-machines-proposed-role-state-machines). Wiki access: `read`, at the issue's wiki branch, so lenses can read the pages the change edits. Reviewers never commit.
+The reviewer runs as one state machine covering its three stages. The shared rules (the table and `transition`, effects, the runner, restarts, budget) are in [Shared](Pipeline-Roles-Shared#role-machines-proposed-role-state-machines). Wiki access: `read`, in the job's `docs/`, at the issue's wiki branch, so lenses can read the pages the change edits; code access: `read`, in `repo/` (#338). Reviewers never commit.
 
 Every job starts with `claim` (not ours → end `released`) and `checkout` of the pushed head, read-only, then enters at the state for the issue's stage. `data`: `lensReplies`, `findings`, the diff's path and head.
 

@@ -84,9 +84,9 @@ These apply to every role. They come from the wiki decisions named in brackets, 
 - `job.mjs --print-boundary` prints the boundary.
 
 **Checkouts** (`worktrees-and-branches`, `wiki-docs`):
-- A stage job makes or fetches (with `--prune`, under `<clone>.lock`) the bare mirror `work/<slug>/mirror.git`. It clones the mirror into its own checkout on `agent/issue-N` at the branch's head, or at `origin/<base>` when there is no branch yet. It replaces any directory an earlier job of that id left.
+- A stage job makes or fetches (with `--prune`, under `<clone>.lock`) the bare mirror `work/<slug>/mirror.git`. It clones the mirror into its own code checkout, `<job dir>/repo` (#338), on `agent/issue-N` at the branch's head, or at `origin/<base>` when there is no branch yet. It replaces any directory an earlier job of that id left.
 - The checkout's `origin` is the real remote. It is set up like the clone: credential helper, name and email, and the pre-push hook that refuses pushes except from the ops tool. `src/clone-setup.ts` holds that setup for both clones.
-- With a wiki, the job keeps `work/<slug>/wiki-mirror.git`, fetched without `--prune` under the wiki lock, and clones it into `<checkout>/<wiki dir>`, hidden from the code repo by `info/exclude`. A repo with no wiki yet gets no wiki checkout.
+- With a wiki, the job keeps `work/<slug>/wiki-mirror.git`, fetched without `--prune` under the wiki lock, and clones it into `<job dir>/docs`, beside the code checkout `<job dir>/repo` (`separate-checkouts`, #338); the job dir is the sessions' cwd and isn't a git repo. Every stage gets `docs/` (`every-role-reads-wiki`). A repo with no wiki yet gets no wiki checkout.
 - On every exit (finished, failed, or stopped after the interrupt save), the job:
   - records the paths left uncommitted as `lostChanges` in `job.json`, and drops them;
   - runs the `push` op for a writer with commits on neither `origin/<base>` nor `origin/agent/issue-N`;

@@ -145,10 +145,12 @@ The flag thresholds are in the config under `usageFlags`. They only label the re
 ### Wiki provisioning
 
 - Each role declares its wiki access per stage in its own spec. Built (#303): the access sits in one table, `STAGE_WIKI_ACCESS` in `src/job/roles.ts`, beside `STAGE_ROLES` and the rest of the job boundary, rather than in each role's module; spec, merge and publish are `write`, every other stage `read`. Until the spec writer commits the spec's wiki updates, a bridge (2026-10-17) keeps implement, fix and checks `write` too, so the implementer and fixer make those updates and commit them through `pipeline_commit`, and the CI fixer fixes the pages `wiki-check` fails, as they could before #303; the spec writer's runner integration (#300, part 5d) sets them back to `read`:
-  - `none`: no wiki checkout;
+  - every stage has at least `read` (`every-role-reads-wiki`, Axlog 2026-10-16; built in #338, where `STAGE_WIKI_ACCESS` is typed `read | write`), the orchestrator's sessions inside stage jobs included. `none` survives only as what a repo with no wiki, or a wiki mirror that can't be cloned, gets: no `docs/`;
   - `read`: a checkout at the wiki's base branch (`base`) or at the issue's wiki branch (`issue's branch`), with no commit tool for it;
   - `write`: a checkout at the issue's wiki branch, `agent/issue-N` in the wiki, or at the wiki's base when that branch doesn't exist yet. `pipeline_commit` commits and pushes it.
-- The role's lifecycle provisions the checkout before its first session: it fetches the wiki mirror under the wiki lock, clones it into `<checkout>/<wiki dir>`, and hides it from the code repo through `info/exclude`. Sessions are told where it is and what they may do with it.
+- The role's lifecycle provisions the checkout before its first session: it fetches the wiki mirror under the wiki lock and clones it into `<job dir>/docs`, beside the code checkout `<job dir>/repo` (`separate-checkouts`, Axlog 2026-10-16; built in #338). The job dir `work/<slug>/jobs/issue-N-<stage>` is not a git repo itself, the wiki is no longer nested in the code checkout, and the code clone's `info/exclude` gets no wiki line. When sandboxing comes, the job dir is what is mounted at `/app`. Sessions run in the job dir and are told what `repo/` and `docs/` are and what they may do with `docs/`. Lanes keep their wiki at `<worktree>/<wiki dir>`.
+- The layout is decided once, in `paths` (`src/config.ts`): `jobRepo` and `jobDocs` name the two folders (from `src/job/layout.ts`, which the sandboxed workflow bundle can import), and, in a stage job, `paths.wiki` is the code checkout's sibling `docs`, so the claim, the push, `exit-push` and `wikiAhead` find `docs/` with the ops request's `checkout` unchanged. Rejected (#338): a `wiki` field on that `checkout`, which would widen the ops request and let each caller build the layout.
+- Each stage also has a code access (`codeAccessOf` in `src/job/roles.ts`, #338): `write` for writer stages, `read` for reader and merger stages. `--print-boundary` shows both as `access: { repo, docs }`.
 - A repo whose wiki doesn't exist yet gets no wiki checkout, whatever the role declares.
 - A role with `read` access that edits a wiki file has the edit dropped in teardown and recorded in `lostChanges`, like any uncommitted change.
 - The wiki's `agent/issue-N` on GitHub replaces the wiki mirror's local `agent/issue-N` as where an issue's wiki work lives between jobs. `saveWiki` is kept only for commits `pipeline_commit` failed to push.
@@ -162,9 +164,11 @@ The flag thresholds are in the config under `usageFlags`. They only label the re
   - the merger's wiki conflict resolver: the wiki only. Proposed (`merge-only-when-ready`): it moves to the spec writer, whose wiki access already covers it.
   - A refused path fails the call before any commit, naming the path.
 - **Parameters:** `{ args: string[] }`, the arguments `git commit` would take, such as `["-am", "Add the parser"]` or `["-m", "Fix", "--", "src/a.ts"]`.
-- **Code repo:** it runs `git commit <args>` in the job's checkout, so staging, `-a`, pathspecs, `-m`/`-F` and empty-commit refusal behave as `git commit` does.
+- **Paths relative to the job dir** (built in #338): pathspecs start with `repo/` (the code checkout) or `docs/` (the wiki checkout), which is stripped before git sees them; `repo` or `docs` alone means the whole checkout. Any other pathspec is refused, naming it. A relative `-F`/`--file` path is read from the job dir in both checkouts' commits.
+- **Write access is checked first** (`commit-needs-write-access`, Axlog 2026-10-16; built in #338): a pathspec into a checkout the stage doesn't `write` is refused before any git command runs, with an error naming the path, the checkout and the access, such as `docs/Page.md: this stage has read access to the wiki checkout (docs/); it may not commit there`. A `docs/` path in a job with no wiki checkout is refused too. A refused call stages nothing, commits nothing and pushes nothing, rather than leaving the edit for teardown to drop. A call with pathspecs commits only the checkouts they name; with none, it commits every checkout the stage may write. Access is the stage's declared access, since one GitHub account does all the pipeline's work.
+- **Code repo:** it runs `git commit <args>` in the job's code checkout, `repo/`, so staging, `-a`, pathspecs, `-m`/`-F` and empty-commit refusal behave as `git commit` does.
 - **Wiki, transparently,** when the session's wiki access is `write`:
-  - Pathspecs inside the wiki dir are routed to the wiki checkout. Other pathspecs go to the code repo.
+  - `docs/` pathspecs are routed to the wiki checkout, and `repo/` ones to the code repo.
   - With no wiki pathspec, every change in the wiki checkout is committed: modified, deleted and new pages (`git add -A`), with the same message.
   - With a wiki pathspec, only the named wiki paths are committed.
   - The session never runs git in the wiki, and needs no flag for it.
@@ -235,7 +239,9 @@ Unit tests on the pure functions, and integration tests that use local bare repo
 | Only the spec writer and the finalizer have `write` wiki access (`spec-writes-wiki`), and only the spec writer's sessions commit to the wiki | table check over each role's wiki access | role modules |
 | A session's commit outside its role's paths is refused before git runs, naming the path | unit | `commitArgsOf` |
 | `--amend`, `--no-verify`, `-n`, `--author`, `--date` and `--reset-author` are refused before git runs | unit | `commitArgsOf` |
-| Wiki pathspecs go to the wiki and the rest to the code repo | unit | `commitArgsOf` |
+| `docs/` pathspecs go to the wiki and `repo/` ones to the code repo, without the prefix; any other path is refused; a relative `-F` is read from the job dir (#338) | unit | `commitArgsOf` |
+| A path in a checkout the stage only reads is refused before git runs, naming the checkout and the access, and changes nothing (#338) | unit, and integration with bare remotes | `commitArgsOf`, `pipeline_commit` |
+| A job dir holds `repo/` and `docs/` side by side for a reader and a writer stage, a triage job gets `docs/` and its edits there are lost as `docs/…`, and a `docs/`-only commit is exit-pushed (#338) | integration, fake pi | `job.mjs`, `job.json` |
 | A code change and a new wiki page in one call make two commits with one message, and both are pushed | integration, bare remotes | `pipeline_commit` |
 | A wiki-only change succeeds and pushes only the wiki | integration | `pipeline_commit` |
 | Nothing to commit anywhere fails with git's exit code and message | integration | `pipeline_commit` |

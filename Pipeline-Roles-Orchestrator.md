@@ -49,7 +49,7 @@ For review:
 
 ## Lifecycle
 
-The orchestrator's own lifecycle is a tick, repeated every `orchestratorIntervalSeconds`. Only step 5 can run a model, and only when configured. It has no wiki access and no commit tool.
+The orchestrator's own lifecycle is a tick, repeated every `orchestratorIntervalSeconds`. Only step 5 can run a model, and only when configured. It has no wiki access and no commit tool. Its escalation agent (`orchestrator/escalation-consult.ts`) runs in the runs folder, not in a stage job, so it gets no `docs/`; every session the orchestrator's stage jobs run reads the wiki in the job's `docs/` (`every-role-reads-wiki`, #338).
 
 Restart (proposed: `every-role-resumes`): an interrupted tick runs again from a fresh snapshot, and the start records stop it starting a job twice ([Shared](Pipeline-Roles-Shared#restart-from-what-is-done-proposed-every-role-resumes)).
 
