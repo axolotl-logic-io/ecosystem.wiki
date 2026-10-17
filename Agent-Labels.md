@@ -7,7 +7,7 @@ These are the labels the [issue pipeline](Issue-Pipeline) uses. `ops.mjs` create
 | (no `agent:` label) | The issue is queued. Each lane takes the oldest waiting issue, one at a time. | Nothing. Close the issue to keep the pipeline off it. |
 | `agent:working` | A lane has claimed the issue, or is racing other lanes for it (see the claim comments and [Claims](Running-the-Issue-Pipeline#claims)). Its stage and lease are in the state comment on the issue. | Nothing. Don't push to its branch while it works. |
 | `agent:needs-info` | Triage posted questions it needs answered before work can start. | Answer on the issue. A reply from an allowed user (`allowedUsers`) puts it back in the queue. If the PR's branch already holds work, the answered issue goes to review with every limit reset; otherwise it goes back through triage. Running the issue by number does not skip the wait. |
-| `agent:split` | The spec writer split the issue into 2 to 5 sub-issues. The pipeline closes the parent once every sub-issue merges. | Nothing. Each sub-issue is worked on separately. |
+| `agent:split` | The spec writer split the issue into 2 to 5 sub-issues. The pipeline closes the parent once every sub-issue is closed and at least one merged. The orchestrator checks this each tick, and a lane checks at the end of a full sweep. | Nothing. Each sub-issue is worked on separately. |
 | `agent:merged` | The pipeline merged the PR (or found it merged) and finished its cleanup, or, for a change that lives only in the wiki, published the wiki and closed the issue. | Nothing. |
 
 ## Stop labels

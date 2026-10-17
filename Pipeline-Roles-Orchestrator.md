@@ -233,7 +233,7 @@ They stay as they are. New rows for the proposals:
 - **Where to choose:** flag, config key, or both (proposed both, flag wins)? Should roles be changeable without a restart, for example by re-reading the config each tick?
 - **Hold or skip:** should an issue held `role-off` show on GitHub (a label or comment), or only in the log (proposed: log only)?
 - **Finer choice:** do roles suffice, or should `--stages` pick single stages, such as running `review` but not `accept`?
-- **Cleanup and parents:** today the sweep's entry runs `cleanup` and `close-parent`, and the orchestrator runs neither. Should the orchestrator run them each tick, deterministically? Or does the finalizer own them?
+- **Cleanup:** today the sweep's entry runs `cleanup`, and the orchestrator doesn't. Should the orchestrator run it each tick, deterministically? Or does the finalizer own it? Parents are settled by #378: the orchestrator runs `close-parent` each tick (see [Split parents](Running-the-Issue-Pipeline#orchestrator)).
 - **Escalation agent:** is it the only AI layer the orchestrator keeps? Should `needs-info` escalations go to a person and never to the agent?
 
 ## Sources

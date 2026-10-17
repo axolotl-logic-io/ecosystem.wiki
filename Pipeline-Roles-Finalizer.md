@@ -187,7 +187,7 @@ When the ready check finds something missing, the finalizer posts the same kind 
 - PRs merge into the configured `baseBranch`, which may differ from the default branch. project-buddy's is `integration`, never `main`: production runs `main`, which only `scripts/deploy.sh` moves. Merging is never a release, and the merger never touches `main`.
 - GitHub closes an issue from "Closes #N" only when the PR merges into the default branch. So after a merge into another base, ops closes the issue itself with a comment naming the PR. An issue already closed isn't closed again.
 - Not enforced today: the second step of an expand-then-contract migration must not merge into `integration` until the first step is live in production.
-- `close-parent` closes a split parent once every sub-issue is closed, and names the open ones otherwise.
+- `close-parent` closes a split parent once every sub-issue is closed and at least one merged (closed as completed, or labelled `agent:merged`), and names the open ones otherwise. It closes the parent first, then relabels it, then comments, so a failed close leaves no comment. The orchestrator runs the same code each tick (#378).
 - After a merge or split, the issue's worktree and branches are deleted, and the config's optional `commands.teardown` runs in the issue's run dir to free what setup made elsewhere.
 - Each sweep's `cleanup` removes a closed, unclaimed issue's worktree, branches and teardown resources once nothing local is unsaved, holding `<clone>.lock` for one issue at a time. It keeps an open or stopped issue, a live claim, uncommitted changes, commits not on GitHub, unpublished wiki commits, and the sweep's own issue. A failed cleanup is reported in the summary, never thrown.
 
