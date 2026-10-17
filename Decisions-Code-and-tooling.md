@@ -114,7 +114,7 @@ The browser test projects (`browser`, `browser-<zone>` and `browser-touch`) pre-
 
 Cause: Vitest 5 gives each project its own Vite server and optimizer cache (`node_modules/.vite/vitest/<sha1 of the project's name>`), and a project's Chromium and WebKit instances share that one server. With discovery on, an import the startup scan missed made Vite optimize again mid-run. That changed the deps' browser hash, so Vite turned away the other instance's in-flight imports of the old version: #346's verify failed in Tokyo/Chromium with "Failed to fetch dynamically imported module" under load. next/cache had been added to `include` alone for the same reason.
 
-Rejected: a pre-bundle step before the tests, which adds a command before every `npm test` and still leaves discovery on; and leaving discovery on with a longer `include`, which can't stop the next missed import from re-bundling mid-run. Out of scope: two runs at once in the same checkout, which share the optimizer cache dirs, and which Vite doesn't support (vitejs/vite#12603).
+Rejected: a pre-bundle step before the tests, which adds a command before every `npm test` and still leaves discovery on; and leaving discovery on with a longer `include`, which can't stop the next missed import from re-bundling mid-run. Out of scope: two runs at once in the same checkout, which share the optimizer cache dirs, and which Vite doesn't support (vitejs/vite#12603). A test file that fails to import with a SyntaxError is not this case (#386): see `served-syntax-check`.
 
 ## `served-syntax-check`
 
