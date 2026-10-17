@@ -114,7 +114,7 @@ Checkpoints: `startSha`, `startWikiSha`, `attempts`, `continuations` (#335). A c
 **`spec-tests-check`**, run in `check-commits`, passes when:
 - the files changed since the base are only test files (`testPathGlobs`), the stub files of `new` interfaces, and the wiki. The spec draft, `.issue-pipeline/spec-draft.md`, doesn't count, and needn't be in `files`: `publish-spec` removes it, so it never merges (#335);
 - `wiki-check` passes when the wiki changed;
-- each changed file is in `files`, where a changed wiki page counts as `<wiki dir>/<page>` (the config's wiki `dir`, default `wiki/`, so `wiki/Home.md`);
+- each changed file is in `files`, where a changed wiki page counts as `<wiki dir>/<page>.md` (the config's wiki `dir`, default `wiki/`, so `wiki/Home.md`), with or without its `.md`, so `wiki/Home` matches too (#385). The task asks for the `.md` form;
 - each `new` interface's `where` file exists and names it;
 - `lint` and `typecheck` pass;
 - at least one test file changed, even with no new interfaces, unless `noTestsReason` is set. With it set, no test file and no stub changed, and the test-command checks are skipped;
