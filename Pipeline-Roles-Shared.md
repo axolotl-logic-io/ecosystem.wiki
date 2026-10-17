@@ -144,7 +144,7 @@ The flag thresholds are in the config under `usageFlags`. They only label the re
 
 ### Wiki provisioning
 
-- Each role declares its wiki access per stage in its own spec. Built (#303): the access sits in one table, `STAGE_WIKI_ACCESS` in `src/job/roles.ts`, beside `STAGE_ROLES` and the rest of the job boundary, rather than in each role's module; spec, merge and publish are `write`, every other stage `read`:
+- Each role declares its wiki access per stage in its own spec. Built (#303): the access sits in one table, `STAGE_WIKI_ACCESS` in `src/job/roles.ts`, beside `STAGE_ROLES` and the rest of the job boundary, rather than in each role's module; spec, merge and publish are `write`, every other stage `read`. Until the spec writer commits the spec's wiki updates, a bridge (2026-10-17) keeps implement, fix and checks `write` too, so the implementer and fixer make those updates and commit them through `pipeline_commit`, and the CI fixer fixes the pages `wiki-check` fails, as they could before #303; the spec writer's runner integration (#300, part 5d) sets them back to `read`:
   - `none`: no wiki checkout;
   - `read`: a checkout at the wiki's base branch (`base`) or at the issue's wiki branch (`issue's branch`), with no commit tool for it;
   - `write`: a checkout at the issue's wiki branch, `agent/issue-N` in the wiki, or at the wiki's base when that branch doesn't exist yet. `pipeline_commit` commits and pushes it.
@@ -240,6 +240,7 @@ Unit tests on the pure functions, and integration tests that use local bare repo
 | A wiki-only change succeeds and pushes only the wiki | integration | `pipeline_commit` |
 | Nothing to commit anywhere fails with git's exit code and message | integration | `pipeline_commit` |
 | A session with `read` wiki access commits code only, and its wiki edits are dropped and listed in `lostChanges` | integration | `pipeline_commit`, `job.json` |
+| Bridge, until part 5d: an implement job's writer commits a wiki page through `pipeline_commit` and it is pushed, and a wiki commit whose push was refused is pushed as the job exits | integration, bare remotes | `pipeline_commit`, `closeJobCheckout` |
 | A push the remote refuses keeps the commit, returns `pushError`, and the next call pushes both commits | integration, refusing remote | `pipeline_commit` |
 | During a rebase the commit records the resolution, pushes nothing and replies `deferred`; `finish-sync` pushes | integration | `pipeline_commit`, `finish-sync` |
 | `git commit` run directly in a writer's checkout is refused by the hook | integration | hook |
