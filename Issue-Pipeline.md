@@ -368,3 +368,13 @@ Settled by the operating session in automatic mode, 2026-10-17. Four specs on 20
 - **Zod schemas:** Decided by Axlog, 2026-10-17: schema changes are okay in a spec. In a `changed` interface's file, any change inside a zod schema passes the scope rule: added, changed and required properties, and new schema constants with their exports. Function bodies, statements and other runtime code outside schemas still fail. A type derived with `z.infer` can't change without its schema: #417 stopped twice on `ORCHESTRATOR_ARGS` in `src/orchestrator/args.ts`, and #430 on `src/job/status.ts`. The spec writer's task says to declare as `changed` every interface whose file the spec extends; #417 left `ScheduleSettings` in `queue.ts` undeclared.
 
 Rejected: refusing an out-of-scope commit in `pipeline_commit`, because the scope turns on the interfaces the reply declares, which the tool doesn't have when the session commits. Also rejected: running lint, typecheck or the tests in the session's check, which take minutes and stay in `check-commits`. No reply, saved-state or control-message shape that an older job or extension sends changed: a job that doesn't know the new request answers it as malformed, and the reply passes unchecked.
+
+### spec-read-ledger
+
+Settled by the operating session in automatic mode, 2026-10-17. Part of cutting spec writer restarts, with `spec-checks-in-session`: a continuation starts from the handoff alone, so it read again whatever earlier sessions had read, and a session that stopped before it committed anything left the next one nothing to build on.
+
+- **Read ledger:** when a writer or spec writer session hands off, stopped at `hard` or by its own reply, the job appends the files it opened with `read` and their merged line ranges to the handoff ([Running the Issue Pipeline](Running-the-Issue-Pipeline), "Read ledger"). It applies to every writer, through the shared handoff code. `handoffLead` tells the next session to reread only what it needs.
+- **First artifact early:** the spec writer's task asks it to commit a stub for the issue's main interface and a first failing test before it reads the code broadly.
+
+Rejected: listing reads made through `bash` (`cat`, `sed -n`), which would mean parsing shell commands. Nothing a job hands a session or an extension changed shape: the ledger is plain markdown appended to the handoff, and the handoff lead only gains a sentence.
+
