@@ -1,4 +1,4 @@
-This page is the target design for the reimagined issue pipeline: a rewrite with four serialized stages and three model roles: Author, Developer and Reviewer. The Reviewer hardens the change, performs a final review, then handles its integration. Actual merge and publication mutations remain deterministic. **It is not installed yet.** Until the operator installs it at cutover, the pipeline that runs is the one on [Issue pipeline](Issue-Pipeline), [Running the issue pipeline](Running-the-Issue-Pipeline), [Agent labels](Agent-Labels), [Token spend](Token-Spend) and [Pipeline roles](Pipeline-Roles). Those pages stay accurate for the installed version until the cutover rewrites them.
+This page is the target design for the reimagined issue pipeline: a rewrite with four serialized stages and three model roles: Author, Developer and Reviewer. The Reviewer hardens the change, performs a final security-only review, then handles its integration. Actual merge and publication mutations remain deterministic. **It is not installed yet.** Until the operator installs it at cutover, the pipeline that runs is the one on [Issue pipeline](Issue-Pipeline), [Running the issue pipeline](Running-the-Issue-Pipeline), [Agent labels](Agent-Labels), [Token spend](Token-Spend) and [Pipeline roles](Pipeline-Roles). Those pages stay accurate for the installed version until the cutover rewrites them.
 
 The design was settled by the operating session in automatic mode on 2026-10-18, from Axlog's plan for the rewrite. It says what the pipeline must do and what it must never do. It leaves the code's structure to the implementation, except where a decision below names it.
 
@@ -11,13 +11,14 @@ The goal is unchanged: take each allowed user's issue to a merged pull request w
 An issue moves through four stages:
 
 ```text
-author ──Gherkin──> implement ──draft, pushed──> review [harden → final review] ──approve──> merge [integrate → check → publish] ──> done
+author ──Gherkin──> implement ──draft, pushed──> review [harden → security review] ──approve──> merge [integrate → check → publish] ──> done
 ```
 
 It goes back when something changes or fails:
 
 - **Questions:** the author asks, and the issue waits at `author` for an allowed user's answer.
-- **Changes requested:** the Reviewer returns to hardening with its findings, then performs a fresh final review, within the review-round bound.
+- **Design and correctness defects:** the Reviewer fixes them during hardening. The final session does not repeat that work or request another design pass.
+- **Security findings:** the final security review stops for one of the existing security categories.
 - **A failure at merge:** the Reviewer resolves integration conflicts or check failures in its integration state, within the configured bounds. Product ambiguity stops for an answer; it is not permission to weaken the requirements or the checks.
 - **Unexpected movement after approval:** external code or wiki changes invalidate the approval. The Reviewer's own final synchronization, conflict resolutions and check fixes are recorded separately and checked deterministically, without another model review.
 - **New input:** a change to the trusted inputs sends the issue from any stage to `author`.
@@ -26,7 +27,7 @@ It goes back when something changes or fails:
 |---|---|---|
 | `author` | The author, a model session that reads only | One signed Gherkin comment on the issue, or questions |
 | `implement` | The Developer, a model session that writes | Code, tests and wiki commits, pushed as a draft |
-| `review` | The Reviewer: writable hardening, then a fresh read-only final review | A checked hardening revision and one signed final-review verdict |
+| `review` | The Reviewer: writable hardening, then a fresh read-only security review | A checked hardening revision and one signed security verdict |
 | `merge` | The Reviewer: integration, with deterministic credentialed ops | A final checked revision, the squash merge and published wiki commits |
 
 Gherkin is the plain-text `Feature`, `Scenario`, `Given`, `When`, `Then` notation for behaviour. Only three model roles exist: Author, Developer and Reviewer. Existing serialized `implement`/`implementor` names may remain for compatibility. Integration is a Reviewer state, not a fourth model role. Each stage remains plain code that runs its ops and at most its one role; the rewrite adds no state-machine framework.
@@ -65,7 +66,7 @@ The implementor reads `AGENTS.md` and the Gherkin, then makes the change on the 
 - It updates the wiki pages the change affects. That is part of its job, so its stage writes both the code checkout and the wiki checkout.
 - It may run targeted checks while building, but the Reviewer owns mandatory hardening and its fixes.
 - It does not synchronize at entry, on resume or during development. Branch synchronization is deferred to the Reviewer's final integration state.
-- Its PR stays a draft until hardening and final review pass.
+- Its PR stays a draft until hardening and final security review pass.
 
 It commits only through `pipeline_commit`, and the job pushes. The rules that already bound writers still apply: [`unrelated-fixes-allowed`](Issue-Pipeline#unrelated-fixes-allowed), [`writers-make-no-load`](Issue-Pipeline#writers-make-no-load) and [`conflicts-never-stop`](Issue-Pipeline#conflicts-never-stop).
 
@@ -73,7 +74,7 @@ It commits only through `pipeline_commit`, and the job pushes. The rules that al
 
 The job verifies the work, never a model's assertion that it passed. Reviewer hardening runs the repo's configured commands, the lockfile and migration safeguards, and `wiki-check` for a change that touches the wiki. Final integration checks the exact resulting heads after synchronization or conflict/check fixes. An unchanged exact head may retain its successful verification; a changed head cannot.
 
-The mechanical test rules go: the spec's failing tests and stubs, `fails-before-fix` and the requirement for new tests. The reviewer judges whether the tests are enough for the Gherkin.
+The mechanical test rules go: the spec's failing tests and stubs, `fails-before-fix` and the requirement for new tests. Reviewer hardening judges whether the tests are enough for the Gherkin and fixes the design and correctness issues. The final session does not reassess them.
 
 The pipeline's own automated tests use a fake pi and a mock model, never a real model ([`pipeline-tests-bounded`](Decisions-Code-and-tooling#pipeline-tests-bounded)).
 
@@ -85,15 +86,15 @@ Hardening is not making the output look green. It must not weaken requirements, 
 
 ### `one-review-session`
 
-After hardening, each final review round is exactly one fresh read-only reviewer session, without write tools or commit authority. It reads the Gherkin, `AGENTS.md`, the code diff and the wiki diff, and the previous round's findings. It judges correctness, the tests, whether the change does what the Gherkin says, and the four security categories: `user-harm`, `rights`, `financial-harm` and `abuse-risk`.
+After hardening, the final session is exactly one fresh read-only **security review**, without write tools or commit authority. It reads the Gherkin, `AGENTS.md`, the code and wiki changes as context for the four security categories: `user-harm`, `rights`, `financial-harm` and `abuse-risk`.
 
-A security finding stops the issue with that category's stop label, even when the verdict says approve. Otherwise `approve` sends the issue to integration at `merge`, and `changes` returns it to Reviewer hardening with the findings, up to `maxFixRounds` rounds. Only after hardening and approval does a deterministic op mark its PR ready.
+This session consists entirely of security review. Hardening is trusted to do and fix the design, correctness and test-adequacy work; there is no second design or acceptance pass. Its structured reply reports a security category and reason, or no security finding. A finding stops the issue with that category's label; otherwise the stable security verdict approves integration at `merge`. It does not issue generic design changes that bounce the issue back through another review loop. Only after hardening and security approval does a deterministic op mark its PR ready.
 
-There are no lenses, aggregator, separate acceptance or security sessions, or rules that skip a review. The reply is checked only by the schema of its structured output.
+There are no lenses, aggregator or separate acceptance session. Structured output validates the security reply, and revision guards discard a verdict if the code, wiki or trusted inputs moved while the session ran.
 
 ### `approval-is-for-one-revision`
 
-The final review records exactly the code head, wiki head and trusted-input revision the Reviewer saw. That record never changes to imply that later conflict resolutions were reviewed.
+The final security review records exactly the code head, wiki head and trusted-input revision the Reviewer saw. That record never changes to imply that later conflict resolutions were reviewed.
 
 The serialized integration window belongs to the issue at the head of the merge queue. Only here does the Reviewer synchronize the code and wiki branches. It resolves conflicts and fixes resulting check failures within the configured limits, then checks the exact resulting heads. Those own integration changes do **not** trigger another model review. Their receipt binds the original reviewed revision to the final integrated and checked revision; the deterministic merge and publication guards use that bound revision. Public summaries distinguish the two. A later review from integration to main is separate.
 
@@ -115,7 +116,7 @@ Synchronization, conflict resolution and check-fix loops retain their configured
 
 The product no longer limits a session's context. These go: `contextLimits`, the soft-limit steer and the hard stop, writer handoffs and continuations, the wrap-up prompts, the watchdog's budget kills, and the heuristic steers for repeated reading and repeated tool failures.
 
-Bounds come from the round limits (`maxFixRounds`, `maxCiFixes`, `maxConflictFixes`, `maxSyncs`), the bounded restart of a dead job (`maxResumes`), and the wall-clock timeouts on commands and sessions. Each stop still gets its own `agent:stopped-<control>` label and a comment naming the control, the reason and how to resume ([`stop-labels`](Issue-Pipeline#stop-labels)).
+Bounds come from the configured check-fix, conflict and synchronization limits (`maxCiFixes`, `maxConflictFixes`, `maxSyncs`), the bounded restart of a dead job (`maxResumes`), and the wall-clock timeouts on commands and sessions. Each stop still gets its own `agent:stopped-<control>` label and a comment naming the control, the reason and how to resume ([`stop-labels`](Issue-Pipeline#stop-labels)).
 
 ### `usage-telemetry-kept`
 
@@ -160,8 +161,8 @@ The rewrite keeps these rules from [Issue pipeline](Issue-Pipeline) unchanged:
 | Removed | Replaced by |
 |---|---|
 | Triage, the spec writer, splitting, spec tests and stubs | The author's Gherkin comment |
-| Three review lenses, the aggregator, re-reviewers and separate check-fix roles | Reviewer hardening, then one fresh final-review session per round |
-| The acceptance and security sessions | The final-review session |
+| Three review lenses, the aggregator, re-reviewers and separate check-fix roles | Design/correctness/test hardening, then one fresh security-only final session |
+| The acceptance and security sessions | Hardening owns acceptance; the final session reviews security only |
 | `fails-before-fix` and the required new tests | The reviewer's judgment of the tests |
 | Review skips: patch-id keeps, the security skip and the tests-only retest | `approval-is-for-one-revision` |
 | Context limits, handoffs, continuations and budget kills | Round limits, dead-job restarts and timeouts |
