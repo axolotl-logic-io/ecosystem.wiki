@@ -51,7 +51,10 @@ Text in a reply that isn't meant for the user shows as a quiet note (Axlog, 2026
 
 Each user has one central chat at `/chat`, in no project, for discussing an idea before making it a project or asking without choosing one (Axlog, 2026-10-16; #299, #309, #310, #315, #316).
 
-`/` and the page after sign-in stay Home, with links to Chat and Projects. Every signed-in header links to Chat, Projects, Buddies, Settings and Account. Both chat pages use `ChatScreen`; only a project chat has a link back to its project. Rejected: landing on the central chat at `/` or after sign-in.
+`/` and the page after sign-in stay Home, with links to Chats and Projects. Every signed-in header links to Chats, Projects, Buddies, Settings and Account. Both chat pages use `ChatScreen`; only a project chat has a link back to its project. Rejected: landing on the central chat at `/` or after sign-in.
+
+Every link or heading that names one of the site's two lists calls it "Projects" or "Chats" (Axlog, 2026-10-18; #471): the header's and Home's chat links read "Chats", the error and not-found pages' link reads "Projects", and the projects and chats pages head their lists "Projects" and "Chats". The labels live in `src/ui/copy/`. Other "Your …" headings, such as "Your name" and "Your buddies", stay.
+
 - **One per user, on demand:** it is created the first time it is asked for, with the default buddy, and the same chat comes back after that (#315).
 - **No project:** it has no project memory and no interview, and its chat system message opens with the buddy's `centralChat` part where a project chat names its project. The shared, cached system message is the same as a project chat's with the same buddy. `readMemory` isn't called.
 - **Tools:** it offers `cite_manual`, `search_manual` and `create_project` (#310), with no `update_memory`. Only `create_project` gets a context, `CENTRAL_TOOL_CONTEXT`: the owner, the chat and the chat's buddy, and no project, so no tool learns of one. The cache breakpoint sits on the last tool sent in each place: `create_project` here, `update_memory` in a project chat. A project chat never offers `create_project`.
