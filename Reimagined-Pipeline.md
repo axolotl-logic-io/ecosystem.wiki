@@ -11,7 +11,7 @@ The goal is unchanged: take each allowed user's issue to a merged pull request w
 An issue moves through four stages:
 
 ```text
-author ──Gherkin──> implement ──draft, pushed──> review [harden] ──hardened──> merge [integrate → check → merge → security review → publish] ──> done
+author ──Gherkin──> implement ──draft, pushed──> review [harden] ──hardened──> merge [integrate → head checks → branch merge → result checks → security review → publish] ──> done
 ```
 
 It goes back when something changes or fails:
@@ -19,16 +19,17 @@ It goes back when something changes or fails:
 - **Questions:** the author asks, and the issue waits at `author` for an allowed user's answer.
 - **Design and correctness defects:** the Reviewer fixes them during hardening. The final session does not repeat that work or request another design pass.
 - **Security findings:** the final security review, run on the merged result, stops the issue for one of the existing security categories before wiki publication and completion.
-- **A failure at merge:** the Reviewer resolves integration conflicts or check failures in its integration state, within the configured bounds. Product ambiguity stops for an answer; it is not permission to weaken the requirements or the checks.
-- **Unexpected movement after approval:** external code or wiki changes invalidate the approval. The Reviewer's own final synchronization, conflict resolutions and check fixes are recorded separately and checked deterministically, without another model review.
-- **New input:** a change to the trusted inputs sends the issue from any stage to `author`.
+- **A failure before code merge:** the Reviewer resolves integration conflicts or check failures in its integration state, within the configured bounds. Product ambiguity stops for an answer; it is not permission to weaken the requirements or the checks.
+- **A failure on the actual merged result:** the job retains truthful merged provenance and stops before security, wiki publication or completion. It does not launch a code writer, push another code fix or roll back the merge.
+- **Unexpected movement after approval:** observed external code or wiki changes invalidate the approval. The Reviewer's own final synchronization, conflict resolutions and check fixes are recorded separately and checked deterministically, without another model review. Concurrent base changes can still enter the server's result, which is checked after landing.
+- **New input:** an observed change to the trusted inputs sends the issue from any stage to `author`.
 
 | Stage | Who works | What it produces |
 |---|---|---|
 | `author` | The author, a model session that reads only | One signed Gherkin comment on the issue, or questions |
 | `implement` | The Developer, a model session that writes | Code, tests and wiki commits, pushed as a draft |
 | `review` | The Reviewer: writable hardening | A checked, pushed hardening revision and a ready PR |
-| `merge` | The Reviewer: integration, then a fresh read-only security review, with deterministic credentialed ops | A final checked revision, the squash merge, one signed security verdict on the merged result, and published wiki commits |
+| `merge` | The Reviewer: integration, then a fresh read-only security review, with deterministic credentialed ops | An authorized head, an explicit-target branch merge, deterministic checks on the actual result, one signed security verdict on that result, and published wiki commits |
 
 Gherkin is the plain-text `Feature`, `Scenario`, `Given`, `When`, `Then` notation for behaviour. Only three model roles exist: Author, Developer and Reviewer. Existing serialized `implement`/`implementor` names may remain for compatibility. Integration is a Reviewer state, not a fourth model role. Each stage remains plain code that runs its ops and at most its one role; the rewrite adds no state-machine framework.
 
@@ -55,7 +56,7 @@ Only trusted human input wakes the author:
 - No comment the pipeline wrote changes it: state, claim, Gherkin, review, stop and usage comments, and the comment markers of the installed version, which the rewrite still recognizes. None of them ever counts as a person's input.
 - A comment an allowed user posts keeps counting as theirs, including an answer posted for them by their own operating session, since only the pipeline's marker makes a comment the pipeline's ([`one-account-signed-comments`](Issue-Pipeline#one-account-signed-comments)).
 
-The merge job checks the revision again just before it merges, so an input that changed after hardening holds the merge back at once. It doesn't wait for the caller's next dispatch to notice.
+The merge job checks the revision again just before it merges, so a changed input it observes holds the merge back without waiting for the caller's next dispatch. That read and the code mutation are not one transaction: an unseen concurrent input change is not atomically prevented.
 
 ### `implementor-owns-the-change`
 
@@ -72,7 +73,9 @@ It commits only through `pipeline_commit`, and the job pushes. The rules that al
 
 ### `verify-runs-repo-checks`
 
-The job verifies the work, never a model's assertion that it passed. Reviewer hardening runs the repo's configured commands, the lockfile and migration safeguards, and `wiki-check` for a change that touches the wiki. Final integration checks the exact resulting heads after synchronization or conflict/check fixes. An unchanged exact head may retain its successful verification; a changed head cannot.
+The job verifies the work, never a model's assertion that it passed. Reviewer hardening runs the repo's configured commands, the lockfile and migration safeguards, and `wiki-check` for a change that touches the wiki. Final integration checks the exact resulting heads after synchronization or conflict/check fixes. An unchanged exact premerge head may retain its successful verification; a changed head cannot.
+
+After code lands, the job verifies the actual merged result and checks the wiki before security or completion. Verification or CI on the authorized head does not certify a different combined result. Own-merge recovery and done replay reestablish actual-result checks and whole-change coverage, even with a saved verification or clear security receipt. A saved exact security rejection stops before checks or another model session.
 
 The mechanical test rules go: the spec's failing tests and stubs, `fails-before-fix` and the requirement for new tests. Reviewer hardening judges whether the tests are enough for the Gherkin and fixes the design and correctness issues. The final session does not reassess them.
 
@@ -86,7 +89,9 @@ Hardening is not making the output look green. It must not weaken requirements, 
 
 ### `security-review-after-merge`
 
-Hardening authorizes integration; no model approves the change before it merges. Once the PR is squash-merged into the integration branch and GitHub confirms the merge commit, the Reviewer runs exactly one fresh read-only **security review**, without write tools, commit authority or a token. It reads the merge commit's own diff (conflict resolutions included), the final wiki change, the Gherkin and `AGENTS.md`, as context for the four security categories: `user-harm`, `rights`, `financial-harm` and `abuse-risk`.
+Hardening authorizes integration, not a premerge security approval. Once the job confirms the actual merge and its supported whole-change graph, and deterministic checks pass on that result, the Reviewer runs a fresh read-only **security review**, without write tools, commit authority or a token. It reads the actual detached merged tree, the complete delivered-change diff (conflict resolutions included), the final wiki change, the Gherkin and `AGENTS.md`. It judges four security categories: `user-harm`, `rights`, `financial-harm` and `abuse-risk`.
+
+For a supported branch merge, call the result M and its ordered parents `[P,H]`: P is the integration-side parent, and H is the immutable authorized source head. The range `P..M` includes the complete net contribution of all feature commits, not just H's final commit. It is not a cumulative review of integration changes already in P. The Reviewer reads the actual M tree to inspect interactions with that base.
 
 This session consists entirely of security review. Hardening is trusted to do and fix the design, correctness and test-adequacy work; there is no second design or acceptance pass and no generic changes verdict. Its structured reply reports a security category and reason, or no finding. The pipeline records the outcome against the exact merged revision. A finding stops the issue with that category's label before the wiki is published or the issue is closed. The code is already in the integration branch: the stop says so, nothing rolls it back, and `main` is untouched. Lifting the stop does not re-run the review on the same rejected revision; remediation needs a new revision or a separate issue. Wiki publication and completion, including any replay of a partial completion, require a recorded approval of the exact merged revision. A wiki-only change gets the same review of its final wiki change before publication.
 
@@ -98,7 +103,9 @@ The hardening checkpoint records exactly the code head, wiki head and trusted-in
 
 The serialized integration window belongs to the issue at the head of the merge queue. Only here does the Reviewer synchronize the code and wiki branches. It resolves conflicts and fixes resulting check failures within the configured limits, then checks the exact resulting heads. Those own integration changes do **not** trigger another model review. Their receipt binds the hardened revision to the final integrated and checked revision; the deterministic merge guard uses that bound revision. The security review after the merge covers the result. Public summaries distinguish hardened, integrated and security-reviewed revisions. A later review from integration to main is separate.
 
-An unchanged revision keeps its approval. Unexpected external code or wiki movement is not an own integration and invalidates approval. Trusted input cannot change across an integration receipt: it always returns the issue to the Author. After code is merged, no further code push is allowed; wiki-only completion and recovery keep their authoritative merge provenance and checked-publication guards.
+An unchanged revision keeps its approval. Observed external code or wiki movement is not an own integration and invalidates approval. An integration receipt cannot authorize changed trusted inputs; detecting them returns the issue to the Author. Observed external merge or security rejection closes code-write authority. The guards do not claim to prevent a write after an unseen concurrent event.
+
+Once the job knows code merged, no further code writer or code push is allowed for that issue. Wiki-only work and recovery keep genuine merge provenance and checked-publication guards. Original hardening on H, checked integration, actual M and security on M remain separate records; a merged fact alone is not approval of an external result.
 
 This supersedes the earlier target rule that every clean rebase or conflict resolution required a model re-review. It does not relax exact-head checking, merge-queue ordering or trusted-input guards.
 
@@ -106,11 +113,27 @@ This supersedes the earlier target rule that every clean rebase or conflict reso
 
 Actual merge, wiki publication and issue completion are deterministic ops, not model commands. The Reviewer may run a bounded writer session for integration work, but its environment receives no GitHub token or merge authority; the credentialed job alone performs the mutations.
 
-The job checks the approval chain, merge order, base, exact final checked heads, wiki checks and CI when configured. It squash-merges with the head matched (`--match-head-commit`), publishes the checked wiki commits and closes the issue. It records authoritative GitHub merge provenance. Partial completion replays finish/publication safely, without another code merge or unnecessary model session.
+Before requesting a code merge, the job checks the approval chain, merge order, configured base, exact authorized head, draft state, trusted inputs, wiki and CI when configured. It uses the explicit-target branch merge below, confirms genuine GitHub merge provenance, then checks the actual result. Only matching security clearance permits checked wiki publication and issue completion.
+
+Partial completion never repeats a code merge or code push. Exact saved-own recovery requires the same PR, retained original head, merge SHA, original authorization, wiki and trusted inputs. It reestablishes graph coverage and actual-result checks, then runs missing security or reuses exact clearance. A separately hardened external postmerge result follows its own authorization path; neither a `codeMerged` fact nor HTTP 204 fabricates an own receipt.
 
 Synchronization, conflict resolution and check-fix loops retain their configured bounds, including `maxSyncs`, `maxConflictFixes` and `maxCiFixes`. They remain in the Reviewer's integration state, rather than bouncing the issue to the Developer.
 
 [`credential-isolation-limit`](Issue-Pipeline#credential-isolation-limit) still applies. Sessions get no GitHub token, but a session with a shell can still use the account's own login, and the rewrite doesn't enforce keyring isolation.
+
+### `simple-target-bound-merge`
+
+The credentialed job uses GitHub's documented [Merge a branch REST endpoint](https://docs.github.com/en/rest/branches/branches#merge-a-branch): `POST /repos/{owner}/{repo}/merges`. The request names the frozen configured repository, the literal configured base branch and the validated full immutable authorized SHA H. A PR retarget cannot select another destination, and a source branch move cannot replace H. The job never reloads another destination midway, falls back to PR merge or push, or bypasses policy with an admin flag.
+
+This binds a destination name and source object, not an exact prechecked result. External actors can change PRs, refs, inputs, wiki, permissions or configuration during the work. Existing checks refuse observed invalid state, but do not form an atomic transaction with the merge. Concurrent base contributions may enter M, and deterministic checks on M happen **after it lands**. Caller serialization or temporary exclusive codebase authorship is not a guarantee that external actors stay out.
+
+HTTP 201 with a nonempty validated full SHA M is only a candidate own receipt. Acceptance also requires genuine same-PR MERGED metadata naming exactly M, the retained H and configured source/base identity, plus M ancestry in freshly fetched integration. The job inspects fetched immutable commit objects: a new supported result must differ from H and have exactly two ordered parents `[P,H]`. The endpoint does not establish an always-no-fast-forward guarantee, and indirect same-PR closure at M is not presumed.
+
+Fast-forward or other unsupported graphs, missing or unreadable metadata, an OPEN or CLOSED PR, identity/result mismatch, or missing ancestry stop without publication or completion. Code may already have landed. The job does not merge again to manufacture PR metadata or roll code back. Genuine historical squash receipts remain usable only when the entire retained original-head delta equals the first-parent delivered delta; unsupported legacy graphs or unavailable head evidence stop rather than imply coverage.
+
+HTTP 204 is already-merged/no-op, not a fresh own receipt. Rejections, timeouts, lost responses, malformed success or uncertain receipt reads never trigger a blind mutation retry. The job stops for read-only reconciliation through existing exact saved-own or independently authorized external-postmerge paths. It never substitutes the current base tip, H or an OPEN PR's test merge SHA. Lifting a stop or rereading OPEN does not prove an uncertain request never landed; uncheckpointed uncertainty also requires operator reconciliation.
+
+A failed own-result check retains merged truth and stops without a postmerge code writer or push. Refused local work remains recoverable; it is not pushed merely to preserve it. This design adds no receipt schema, compare-and-swap transaction, witness ref, ruleset or credential change. Conservative stops after landing are an accepted limitation, not completed delivery or a promise of automatic progress.
 
 ### `no-session-budgets`
 
@@ -132,7 +155,7 @@ The roles' behavioural instructions are wiki pages, not code: [Author](Pipeline-
 
 ### `claims-without-race-wait`
 
-One caller assigns a given issue at a time. A claim is still a signed claim comment with a lease, and a live lease still keeps other claimants off the issue ([`claim-comments`](Issue-Pipeline#claim-comments), [`leases-and-recovery`](Issue-Pipeline#leases-and-recovery)). The random wait before a claim counts goes, since no second claimant races it.
+The caller assigns a given issue only once at a time. A claim is still a signed claim comment with a lease, and a live lease still refuses other claimants ([`claim-comments`](Issue-Pipeline#claim-comments), [`leases-and-recovery`](Issue-Pipeline#leases-and-recovery)). The random wait before a claim counts goes. Caller-owned dispatch and leases do not exclude external GitHub actors or make PR/ref/input changes atomic.
 
 ### `prerequisite-holds`
 
@@ -146,7 +169,7 @@ The config names a model for each role: author, implementor and reviewer. A conf
 
 ### `legacy-issues-migrate`
 
-An issue the installed version was working on keeps its branch, its PR and its wiki branch. Its saved state migrates to `author`, so it gets a Gherkin comment first, and then goes to `implement`. The implementor builds on the existing branch work, and the job verifies the result afresh: tests the old pipeline wrote or reported passing don't let the issue skip verification or review. The old pipeline's comments stay on the issue as history.
+An issue the installed version was working on keeps its branch, its PR, its wiki branch and genuine merge/security history. Supported legacy unmerged work migrates to `author` for Gherkin, then `implement`; the implementor builds on the preserved branch. Old tests or reported passes do not skip current verification or review. Unrecognized saved state or unsupported merge provenance stops for explicit reconciliation or migration, never initialization that discards history or invents approval. The old pipeline's comments stay on the issue as history.
 
 ## Rules kept
 
@@ -154,12 +177,12 @@ The rewrite keeps these rules from [Issue pipeline](Issue-Pipeline) unchanged:
 
 - Code, not prompts, enforces the allow-list and the collaborator check ([`allow-listed-input`](Issue-Pipeline#allow-listed-input)).
 - Every pipeline comment is signed and carries the pipeline's marker ([`one-account-signed-comments`](Issue-Pipeline#one-account-signed-comments)).
-- GitHub is the only source of truth; local files are a disposable cache ([`state-comment-on-the-issue`](Issue-Pipeline#state-comment-on-the-issue)).
-- No model session gets a GitHub token, and merges match the head they were checked on ([Job boundaries](Issue-Pipeline#job-boundaries)).
-- A job saves what a checkout left uncommitted before it removes the checkout, and never applies it on its own.
+- GitHub is the durable source of authority; local caches and recovery artifacts do not grant permission ([`state-comment-on-the-issue`](Issue-Pipeline#state-comment-on-the-issue)).
+- No model session gets a GitHub token. The code mutation names the authorized immutable head and configured destination; actual-result checks follow landing ([Job boundaries](Issue-Pipeline#job-boundaries)).
+- A job preserves refused commits and uncommitted work before checkout removal, retains recovery evidence until it is safe, and never replays it automatically. Failed preservation retains the checkout rather than discarding work.
 - Writers make no artificial load, and a command leaves no process behind ([`writers-make-no-load`](Issue-Pipeline#writers-make-no-load), [`commands-leave-no-processes`](Issue-Pipeline#commands-leave-no-processes)).
 - Every loop has a limit, and a stop is a failed control with its own label ([`stop-labels`](Issue-Pipeline#stop-labels)).
-- A provider's rate limit or a transport error defers the issue and the caller backs off; it is not a stop ([`rate-limit-defers`](Issue-Pipeline#rate-limit-defers)).
+- Safe provider/read rate limits or transport failures defer the issue and the caller backs off ([`rate-limit-defers`](Issue-Pipeline#rate-limit-defers)). An uncertain merge mutation instead stops for read-only reconciliation; it is never blindly retried as a deferred write.
 - The config's setup and teardown commands run as today.
 - The pipeline runs from an installed copy, and the install refuses dirty checkouts and backs up what it replaces ([`installed-not-merged`](Issue-Pipeline#installed-not-merged)).
 - No file is off limits because of what it is, and the only content-based stops are the security categories ([Rules](Issue-Pipeline#rules)).
@@ -183,6 +206,8 @@ The rewrite keeps these rules from [Issue pipeline](Issue-Pipeline) unchanged:
 
 ## Cutover
 
-Merging the rewrite changes nothing that runs, as with every pipeline change ([`installed-not-merged`](Issue-Pipeline#installed-not-merged)). The operator installs it only once its review and tests pass. Before installation the operator stops new scheduling, stops or drains only owned jobs, confirms their leases and processes are released, and snapshots installed configuration and state. Pushed commits, accurate stage/checkpoints and uncommitted recovery patches must survive; an interrupted job exits with its signal status and resumes from saved GitHub state. Validate and independently review the candidate, dry-run the install, then install only while no old-version job is running. Restart from the saved work; never mix installed versions under live jobs.
+Merging the rewrite changes nothing that runs, as with every pipeline change ([`installed-not-merged`](Issue-Pipeline#installed-not-merged)). The bootstrap uses a quiescent cutover, not a rolling upgrade. Intermediate source may be incompatible, but the final combined code/wiki candidate must pass its exact-source gates and fresh independent security review before installation or job launch.
+
+Before installation the operator stops new dispatch, stops or drains only owned jobs, verifies their leases and processes are released, and snapshots the installation, configuration, signed state and recovery artifacts. Pushed commits, accurate checkpoints, refused local work and genuine merge/security provenance must survive. Unrecognized state or uncertain delivery requires explicit reconciliation, not a blind restart or reset. The operator reviews the install dry-run, installs as one unit only while no old-version job runs, then pins the approved prompts and explicitly assigns work from preserved state. Never mix installed versions under live jobs; no compatibility shim solely for such coexistence is required.
 
 The operator answers needs-info questions under delegated automode, records substantive decisions, handles genuine stops and pipeline faults, and pauses/upgrades/resumes when needed. It does not bypass failed checks, lose branch work or deploy main. At cutover the pages linked at the top of this page are rewritten for the new pipeline, and the decisions this page replaces are marked superseded there. Until then, read them as the record of the installed version.

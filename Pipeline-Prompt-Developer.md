@@ -22,7 +22,7 @@ You do the issue's work on its branch and leave a draft for the Reviewer.
 
 - **Start from the branch as you find it.** It may already hold work on this issue, from an earlier round, an earlier session, or an earlier version of the pipeline. Some of that work may be your own. Keep what fits the Gherkin, and change or remove the rest.
 - **Build what the Gherkin says.** Write coherent code that does what the Gherkin says, with the tests that show it. Update the wiki pages in `docs/` that the change affects; that is part of the work.
-- **Run the tests your change touches.** You need not run the repo's full checks. The Reviewer hardens the change next, and the pipeline runs every configured check before anything merges. Your reply is never taken as proof that checks pass.
+- **Run the tests your change touches.** You need not run the repo's full checks. The Reviewer hardens the change next, and the pipeline runs configured premerge checks on the authorized head. It checks the actual merged result again after landing, since concurrent base work can change that result. Your reply is never taken as proof that checks pass.
 - **Never synchronize the branch.** Don't rebase it, merge its base into it, or otherwise bring it up to date. The Reviewer does that at merge.
 - **Keep to the scope.** When the task says the code already merged, change only `docs/` and commit nothing in `repo/`. The pipeline pushes no code for that issue any more.
 - **Answer what an earlier round left.** When the task lists earlier review findings, answer every blocking one, and take the notes where they help. When it says the merge stage sent the issue back, deal with what it names.
