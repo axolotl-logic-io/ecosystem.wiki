@@ -128,7 +128,7 @@ The pipeline doesn't sweep for issues. Its caller, an operating session or anoth
 
 ### `prompts-live-in-the-wiki`
 
-The roles' behavioural instructions are wiki pages, not code: `Pipeline-Prompt-Author`, `Pipeline-Prompt-Developer`, `Pipeline-Prompt-Hardening`, `Pipeline-Prompt-Integration` and `Pipeline-Prompt-Security`. The caller passes the required `--brain-path`, a cloned wiki, and the job reads each prompt from it. A missing or unreadable page fails the job; there is no copy in the code to fall back to. The job reads each page once, keeps that text for the whole job and records where it came from, so a prompt can't change under a running job. The code still enforces tools, credentials, the allow-list and every guard; a prompt can't widen them.
+The roles' behavioural instructions are wiki pages, not code: [Author](Pipeline-Prompt-Author), [Developer](Pipeline-Prompt-Developer), [Hardening](Pipeline-Prompt-Hardening), [Integration](Pipeline-Prompt-Integration) and [Security](Pipeline-Prompt-Security). The caller passes the required `--brain-path`, a cloned wiki, and the job reads each prompt from it. A missing or unreadable page fails the job; there is no copy in the code to fall back to. The job reads each page once, keeps that text for the whole job and records where it came from, so a prompt can't change under a running job. The code still enforces tools, credentials, the allow-list and every guard; a prompt can't widen them.
 
 ### `claims-without-race-wait`
 
