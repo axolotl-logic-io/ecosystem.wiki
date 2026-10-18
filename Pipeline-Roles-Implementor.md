@@ -157,9 +157,28 @@ Checkpoints saved in the issue's state: `continuations`, `fixRounds`, `conflictF
 
 **Entry `checks`**
 
+**Built (#420).** `roles/implementor/checks-entry.ts` holds the entry's states and `IMPLEMENTOR_STAGES` is `["implement", "checks"]`, so `job.mjs --stage checks` runs the role; the lanes' `stages/checks*.ts`, `ci-fix.ts` and `ci-fixer.ts` stay for the sweep. `locate` takes the entry from the saved stage and reads back `verifiedSha`, `verifySummary`, `testsOnly`, `reviewedSha`, `stackedOn`, `flows` and `pr`; an issue saved by today's checks stage keeps its `ciFixes` (as `ciFixRounds`) and its `continuations.ciFix`. `wiki-check`, `verify` and `ci-status` are check states: the job's check body runs the op (with its own timeout: 120 minutes for verify, `ciWaitMinutes + 10` for the CI wait, through the op effect's `minutes`), posts the verify and CI comments through op `post`, and answers a result name. The built states:
+
 | State | Kind | Does | Result → next |
 |---|---|---|---|
-| `checks-work?` | script | is the head `verifiedSha`, with nothing it was verified against moved, and no open `retest` finding? | yes → end `saved(accept)` (today also `saved(merge)` with `testsOnly`; proposed: the finalizer retests instead); no → `wiki-check` |
+| `checks-work?` | check | head == `verifiedSha` on a code change? | verified → `ci-status` (a verified head may still wait on CI, as `checks-round.ts` does); work → `wiki-check` |
+| `wiki-check` | check | op `wiki-check`, only when `flows.wiki` | pass → `verify`; wiki-only → end `saved(accept)` with `verifiedSha`, skipping verify and CI; fail → `ci-fixer` |
+| `verify` | check | op `verify` (`number`, `testsOnly`, `stackedOn`), the checks' table on the PR | pass → `ci-status`, saving `verifiedSha` and `verifySummary` (clipped to 1500); fail → `ci-fixer`; moved → end `stopped(branch-changed)` |
+| `ci-status` | check | op `ci-status` on `pr` at the head | green → end `saved(accept)`, or `saved(merge)` when `testsOnly` held, clearing it; pending → end `held`; fail → `ci-fixer`; moved → end `stopped(branch-changed)`; no-checks → end `stopped(no-ci)` |
+| `ci-fixer` | session | the CI fixer, guarded by `ciFixRounds` < `maxCiFixes`, else end `stopped(check-fixes)`, "checks still fail after N CI-fix attempts" | replied → `ci-fixer-reply` |
+| `ci-fixer-reply` | check | the fixer's status | fixed → `fix-push`; handoff → `ci-fixer` up to `maxContinuations`, then end `stopped(too-large)`; cannot-fix → end `stopped(checks-unrelated)`; unreadable → end `stopped(error)` |
+| `fix-push` | op | `push`, with the fixer's summary on the PR | ok → `prepare-fix-review` |
+| `prepare-fix-review` | op | `prepare-review` since `reviewedSha`, tag `cifix<N>` | ok → `check-fix-correctness` |
+| `check-fix-correctness`, `check-fix-scope` | session | the correctness and scope lenses on the fix's diff, one after the other (the reviewer's tasks and `REVIEW_SCHEMA`, imported from `workflow/`, not from the reviewer role) | replied → the next lens, then `check-fix-review` |
+| `check-fix-review` | check | posts each lens's review on the PR | clean → `wiki-check`, saving `reviewedSha`; blocking → `ci-fixer`, counted in `ciFixRounds`; unreadable → end `stopped(error)` |
+
+A reviewer's transient error holds the job through the runner. The role sends no PR op: a fix that empties the code flow is recorded in `flows` and the next `wiki-check` takes the wiki-only path. Retest findings and the spec-test rerun at `specTestsSha` are not built.
+
+The proposed table it was built from:
+
+| State | Kind | Does | Result → next |
+|---|---|---|---|
+| `checks-work?` | script | is the head `verifiedSha`, with nothing it was verified against moved, and no open `retest` finding? | yes → `ci-status` (#420; this said end `saved(accept)`, which would skip CI that hasn't gone green); no → `wiki-check` |
 | `wiki-check` | script | `wiki-check`, when the wiki changed | pass → `verify`; fail → `ci-fixer` |
 | `verify` | script | setup, test (twice: as the branch has it, and with the spec writer's tests as at `specTestsSha`), lint, typecheck | pass → `ci-status`; fail → `ci-fixer` |
 | `ci-status` | script | `ci-status` | green → end `saved(accept)` (today also `saved(merge)` with `testsOnly`); pending → end `held`; failed → `ci-fixer` |
@@ -277,7 +296,7 @@ Today:
 - `ci-status` waits for the required CI checks on the exact head SHA, up to `ciWaitMinutes` (30). Pending CI ends the stage until next sweep.
 - Ops steps set `control.needsAttentionAfterMs` to their own timeout, so a long verify raises no silence alert.
 - The CI fixer fixes every failing check, whatever caused it, even when the issue's change didn't. A flaky check is a failure: the CI fixer fixes its cause and never re-runs it until it passes. Breakage on the base branch is fixed the same way. `cannot-fix` is only for what no change in the repo can fix: an outside service's outage, missing secrets or credentials, or anything that needs Axlog. It stops the issue with `agent:stopped-checks-unrelated`, a name kept so existing labels and state still parse (`unrelated-fixes-allowed`).
-- A failed check (verify, `wiki-check` or CI) starts a CI fix: the CI fixer fixes it, the fix is pushed, and its diff is reviewed by the correctness and scope lenses (reviewer role). A blocking finding there stops the issue. At most `maxCiFixes` (2), then the issue stops with the failure.
+- A failed check (verify, `wiki-check` or CI) starts a CI fix: the CI fixer fixes it, the fix is pushed, and its diff is reviewed by the correctness and scope lenses (reviewer role). A blocking finding there stops the issue in the lanes; in the role's `checks` entry (#420) it goes back to the CI fixer, counted as a CI fix. At most `maxCiFixes` (2), then the issue stops with the failure.
 - Passing checks move the issue to `accept` with `verifiedSha`, or to `merge` when `testsOnly` held. Proposed: always to `accept`.
 
 ## Done looks like
@@ -340,7 +359,7 @@ Rows marked `step machine` test today's stages. With `role-state-machines` they 
 | Finalizer findings (new) | machine, local git | a `conflict` finding runs the rebase and the resolver in the `fix` entry's start sync, then `checks`; a `retest` finding runs the CI fixer, then `checks`; both end at `accept` | none yet |
 | Sync with nothing to do (new) | machine | a start sync on a branch already on the target's head goes on to the entry's first state with no `sync-base` and no comment | built (#419): `roles-implementor-sync-job.test.mjs` |
 | Sync at edges (new) | machine, stage job | `sync-base` runs before any writer session in an `implement` entry, a `fix` entry and a resumed entry; a start-sync conflict runs the resolver before the writer; no `sync-base` runs between continuations, after a clean review or re-review, or in `checks` after a fix in the same job | none yet |
-| Checks with nothing to do (new) | machine | a head equal to `verifiedSha`, with nothing moved and no `retest` finding, saves at `accept`, running no op | none yet |
+| Checks with nothing to do (new) | machine | a head equal to `verifiedSha`, with nothing moved and no `retest` finding, skips verify and goes to `ci-status` (#420) | `roles-implementor-checks-machine.test.mjs`, `roles-implementor-checks-job.test.mjs` |
 | Implementer changed nothing (new) | machine | `done` with no code change and failing spec tests stops with `the implementer changed nothing` | none yet |
 | Wiki read-only (new) | stage job | an implementor session's wiki edits aren't committed and are recorded in `lostChanges` | none yet |
 | Kill anywhere (new) | `locate`, runner, fake `gh` | killed before and after each state of all four stages and started again, the implementor ends as an uninterrupted run, with one PR and no lost pushed commits; an interrupted rebase starts over; sessions may run twice | partly: `--resume` resumes sessions today, and stages restart at `begin` |

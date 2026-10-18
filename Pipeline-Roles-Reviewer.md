@@ -190,7 +190,8 @@ The re-review and check-fix review sessions run in the implementor's machine tod
 
 ### Check-fix review (inside checks)
 
-- The correctness and scope lenses review a CI fix's diff. A blocking finding stops the issue before the save.
+- The correctness and scope lenses review a CI fix's diff. In the lanes' checks stage (`stages/ci-fix.ts`) a blocking finding stops the issue before the save.
+- Built (#420) in the implementor's `checks` entry: the two lenses run as sequential sessions (`check-fix-correctness`, then `check-fix-scope`), with the tasks, `REVIEW_SCHEMA` and `LENSES` from `workflow/`, importing nothing from the reviewer role. A blocking finding sends the fix back to the CI fixer, counted in `ciFixRounds` against `maxCiFixes`; a clean review saves `reviewedSha` and runs the checks again from `wiki-check`. A reviewer's transient error holds the job; one whose reply doesn't read stops the issue with `error`.
 
 ### Acceptance
 
