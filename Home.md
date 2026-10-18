@@ -1,6 +1,6 @@
 # Project Buddies software ecosystem
 
-Project Buddies includes the Blender tutor site, the issue pipeline that develops it, and the tools beside them. This wiki records design decisions and explains how the systems work. GitHub issues track remaining work; the repo's `README.md` covers setup and commands, and `CONTRIBUTING.md` holds the coding, test and production rules.
+Project Buddies includes the Blender tutor site, the issue pipeline that develops it, and the tools beside them. This wiki records design decisions and explains how the systems work. GitHub issues track remaining work; the repo's `README.md` covers setup and commands, and `AGENTS.md` holds the coding, test and production rules.
 
 ## Product and practices
 

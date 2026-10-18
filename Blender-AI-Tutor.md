@@ -22,7 +22,7 @@ The central chat and its optional `create_project` tool are described in [`centr
 
 ## Sources and workflow
 
-- **Rules:** the repo's `CONTRIBUTING.md` and `AGENTS.md`; design choices and rejected alternatives are in [Decisions](Decisions).
+- **Rules:** the repo's `AGENTS.md`; design choices and rejected alternatives are in [Decisions](Decisions).
 - **Commands:** the repo's `README.md`; additional observations are in [Site operations](Site-Operations).
 - **Work and status:** [GitHub issues](https://github.com/axolotl-logic/project-buddy/issues). This page is not a second backlog.
 - **Implementation:** the [issue pipeline](Issue-Pipeline). A merge to `integration` deploys a preview only. Production releases are manual, through `scripts/deploy.sh` and the release workflow ([`integration-branch`](Decisions-Accounts#integration-branch), [`release-workflow`](Decisions-Accounts#release-workflow)).

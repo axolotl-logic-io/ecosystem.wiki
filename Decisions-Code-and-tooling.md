@@ -2,13 +2,19 @@
 
 Part of [Decisions](Decisions). Each decision has a name, which issues and code comments use to refer to it.
 
+## `agents-md-holds-the-rules`
+
+The repo's coding, test and production rules live in one file, `AGENTS.md` (Axlog, 2026-10-18). `CONTRIBUTING.md` was merged into it and deleted, and the repo has no `CLAUDE.md`. In the same change Axlog removed these rules: the scope paragraph and `practices-cover-all-code`; the config-wins note (`biome-config-authoritative`); the Product rules except the swappable AI provider; design-it-twice and the review red flags; the strictest-TypeScript, `import type`, exhaustive-switch, `satisfies` and `as const` rules; Biome's `all` preset (`biome-infos-fail`); scoped overrides (`best-practice-over-lint`); the 300-line file and 50-line function limits; imports naming the file extension; test-first with `npm audit`; the slug-title, `AUTH_CASES` and `PENDING_CASES` rules; and the rule against connecting to the production database. The lint config is unchanged, so whatever Biome enforces still fails the check. [Coding practices digest](Coding-Practices-Digest) summarises what remains.
+
 ## `practices-cover-all-code`
 
-The coding practices cover all code in the Project Buddies software ecosystem, not only the project-buddy site (Axlog, 2026-10-15). That includes the site in `apps/web/`, the issue pipeline in `apps/issue-pipeline/`, the software factory's agents and prompts, and every script and tool beside them. Each decision on this page applies to all of that code unless it names the site's files or frameworks. The general rules in `CONTRIBUTING.md` (Design, Types, Lint, and test-first, flake-free tests) apply to every app. Its Product, UI, Data and Prompts sections describe the site. Code that doesn't meet the practices yet is tracked as an issue, as the issue pipeline is in #162, and isn't exempt from them.
+The coding practices cover all code in the Project Buddies software ecosystem, not only the project-buddy site (Axlog, 2026-10-15). That includes the site in `apps/web/`, the issue pipeline in `apps/issue-pipeline/`, the software factory's agents and prompts, and every script and tool beside them. Each decision on this page applies to all of that code unless it names the site's files or frameworks. The general rules in `CONTRIBUTING.md`, now `AGENTS.md` (Design, Types, Lint, and test-first, flake-free tests), apply to every app. Its Product, UI, Data and Prompts sections describe the site. Code that doesn't meet the practices yet is tracked as an issue, as the issue pipeline is in #162, and isn't exempt from them.
+
+Axlog removed this rule from the repo's `AGENTS.md` on 2026-10-18 (`agents-md-holds-the-rules`).
 
 ## `aposd-and-strict-typing`
 
-Ousterhout's *A Philosophy of Software Design*, and the strictest available TypeScript and Biome settings (Axlog, 2026-10-10), for all code (`practices-cover-all-code`). Both are written out in `CONTRIBUTING.md`, and reviews check every change against them.
+Ousterhout's *A Philosophy of Software Design*, and the strictest available TypeScript and Biome settings (Axlog, 2026-10-10), for all code (`practices-cover-all-code`). Both are written out in `AGENTS.md`, and reviews check every change against them. The strictest-TypeScript rule itself left `AGENTS.md` on 2026-10-18 (`agents-md-holds-the-rules`); `tsconfig.json` is unchanged.
 
 ## `biome-for-lint-and-format`
 
@@ -18,9 +24,13 @@ Biome lints and formats instead of ESLint and Prettier, because `eslint-config-n
 
 Every Biome group is set to `error`, so info diagnostics also fail `npm run check`. Axlog ruled (2026-10-10) that no rule is turned off, the UI may be redesigned to satisfy the rules, and tests get no looser rules. Rules for other frameworks stay off.
 
+Axlog removed the `all` preset rule from the repo's `AGENTS.md` on 2026-10-18 (`agents-md-holds-the-rules`). The config still sets every group to `error`.
+
 ## `biome-config-authoritative`
 
 The Biome config is authoritative (Axlog, 2026-10-10): the root `biome.jsonc`, which holds the policy, and `apps/web/biome.jsonc`, which extends it with the site's scoped overrides. Where a description of the lint setup differs from it, the config wins, and reviewers don't report the difference as drift. The Astro, Svelte, React Native, Turborepo, Solid, Qwik and Vue domains stay off. A new override or `biome-ignore` still follows `best-practice-over-lint`.
+
+Axlog removed the config-wins note from the repo's `AGENTS.md` on 2026-10-18 (`agents-md-holds-the-rules`).
 
 ## `biome-drizzle-meta-exclusion`
 
@@ -34,6 +44,8 @@ Axlog, 2026-10-10: "Go with the stricter option, especially if it causes a rewri
 - `noNodejsModules`, `noProcessEnv` and `noConsole` are confined to the smallest platform boundaries: env access, logging, CLI entry points, email outboxes, and pipeline modules that run commands, manage processes or keep files on disk. Pure modules get no exception. The authoritative file lists and reasons live in the root and each app's Biome config, not in a second list here. GitHub's snake_case wire fields and Anthropic's snake_case usage fields have narrowly scoped naming overrides. The pipeline's tests and kits (`test/**`) and installer may use Node APIs because they need `node:test`, filesystem and child-process access (Axlog, 2026-10-15, #219).
 - `as const` stays on the `<SECTION>_COPY` objects in `src/ui/copy/`, as every copy module already does; everywhere else annotates the type (orchestrator, 2026-10-12). Rejected: annotating every copy section.
 - No lint dodges: no computed keys, bracket reads or `process.getBuiltinModule` to slip past a rule. A Biome bug with no supported fix goes back to Axlog.
+
+Axlog removed the scoped-overrides rule from the repo's `AGENTS.md` on 2026-10-18 (`agents-md-holds-the-rules`). The no-dodges rule stays there.
 
 ## `biome-css-class-rules`
 
@@ -133,7 +145,7 @@ GitGuardian's `NODE_CRYPTO_TOKEN` alert on `src/auth/session-token.test.ts` is a
 
 ## `monorepo-layout`
 
-The repo is a monorepo of npm workspaces, with mise monorepo tasks across the apps (Axlog, 2026-10-14). The site lives in `apps/web/` and the issue pipeline in `apps/issue-pipeline/` (#160). The root holds only the shared tooling and the top-level docs: one `package.json` that declares the `apps/*` workspaces and holds Biome and the `overrides`, the one `package-lock.json`, `mise.toml` (the monorepo root, pinning node), the Biome policy in `biome.jsonc`, `AGENTS.md`, `CONTRIBUTING.md` and the README. Each app has its own `mise.toml` with its tasks, run from anywhere as `mise //apps/web:check`, or `mise //...:check` for every app.
+The repo is a monorepo of npm workspaces, with mise monorepo tasks across the apps (Axlog, 2026-10-14). The site lives in `apps/web/` and the issue pipeline in `apps/issue-pipeline/` (#160). The root holds only the shared tooling and the top-level docs: one `package.json` that declares the `apps/*` workspaces and holds Biome and the `overrides`, the one `package-lock.json`, `mise.toml` (the monorepo root, pinning node), the Biome policy in `biome.jsonc`, `AGENTS.md` and the README. Each app has its own `mise.toml` with its tasks, run from anywhere as `mise //apps/web:check`, or `mise //...:check` for every app.
 
 Rejected: Turborepo, because its cache would replay the flake gate's second e2e run, its hashes miss the test database and `.env.test`, fresh pipeline worktrees never hit the cache, and two packages gain nothing from its task graph. Nx and moon, which are built for many projects and languages and have the same caching concern. Bazel, Buck2 and Pants, which need BUILD files per target and a build engineer to maintain them.
 

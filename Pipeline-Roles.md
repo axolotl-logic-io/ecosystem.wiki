@@ -110,7 +110,7 @@ These apply to every role. They come from the wiki decisions named in brackets, 
 - A P that isn't open is looked up with `stack.ts`'s `prereqMerged`. An open P at `publish` counts as merged.
 
 **Code and tests** (`practices-cover-all-code`, `tests-pin-promised-behaviour`, `flakes-are-failures`):
-- The coding practices (`AGENTS.md`, `CONTRIBUTING.md`) cover the pipeline's code as they cover the site's: design, types, lint, and test-first, flake-free tests. Code that doesn't meet them yet is tracked as an issue and isn't exempt.
+- The coding practices in `AGENTS.md` cover the pipeline's code as they cover the site's: design, types, lint, and flake-free tests. Code that doesn't meet them yet is tracked as an issue and isn't exempt.
 - Tests pin promised behaviour, not internals:
   - what the wiki and README promise;
   - the ops replies' shapes;
