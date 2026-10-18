@@ -48,10 +48,10 @@ The code follows John Ousterhout's *A Philosophy of Software Design*.
 - **A flake is a failure** (`flakes-are-failures`). Fix the cause or the measurement; never rerun until it passes. No test depends on timing.
 - **Waits** follow `web-tests-under-load`: wait for the event that marks work done. A clocked wait that remains is a named constant, with its worst measured time and load, set to at least 3 times that time.
 - **Pipeline tests are bounded** (`pipeline-tests-bounded`): what a test starts ends with it, through `test/bounded-test-kit.mjs`, and every wait has a deadline.
-- **Helpers** sit beside the code they fake, named `fake-*.ts`, `*-fixtures.ts` or `*-test-kit.ts`.
+- **Tests and their helpers live in `test/`, never `src/`** (`test-code-in-test`): each in the folder its subject has under `src/`, so `src/chats/store.ts` is tested by `test/chats/store.test.ts`. Helpers are named `fake-*.ts`, `*-fixtures.ts` or `*-test-kit.ts`. `src/` holds only what the app runs.
 - **Site tests** (`use-cases-drive-tests`, `e2e-visual-and-auth-only`):
   - Playwright covers only visual regressions (`e2e/visual/`) and the auth workflows. Every other use case is a Vitest test.
-  - A case that needs a real server or database is a server test, `src/**/*.server.test.ts`, run by `npm run test:server` against `.env.test`'s database with the kit in `src/test-database/`.
+  - A case that needs a real server or database is a server test, `test/**/*.server.test.ts`, run by `npm run test:server` against `.env.test`'s database with the kit in `test/test-database/`.
   - A case that needs only the UI is a component test (`*.test.tsx`) or a browser test (`*.browser.test.tsx`, Chromium and WebKit). Time-zone tests are `*.zoned.browser.test.tsx`, and touch tests are `*.touch.browser.test.tsx`.
   - E2e tests use the mock tutor (`TUTOR_MODEL=mock`) and a non-production database, never real Claude.
   - E2e tests use the shared fixtures and helpers in `e2e/`, and fill a field right after a goto with `fillWhenReady`.
