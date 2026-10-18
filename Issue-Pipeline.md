@@ -46,7 +46,7 @@ Each stage job declares the boundary a sandbox will later enforce ([`sandbox-rea
 
 ### allow-listed-input
 
-Each repo's config lists `allowedUsers`, the GitHub usernames the pipeline trusts (Axlog, 2026-10-14; project-buddy lists only its owner's account). `ops.mjs` trusts a user only if they are on that list and are still a collaborator, by the collaborators API. A config without the list is refused, so a new repo never trusts everyone by default. Issues from anyone else are skipped, including when one issue is run by number. Comments from anyone else are left out of the `issue.md` file that agents read, with a note giving how many were withheld, and don't count as answers to the pipeline's questions. The pipeline's account is always allowed, so the sub-issues it opens pass the same check. This replaces trusting every collaborator.
+Each repo's config lists `allowedUsers`, the GitHub usernames the pipeline trusts (Axlog, 2026-10-14; project-buddy lists only its owner's account). `ops.mjs` trusts a user only if they are on that list and are still a collaborator, by the collaborators API. A config without the list is refused, so a new repo never trusts everyone by default. Issues from anyone else are skipped, including when one issue is run by number. Comments from anyone else are left out of the `issue.md` file that agents read, with a note giving how many were withheld, and don't count as answers to the pipeline's questions. The pipeline's usage comments are left out of `issue.md` too and never count as answers (#459). The pipeline's account is always allowed, so the sub-issues it opens pass the same check. This replaces trusting every collaborator.
 
 ### deterministic-ops-tool
 
