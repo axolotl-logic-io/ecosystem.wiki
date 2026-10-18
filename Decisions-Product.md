@@ -47,17 +47,18 @@ Claude Haiku names each chat after the user's 1st, 3rd, 5th, 7th and 14th messag
 
 Text in a reply that isn't meant for the user shows as a quiet note (Axlog, 2026-10-11). A text part is a working note when a later inline tool part in the same reply is a lookup (Axlog, 2026-10-12): text before `search_manual` is a note; text before `update_memory` or `cite_manual` is not. Each `TOOL_PARTS` entry says which. The rule is presentational only, applies to saved chats on reload, and a note is smaller, muted and labelled.
 
-## `central-chat`
-
-Each user has a central chat at `/chat`, in no project, for talking an idea through before it is a project, or asking without picking one (Axlog, 2026-10-16, #299, #309). The user doesn't land on it: `/` and the page after sign-in stay Home ("I no longer want the user to land on it"). Home keeps its projects link, with a Chat link to `/chat` beside it ("The old landing page should have a Chat next to the Projects"). Every signed-in page's header links to the central chat and to Projects, then Buddies, Settings and Account, and the projects page stays ("The projects page should still be there and be available in the header"). Talking in the central chat creates no project, unless the user asks the tutor for one (`create_project`, #310), and changes no project's memory. Both chat pages render one `ChatScreen` (`src/components/chat-screen.tsx`), which gives a project chat its link back and a central chat none. Rejected: landing on the central chat after sign-in or at `/`.
-
 ## `not-found-is-200`
 
 A Not found page answers HTTP 200, not 404 (Axlog, 2026-10-12; issue #46). `loading.tsx` on the id routes streams the shell before `notFound()` runs, and the page carries `noindex`. The loading skeletons stay. Rejected: an ownership check in `proxy.ts`; dropping `loading.tsx` on the id routes; a lookup in a layout above the loading boundary.
 
 ## `central-chat`
 
-Each user has one central chat, in no project (#299, #316). Parts B (#309) and C (#310) extend this decision.
+Each user has a central chat at `/chat`, in no project, for exploring an idea or asking without picking a project (Axlog, 2026-10-16, #299, #309). Talking there changes no project memory and creates no project unless the user asks for one through `create_project` (#310).
+
+- **Navigation:** `/` and the page after sign-in stay Home ("I no longer want the user to land on it"). Home keeps its Projects link, with Chat beside it ("The old landing page should have a Chat next to the Projects"). Every signed-in header links to Chat, Projects, Buddies, Settings and Account, in that order. The projects page stays ("The projects page should still be there and be available in the header"). Rejected: landing on the central chat after sign-in or at `/`.
+- **Shared screen:** both chat pages render `ChatScreen` (`src/components/chat-screen.tsx`). It gives a project chat its link back and a central chat none.
+
+Implementation decisions (#299, #309, #310, #315, #316):
 - **One per user, on demand:** it is created the first time it is asked for, with the default buddy, and the same chat comes back after that (#315).
 - **No project:** it has no project memory and no interview, and its chat system message opens with the buddy's `centralChat` part where a project chat names its project. The shared, cached system message is the same as a project chat's with the same buddy. `readMemory` isn't called.
 - **Tools:** it offers `cite_manual`, `search_manual` and `create_project` (#310), with no `update_memory`. Only `create_project` gets a context, `CENTRAL_TOOL_CONTEXT`: the owner, the chat and the chat's buddy, and no project, so no tool learns of one. The cache breakpoint sits on the last tool sent in each place: `create_project` here, `update_memory` in a project chat. A project chat never offers `create_project`.

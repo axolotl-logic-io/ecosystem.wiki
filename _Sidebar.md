@@ -9,7 +9,9 @@
   - [Code and tooling](Decisions-Code-and-tooling)
   - [Coding practices digest](Coding-Practices-Digest)
 - [Blender AI tutor](Blender-AI-Tutor)
-  - [How the build runs](How-the-Build-Runs)
+  - [Site operations](Site-Operations)
+- Historical reference
+  - [Staged build](How-the-Build-Runs)
   - [Retrospectives](Retrospectives)
 - [Issue pipeline](Issue-Pipeline)
   - [Agent labels](Agent-Labels)

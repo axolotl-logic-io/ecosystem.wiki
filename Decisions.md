@@ -19,7 +19,6 @@ Each section below has its own page. Link to a decision as `[slug](Decisions-<Se
 - [`working-notes-quiet`](Decisions-Product#working-notes-quiet)
 - [`central-chat`](Decisions-Product#central-chat)
 - [`not-found-is-200`](Decisions-Product#not-found-is-200)
-- [`central-chat`](Decisions-Product#central-chat)
 
 ## [Personas](Decisions-Personas)
 
@@ -28,6 +27,7 @@ Each section below has its own page. Link to a decision as `[slug](Decisions-<Se
 - [`personas-and-prompts-rulings`](Decisions-Personas#personas-and-prompts-rulings)
 - [`name-placeholder`](Decisions-Personas#name-placeholder)
 - [`no-banned-lists`](Decisions-Personas#no-banned-lists)
+- [`buddies-schema-rename`](Decisions-Personas#buddies-schema-rename)
 
 ## [Claude](Decisions-Claude)
 

@@ -1,10 +1,10 @@
 # Wiki style guide
 
-Based on the Google developer documentation style guide (https://developers.google.com/style/). Where this page differs, follow this page.
+Based on the [Google developer documentation style guide](https://developers.google.com/style/). Where this page differs, follow this page.
 
 ## Voice and tone
-- Write plainly and directly, in a friendly tone. Don't use slang, clichés, idioms, or culturally specific references. 
-- Use active voice and make clear who or what acts: Axlog, a teammate, the pipeline, a github action, or the reader.
+- Write plainly and directly, in a friendly tone. Don't use slang, clichés, idioms, or culturally specific references.
+- Use active voice and make clear who or what acts: Axlog, a teammate, the pipeline, a GitHub Action, or the reader.
 
 ## Content
 - Give each paragraph one idea. Keep sentences short, and split any paragraph longer than about five sentences.

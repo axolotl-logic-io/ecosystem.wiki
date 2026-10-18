@@ -1,22 +1,35 @@
-# Project Buddies Software Ecosystem
+# Project Buddies software ecosystem
 
-This is the wiki for all software related to Project Buddies. This includes the software factory. This wiki acts as the second-brain of the agents.
+Project Buddies includes the Blender tutor site, the issue pipeline that develops it, and the tools beside them. This wiki records design decisions and explains how the systems work. GitHub issues track remaining work; the repo's `README.md` covers setup and commands, and `CONTRIBUTING.md` holds the coding, test and production rules.
 
-Agents should conform to the [[style guide]]
+## Product and practices
 
-project-buddy is a personal website that teaches Blender through each user's own projects, with a tutor that cites the Blender manual. This wiki holds the project's design decisions and the plans for building it. The coding practices are in the repo's `CONTRIBUTING.md` and the [Code and tooling](Decisions-Code-and-tooling) decisions, and the [Coding practices digest](Coding-Practices-Digest) summarises them. They cover all code in the ecosystem: the site, the issue pipeline and every tool beside them ([`practices-cover-all-code`](Decisions-Code-and-tooling#practices-cover-all-code)). How to run the app is in the `README.md`.
+- [Blender AI tutor](Blender-AI-Tutor): product scope, version 1 acceptance criteria and validation gaps.
+- [Decisions](Decisions): design choices and rejected alternatives, grouped by area. Issues and code comments refer to decisions by slug, such as `claude-spend-quota`.
+- [Coding practices digest](Coding-Practices-Digest): a summary of the repo's rules. These apply to every app and tool, not only the site.
+- [Site operations](Site-Operations): operational notes and troubleshooting observations that supplement the README.
 
-## Pages
+## Issue pipeline
 
-- [Decisions](Decisions): every design decision and what it rejected, one page per area. Issues and code comments name a decision by its slug, such as `claude-spend-quota`.
-- [Blender AI tutor](Blender-AI-Tutor): the product's goal, its version 1 definition of done, and where the build stands.
-  - [How the build runs](How-the-Build-Runs): how the build was run before the issue pipeline took over.
-  - [Retrospectives](Retrospectives): one entry per finished build stage.
-- [Issue pipeline](Issue-Pipeline): the agent pipeline that turns GitHub issues into merged PRs, and its decisions.
-  - [Agent labels](Agent-Labels): every `agent:*` label the pipeline sets, and how to resume a stopped issue.
-  - [Running the issue pipeline](Running-the-Issue-Pipeline): how to set up, start, steer and pause the pipeline, and how to run one issue now.
-  - [Token spend](Token-Spend): every place development work spends model tokens, what each records, and how to trace a commit to its sessions and cost.
+- [Issue pipeline](Issue-Pipeline): goals, rules and design decisions.
+- [Running the issue pipeline](Running-the-Issue-Pipeline): setup, operation and recovery.
+- [Pipeline roles](Pipeline-Roles): role boundaries, state machines and remaining role work.
+- [Agent labels](Agent-Labels): label meanings and how to resume a stopped issue.
+- [Token spend](Token-Spend): usage records and how to trace a commit to its sessions and cost.
 
-## Editing
+## Historical reference
 
-Edit pages here or in a clone (`git clone https://github.com/axolotl-logic/project-buddy.wiki.git wiki` from the repo root; the repo ignores `wiki/`). The issue pipeline checks this wiki out for every issue. Its spec writer reads it, and its implementer commits wiki updates, which are reviewed with the code and pushed here when the PR merges.
+- [How the build runs](How-the-Build-Runs): the retired staged-build process, before the issue pipeline.
+- [Retrospectives](Retrospectives): lessons from completed build stages, not current operating instructions.
+
+## Edit the wiki
+
+Follow the [wiki style guide](style-guide). The wiki is a Git submodule at `wiki/`, not an ignored folder. In an existing code checkout, initialize the pinned revision with:
+
+```bash
+git submodule update --init --recursive
+```
+
+Run this again after switching branches or pulling to read the revision pinned by the code. Wiki edits belong to the wiki repository; recording a new pin in the parent repository is a separate change.
+
+The pipeline initializes the submodule for each job. Stage jobs let the spec writer edit the wiki; implementation stages read it, and merge and publish stages rebase and publish its commits. Wiki changes are reviewed and link-checked. See [Spec and wiki](Running-the-Issue-Pipeline#spec-and-wiki) for the workflow and the pipeline's README for checkout and pin handling.
