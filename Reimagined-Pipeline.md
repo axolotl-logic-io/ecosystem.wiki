@@ -1,4 +1,4 @@
-This page is the target design for the reimagined issue pipeline: a rewrite with four stages, three model roles and a merge that is code only. **It is not installed yet.** Until the operator installs it at cutover, the pipeline that runs is the one on [Issue pipeline](Issue-Pipeline), [Running the issue pipeline](Running-the-Issue-Pipeline), [Agent labels](Agent-Labels), [Token spend](Token-Spend) and [Pipeline roles](Pipeline-Roles). Those pages stay accurate for the installed version until the cutover rewrites them.
+This page is the target design for the reimagined issue pipeline: a rewrite with four serialized stages and three model roles: Author, Developer and Reviewer. The Reviewer hardens the change, performs a final review, then handles its integration. Actual merge and publication mutations remain deterministic. **It is not installed yet.** Until the operator installs it at cutover, the pipeline that runs is the one on [Issue pipeline](Issue-Pipeline), [Running the issue pipeline](Running-the-Issue-Pipeline), [Agent labels](Agent-Labels), [Token spend](Token-Spend) and [Pipeline roles](Pipeline-Roles). Those pages stay accurate for the installed version until the cutover rewrites them.
 
 The design was settled by the operating session in automatic mode on 2026-10-18, from Axlog's plan for the rewrite. It says what the pipeline must do and what it must never do. It leaves the code's structure to the implementation, except where a decision below names it.
 
@@ -11,25 +11,25 @@ The goal is unchanged: take each allowed user's issue to a merged pull request w
 An issue moves through four stages:
 
 ```text
-author ──Gherkin──> implement ──verified, pushed──> review ──approve──> merge ──merged, published──> done
+author ──Gherkin──> implement ──draft, pushed──> review [harden → final review] ──approve──> merge [integrate → check → publish] ──> done
 ```
 
 It goes back when something changes or fails:
 
 - **Questions:** the author asks, and the issue waits at `author` for an allowed user's answer.
-- **Changes requested:** `review` sends the issue to `implement` with the findings.
-- **A failure at merge:** a conflict, a failed retest, a failed CI check or a failed wiki check sends the issue from `merge` to `implement`.
-- **A new head after approval:** any code or wiki change after the review, such as the merge job's own clean rebase, sends the issue from `merge` to `review`.
+- **Changes requested:** the Reviewer returns to hardening with its findings, then performs a fresh final review, within the review-round bound.
+- **A failure at merge:** the Reviewer resolves integration conflicts or check failures in its integration state, within the configured bounds. Product ambiguity stops for an answer; it is not permission to weaken the requirements or the checks.
+- **Unexpected movement after approval:** external code or wiki changes invalidate the approval. The Reviewer's own final synchronization, conflict resolutions and check fixes are recorded separately and checked deterministically, without another model review.
 - **New input:** a change to the trusted inputs sends the issue from any stage to `author`.
 
 | Stage | Who works | What it produces |
 |---|---|---|
 | `author` | The author, a model session that reads only | One signed Gherkin comment on the issue, or questions |
-| `implement` | The implementor, a model session that writes | Commits on the issue's code and wiki branches, verified and pushed |
-| `review` | The reviewer, one model session that reads only | One signed review comment on the PR, with a verdict |
-| `merge` | Deterministic code, with no model session | The squash merge and the published wiki commits |
+| `implement` | The Developer, a model session that writes | Code, tests and wiki commits, pushed as a draft |
+| `review` | The Reviewer: writable hardening, then a fresh read-only final review | A checked hardening revision and one signed final-review verdict |
+| `merge` | The Reviewer: integration, with deterministic credentialed ops | A final checked revision, the squash merge and published wiki commits |
 
-Gherkin is the plain-text `Feature`, `Scenario`, `Given`, `When`, `Then` notation for behaviour. Only three model roles exist: author, implementor and reviewer. Each stage is plain code that runs its ops and at most its one role; the rewrite adds no state-machine framework to replace the old one.
+Gherkin is the plain-text `Feature`, `Scenario`, `Given`, `When`, `Then` notation for behaviour. Only three model roles exist: Author, Developer and Reviewer. Existing serialized `implement`/`implementor` names may remain for compatibility. Integration is a Reviewer state, not a fourth model role. Each stage remains plain code that runs its ops and at most its one role; the rewrite adds no state-machine framework.
 
 ## Design
 
@@ -63,43 +63,51 @@ The implementor reads `AGENTS.md` and the Gherkin, then makes the change on the 
 - It starts from the work already on the branch, keeping what fits the Gherkin and changing or removing the rest.
 - It writes the code and the tests.
 - It updates the wiki pages the change affects. That is part of its job, so its stage writes both the code checkout and the wiki checkout.
-- It resolves rebase conflicts, fixes failing checks and answers the reviewer's findings.
+- It may run targeted checks while building, but the Reviewer owns mandatory hardening and its fixes.
+- It does not synchronize at entry, on resume or during development. Branch synchronization is deferred to the Reviewer's final integration state.
+- Its PR stays a draft until hardening and final review pass.
 
 It commits only through `pipeline_commit`, and the job pushes. The rules that already bound writers still apply: [`unrelated-fixes-allowed`](Issue-Pipeline#unrelated-fixes-allowed), [`writers-make-no-load`](Issue-Pipeline#writers-make-no-load) and [`conflicts-never-stop`](Issue-Pipeline#conflicts-never-stop).
 
 ### `verify-runs-repo-checks`
 
-The job verifies the implementor's work, never the implementor's reply. Verification runs the repo's configured commands, the lockfile and migration safeguards, and `wiki-check` for a change that touches the wiki.
+The job verifies the work, never a model's assertion that it passed. Reviewer hardening runs the repo's configured commands, the lockfile and migration safeguards, and `wiki-check` for a change that touches the wiki. Final integration checks the exact resulting heads after synchronization or conflict/check fixes. An unchanged exact head may retain its successful verification; a changed head cannot.
 
 The mechanical test rules go: the spec's failing tests and stubs, `fails-before-fix` and the requirement for new tests. The reviewer judges whether the tests are enough for the Gherkin.
 
 The pipeline's own automated tests use a fake pi and a mock model, never a real model ([`pipeline-tests-bounded`](Decisions-Code-and-tooling#pipeline-tests-bounded)).
 
+### `reviewer-hardens-before-final-review`
+
+The Reviewer first enters a writable hardening state. It reads the Gherkin and the change adversarially, adds useful regression and edge-case tests, fixes underlying defects and runs the configured checks. It may commit code and wiki changes through `pipeline_commit`. It does not synchronize with the base here.
+
+Hardening is not making the output look green. It must not weaken requirements, assertions, coverage, check commands, lint or type rules to evade a failure. A genuinely wrong test can be corrected with evidence. An unresolved product requirement goes back for an answer rather than being invented. The exact pushed code, wiki and trusted-input revision that passed hardening is checkpointed, so interruption does not discard completed work.
+
 ### `one-review-session`
 
-Each review round is exactly one reviewer session. It reads the Gherkin, `AGENTS.md`, the code diff and the wiki diff, and the previous round's findings. It judges correctness, the tests, whether the change does what the Gherkin says, and the four security categories: `user-harm`, `rights`, `financial-harm` and `abuse-risk`.
+After hardening, each final review round is exactly one fresh read-only reviewer session, without write tools or commit authority. It reads the Gherkin, `AGENTS.md`, the code diff and the wiki diff, and the previous round's findings. It judges correctness, the tests, whether the change does what the Gherkin says, and the four security categories: `user-harm`, `rights`, `financial-harm` and `abuse-risk`.
 
-A security finding stops the issue with that category's stop label, even when the verdict says approve. Otherwise `approve` sends the issue to `merge`, and `changes` sends it back to `implement` with the findings, up to `maxFixRounds` rounds.
+A security finding stops the issue with that category's stop label, even when the verdict says approve. Otherwise `approve` sends the issue to integration at `merge`, and `changes` returns it to Reviewer hardening with the findings, up to `maxFixRounds` rounds. Only after hardening and approval does a deterministic op mark its PR ready.
 
 There are no lenses, aggregator, separate acceptance or security sessions, or rules that skip a review. The reply is checked only by the schema of its structured output.
 
 ### `approval-is-for-one-revision`
 
-An approval holds for the exact revision the reviewer saw: the code head, the wiki head and the trusted-inputs revision. The merge job merges the code, and publishes the wiki, only while all three still match.
+The final review records exactly the code head, wiki head and trusted-input revision the Reviewer saw. That record never changes to imply that later conflict resolutions were reviewed.
 
-- **A change after review voids the approval.** That includes a code or wiki commit, a resolved conflict, a check fix, and the merge job's own clean rebase onto a newer base, even when verification then passes. The issue goes back to the reviewer on the resulting head before it merges.
-- **An unchanged head keeps its approval.** That is the same revision the reviewer saw, not a skip for a head that changed.
-- **A wiki correction after the code merged is reviewed too.** When publishing needs new wiki commits after the code merge, the reviewer sees them before they are published. That the code already merged is not permission to publish an unreviewed wiki.
+The serialized integration window belongs to the issue at the head of the merge queue. Only here does the Reviewer synchronize the code and wiki branches. It resolves conflicts and fixes resulting check failures within the configured limits, then checks the exact resulting heads. Those own integration changes do **not** trigger another model review. Their receipt binds the original reviewed revision to the final integrated and checked revision; the deterministic merge and publication guards use that bound revision. Public summaries distinguish the two. A later review from integration to main is separate.
 
-The final merge window is serialized: one issue at a time rebases, verifies, is reviewed again if needed, and merges. That issue may keep its place at the head of the merge queue while it is reviewed again, so other merges don't push it behind the base in a loop. The merge job records the code, wiki and input revisions it merged.
+An unchanged revision keeps its approval. Unexpected external code or wiki movement is not an own integration and invalidates approval. Trusted input cannot change across an integration receipt: it always returns the issue to the Author. After code is merged, no further code push is allowed; wiki-only completion and recovery keep their authoritative merge provenance and checked-publication guards.
 
-This replaces [`review-keeps-on-clean-rebase`](Issue-Pipeline#review-keeps-on-clean-rebase) and the rule in [`merge-by-script`](Issue-Pipeline#merge-by-script) that a clean rebase after a lost merge race re-runs only the tests.
+This supersedes the earlier target rule that every clean rebase or conflict resolution required a model re-review. It does not relax exact-head checking, merge-queue ordering or trusted-input guards.
 
 ### `deterministic-merge-and-publish`
 
-Merge and wiki publishing are code, never a model session, so no model runs in a job that holds merge credentials. The merge job checks the approval, the merge order, the base, the wiki rebase and its `wiki-check`, and CI when the config requires it. It then squash-merges with the head matched (`--match-head-commit`), publishes the reviewed wiki commits, and closes the issue as merged.
+Actual merge, wiki publication and issue completion are deterministic ops, not model commands. The Reviewer may run a bounded writer session for integration work, but its environment receives no GitHub token or merge authority; the credentialed job alone performs the mutations.
 
-A conflict, a failed retest, a failed CI check or a failed wiki check goes back to `implement` with what failed. These returns are bounded by `maxSyncs` and `maxConflictFixes`.
+The job checks the approval chain, merge order, base, exact final checked heads, wiki checks and CI when configured. It squash-merges with the head matched (`--match-head-commit`), publishes the checked wiki commits and closes the issue. It records authoritative GitHub merge provenance. Partial completion replays finish/publication safely, without another code merge or unnecessary model session.
+
+Synchronization, conflict resolution and check-fix loops retain their configured bounds, including `maxSyncs`, `maxConflictFixes` and `maxCiFixes`. They remain in the Reviewer's integration state, rather than bouncing the issue to the Developer.
 
 [`credential-isolation-limit`](Issue-Pipeline#credential-isolation-limit) still applies. Sessions get no GitHub token, but a session with a shell can still use the account's own login, and the rewrite doesn't enforce keyring isolation.
 
@@ -152,8 +160,8 @@ The rewrite keeps these rules from [Issue pipeline](Issue-Pipeline) unchanged:
 | Removed | Replaced by |
 |---|---|
 | Triage, the spec writer, splitting, spec tests and stubs | The author's Gherkin comment |
-| Three review lenses, the aggregator, re-reviewers and check-fix reviewers | One reviewer session per round |
-| The acceptance and security sessions | The same reviewer session |
+| Three review lenses, the aggregator, re-reviewers and separate check-fix roles | Reviewer hardening, then one fresh final-review session per round |
+| The acceptance and security sessions | The final-review session |
 | `fails-before-fix` and the required new tests | The reviewer's judgment of the tests |
 | Review skips: patch-id keeps, the security skip and the tests-only retest | `approval-is-for-one-revision` |
 | Context limits, handoffs, continuations and budget kills | Round limits, dead-job restarts and timeouts |
@@ -165,4 +173,6 @@ The rewrite keeps these rules from [Issue pipeline](Issue-Pipeline) unchanged:
 
 ## Cutover
 
-Merging the rewrite changes nothing that runs, as with every pipeline change ([`installed-not-merged`](Issue-Pipeline#installed-not-merged)). The operator installs it only once its review and tests pass. At cutover the pages linked at the top of this page are rewritten for the new pipeline, and the decisions this page replaces are marked superseded there. Until then, read them as the record of the installed version.
+Merging the rewrite changes nothing that runs, as with every pipeline change ([`installed-not-merged`](Issue-Pipeline#installed-not-merged)). The operator installs it only once its review and tests pass. Before installation the operator stops new scheduling, stops or drains only owned jobs, confirms their leases and processes are released, and snapshots installed configuration and state. Pushed commits, accurate stage/checkpoints and uncommitted recovery patches must survive; an interrupted job exits with its signal status and resumes from saved GitHub state. Validate and independently review the candidate, dry-run the install, then install only while no old-version job is running. Restart from the saved work; never mix installed versions under live jobs.
+
+The operator answers needs-info questions under delegated automode, records substantive decisions, handles genuine stops and pipeline faults, and pauses/upgrades/resumes when needed. It does not bypass failed checks, lose branch work or deploy main. At cutover the pages linked at the top of this page are rewritten for the new pipeline, and the decisions this page replaces are marked superseded there. Until then, read them as the record of the installed version.
