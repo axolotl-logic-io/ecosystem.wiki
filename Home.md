@@ -16,6 +16,7 @@ Project Buddies includes the Blender tutor site, the issue pipeline that develop
 - [Pipeline roles](Pipeline-Roles): role boundaries, state machines and remaining role work.
 - [Agent labels](Agent-Labels): label meanings and how to resume a stopped issue.
 - [Token spend](Token-Spend): usage records and how to trace a commit to its sessions and cost.
+- [Reimagined pipeline](Reimagined-Pipeline): the target design for the pipeline's rewrite, which is not installed yet.
 
 ## Historical reference
 

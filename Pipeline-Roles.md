@@ -1,5 +1,7 @@
 # Split pipeline roles: index
 
+**Note:** These pages describe the installed roles. The [reimagined pipeline](Reimagined-Pipeline), designed but not installed, replaces them with three model roles (author, implementor and reviewer) and a merge that is code only. The pages stay as the record of the installed version until the cutover rewrites them.
+
 These specs are the design for the self-build ticket, [#300](https://github.com/axolotl-logic/project-buddy/issues/300), which the pipeline builds itself. Where an open question has a proposed answer, the build uses it unless the owner says otherwise. Steps 6 to 10 build less than these pages describe: see [`roles-6-10-scope`](#roles-6-10-scope) for what is deferred.
 
 As of 2026-10-18 the split that `roles-6-10-scope` keeps is built ([#412](https://github.com/axolotl-logic/project-buddy/issues/412)). In a stage job, every stage but `open-pr`, `security` and `publish` runs a role on the role runner (`src/job/runner.ts`), as `src/roles/registry.ts` records; those three still run the sweep's stage code. Lanes (`workflow.js`) run the sweep's stage code for every stage. The tables below say what each role runs today, which proposed items are built, and which stay deferred.

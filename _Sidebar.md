@@ -18,4 +18,5 @@
   - [Running the issue pipeline](Running-the-Issue-Pipeline)
   - [Token spend](Token-Spend)
   - [Pipeline roles](Pipeline-Roles)
+  - [Reimagined pipeline (not installed)](Reimagined-Pipeline)
 - [Wiki style guide](style-guide)

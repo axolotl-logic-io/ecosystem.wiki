@@ -2,6 +2,8 @@ The issue pipeline turns GitHub issues from the users its config allows (here, o
 
 This page holds its goal, rules and design decisions. "(Axlog, date)" marks a decision the owner made.
 
+**Note:** A rewrite of the pipeline is designed but not installed. Its target design is on [Reimagined pipeline](Reimagined-Pipeline). This page describes the installed version until the cutover rewrites it.
+
 The design for splitting the pipeline into roles (triage, spec writer, implementor, reviewer, finalizer and the orchestrator) is on [Pipeline roles](Pipeline-Roles).
 
 ## Goal

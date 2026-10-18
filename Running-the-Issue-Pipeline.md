@@ -1,5 +1,7 @@
 A pi-subagents workflow that turns GitHub issues from the users on its config's `allowedUsers` list into merged pull requests. Each run is one sweep: it claims one issue, the oldest waiting, and takes it as far as it can. A lane is one pi session running the sweep on a schedule (see [Schedules](#schedules)). Each lane works on one issue at a time, so the number of issues in progress is the number of lanes; no setting caps it. Lanes race for issues with claim comments on GitHub (see [Claims](#claims)). The [Orchestrator](#orchestrator) instead runs one stage of an issue at a time as a stage job, several issues at once, and supersedes lanes. Its goal, rules and design decisions are on the [Issue pipeline](Issue-Pipeline) page, and its labels on [Agent labels](Agent-Labels). The code lives in the repo's `apps/issue-pipeline/` and runs from the copy that `mise //apps/issue-pipeline:install` puts in `$ISSUE_PIPELINE_ROOT` (see [Change the pipeline](#change-the-pipeline)). Paths below are relative to `$ISSUE_PIPELINE_ROOT` (default `~/.pi/agent/issue-pipeline`) unless they start with `$PI_CODING_AGENT_DIR` (default `~/.pi/agent`).
 
+**Note:** A rewrite of the pipeline is designed but not installed. Its target design is on [Reimagined pipeline](Reimagined-Pipeline). This page describes the installed version until the cutover rewrites it.
+
 ## Files
 
 | Path | What it is |
