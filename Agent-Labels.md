@@ -56,7 +56,7 @@ If you judge a finding wrong, merge the PR by hand. The next merge step treats a
 
 | Label | Control | What you do |
 |---|---|---|
-| `agent:stopped-branch-changed` | The PR branch changed outside the pipeline, so it stopped rather than overwrite the change. | Remove the label. The next attempt reviews what is on the branch. |
+| `agent:stopped-branch-changed` | The PR branch changed outside the pipeline, so it stopped rather than overwrite the change. A head this machine recorded pushing itself, past a state save that never happened, is adopted instead: a sync's push from sync or later goes back to sync, a stage job's `exit-push` or `pipeline-commit` push from implement, open-pr or fix keeps its stage, and one from checks goes back to review before checks can pass (#447). See "Network errors and the pipeline's own pushes" in [Running the Issue Pipeline](Running-the-Issue-Pipeline). | Remove the label. The next attempt reviews what is on the branch. |
 | `agent:stopped-no-ci` | `requireCi` is set and the PR has no required CI checks. | Add required checks, or turn off `requireCi`. |
 | `agent:stopped-push-rejected` | GitHub rejected a push of the PR branch, for example a workflow file pushed without the token's `workflow` scope. In a fix round or a CI fix, a push op that fails before git pushes (for example, `ops.mjs` couldn't read its request) is retried once in the same sweep, and a second such failure stops as `agent:stopped-error` (#263). | Fix the cause the comment names, such as `gh auth refresh -h github.com -s workflow`. |
 | `agent:stopped-merge-refused` | GitHub refused the merge, for example because of branch protection. | Fix the cause, or merge by hand. |
