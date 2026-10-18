@@ -14,13 +14,11 @@ The repo's coding, test and production rules live in one file, `AGENTS.md` (Axlo
 
 ## `practices-cover-all-code`
 
-The coding practices cover all code in the Project Buddies software ecosystem, not only the project-buddy site (Axlog, 2026-10-15). That includes the site in `apps/web/`, the issue pipeline in `apps/issue-pipeline/`, the software factory's agents and prompts, and every script and tool beside them. Each decision on this page applies to all of that code unless it names the site's files or frameworks. The general rules in `CONTRIBUTING.md`, now `AGENTS.md` (Design, Types, Lint, and test-first, flake-free tests), apply to every app. Its Product, UI, Data and Prompts sections describe the site. Code that doesn't meet the practices yet is tracked as an issue, as the issue pipeline is in #162, and isn't exempt from them.
-
-Axlog removed this rule from the repo's `AGENTS.md` on 2026-10-18 (`agents-md-holds-the-rules`).
+Retired from `AGENTS.md` by Axlog on 2026-10-18 ([`agents-md-holds-the-rules`](#agents-md-holds-the-rules)). This was the blanket rule that coding practices cover every part of the software ecosystem. Read the current scope and requirements in `AGENTS.md`; do not restore the retired rule from older wiki text.
 
 ## `aposd-and-strict-typing`
 
-Ousterhout's *A Philosophy of Software Design*, and the strictest available TypeScript and Biome settings (Axlog, 2026-10-10), for all code (`practices-cover-all-code`). Both are written out in `AGENTS.md`, and reviews check every change against them. The strictest-TypeScript rule itself left `AGENTS.md` on 2026-10-18 (`agents-md-holds-the-rules`); `tsconfig.json` is unchanged.
+Use Ousterhout's *A Philosophy of Software Design* and the project's current typing and lint requirements in `AGENTS.md` (Axlog, 2026-10-10). Axlog removed the requirement to choose the strictest available TypeScript settings on 2026-10-18 ([`agents-md-holds-the-rules`](#agents-md-holds-the-rules)); `tsconfig.json` is unchanged.
 
 ## `biome-for-lint-and-format`
 
@@ -28,15 +26,11 @@ Biome lints and formats instead of ESLint and Prettier, because `eslint-config-n
 
 ## `biome-infos-fail`
 
-Every Biome group is set to `error`, so info diagnostics also fail `npm run check`. Axlog ruled (2026-10-10) that no rule is turned off, the UI may be redesigned to satisfy the rules, and tests get no looser rules. Rules for other frameworks stay off.
-
-Axlog removed the `all` preset rule from the repo's `AGENTS.md` on 2026-10-18 (`agents-md-holds-the-rules`). The config still sets every group to `error`.
+Every Biome group is set to `error`, so info diagnostics also fail `npm run check`. Axlog removed the `all` preset requirement from `AGENTS.md` on 2026-10-18, but the config is unchanged ([`agents-md-holds-the-rules`](#agents-md-holds-the-rules)). Axlog ruled (2026-10-10) that no rule is turned off, the UI may be redesigned to satisfy the rules, and tests get no looser rules. Rules for other frameworks stay off.
 
 ## `biome-config-authoritative`
 
-The Biome config is authoritative (Axlog, 2026-10-10): the root `biome.jsonc`, which holds the policy, and `apps/web/biome.jsonc`, which extends it with the site's scoped overrides. Where a description of the lint setup differs from it, the config wins, and reviewers don't report the difference as drift. The Astro, Svelte, React Native, Turborepo, Solid, Qwik and Vue domains stay off. A new override or `biome-ignore` still follows `best-practice-over-lint`.
-
-Axlog removed the config-wins note from the repo's `AGENTS.md` on 2026-10-18 (`agents-md-holds-the-rules`).
+Axlog removed the rule that lint configuration wins over documentation from `AGENTS.md` on 2026-10-18 ([`agents-md-holds-the-rules`](#agents-md-holds-the-rules)). The root and app Biome configs still define what lint enforces; the former rule against reporting differences as drift is no longer contribution guidance.
 
 ## `biome-drizzle-meta-exclusion`
 
@@ -44,14 +38,9 @@ Axlog removed the config-wins note from the repo's `AGENTS.md` on 2026-10-18 (`a
 
 ## `best-practice-over-lint`
 
-Axlog, 2026-10-10: "Go with the stricter option, especially if it causes a rewrite that improves the general design. Don't hack around the failing rules, design a better system. Default exports are okay, as it is the prevailing setup. Best practices overrule having a lint rule."
-- `noDefaultExport` has a scoped override for Next's special files and the tool configs.
-- Next's Metadata API exports (`metadata`, `generateMetadata`, `viewport`) are allowed through `useComponentExportOnlyModules`' `allowExportNames` (orchestrator's reading).
-- `noNodejsModules`, `noProcessEnv` and `noConsole` are confined to the smallest platform boundaries: env access, logging, CLI entry points, email outboxes, and pipeline modules that run commands, manage processes or keep files on disk. Pure modules get no exception. The authoritative file lists and reasons live in the root and each app's Biome config, not in a second list here. GitHub's snake_case wire fields and Anthropic's snake_case usage fields have narrowly scoped naming overrides. The pipeline's tests and kits (`test/**`) and installer may use Node APIs because they need `node:test`, filesystem and child-process access (Axlog, 2026-10-15, #219).
-- `as const` stays on the `<SECTION>_COPY` objects in `src/ui/copy/`, as every copy module already does; everywhere else annotates the type (orchestrator, 2026-10-12). Rejected: annotating every copy section.
-- No lint dodges: no computed keys, bracket reads or `process.getBuiltinModule` to slip past a rule. A Biome bug with no supported fix goes back to Axlog.
+Satisfy lint through better design, never through a dodge (Axlog, 2026-10-10). Do not use computed keys, bracket reads or `process.getBuiltinModule` to evade a rule. A Biome bug with no supported fix goes back to Axlog. The one documented import suppression is [`biome-overload-false-positive`](#biome-overload-false-positive).
 
-Axlog removed the scoped-overrides rule from the repo's `AGENTS.md` on 2026-10-18 (`agents-md-holds-the-rules`). The no-dodges rule stays there.
+Axlog removed the scoped-overrides and `as const` requirements from `AGENTS.md` on 2026-10-18 ([`agents-md-holds-the-rules`](#agents-md-holds-the-rules)). Existing platform, framework and external-field overrides remain in the Biome configs, which hold their exact file lists. The no-dodges rule remains contribution guidance.
 
 ## `biome-css-class-rules`
 
@@ -59,7 +48,18 @@ Biome's `noUndeclaredClasses` and `noUnusedClasses` follow imports, and pages es
 
 ## `use-cases-drive-tests`
 
-`use-cases/` (one file per area, conventions in its `README.md`) drives the tests. A case is tested by a Vitest component or browser test (`test/**/*.test.tsx`; browser tests are `*.browser.test.tsx`, run by `npm test` in headless Chromium and WebKit) titled by its slug, or by a Vitest server test or a Playwright e2e test as [`e2e-visual-and-auth-only`](#e2e-visual-and-auth-only) decides. A server test is `test/**/*.server.test.ts`, run in Node against the test database by `npm run test:server` (and first by `npm run test:e2e`, never by `npm test`), and `use-cases.test.ts` reads its titles as it reads the other src tests' (#342). That decision replaced the earlier rule "a case that needs a real server, database or navigation stays a Playwright e2e test" (2026-10-17). `use-cases/use-cases.test.ts` checks that every case has a test or group titled exactly its slug, in an e2e file or a src test, or is pending in `e2e/pending-cases.ts`, never both; that every slug title names a case; that every e2e test outside `e2e/visual/` sits under a slug title, and that this slug is one of the auth cases listed in `use-cases/auth-cases.ts`, each of them a case ([`e2e-visual-and-auth-only`](#e2e-visual-and-auth-only), #351); and that every link resolves. In src files only the titles of Vitest's `test`, `it` and `describe` are checked: a slug title there must name a case, other src tests keep plain titles, and other text may name any slug. Rejected: keeping every use case in Playwright, because it was too slow (#131). Version 1 is not done until every case has a passing test. Tests use the mock model against a non-production database; only smoke tests use real Claude. A test that needs the browser's time zone is `*.zoned.browser.test.tsx`, which the plain `browser` project skips; `ZONES` in `vitest.config.mts` gives each zone its own Vitest project, `browser-<zone>`, whose Chromium and WebKit instances each set the zone and a locale through Playwright's context options (#140). Likewise a test that needs a touch screen is `*.touch.browser.test.tsx`, which the plain `browser` project skips and the `browser-touch` project runs, with `hasTouch` in its Chromium and WebKit instances' context options, since Vitest can't turn touch on per test; `isMobile` stays off, because Vitest renders the test in an iframe, so it would scale the runner's page rather than the page under test (#348). The phone checks (`test/app/phone-pages.touch.browser.test.tsx`, over `PHONE_PAGES` in `test/app/phone-pages-test-kit.tsx`) run there. A browser test that measures a layout calls `installThemeFonts()` once and then awaits `loadFonts()` before measuring, both from `test/themes/theme-fonts-test-kit.ts`, since the fallback fonts lay text out differently (#140). The screen sizes and `MINIMUM_TARGET_PX` live once, in `test/viewports-test-kit.ts`, for the browser tests.
+`use-cases/` holds one file per area, with conventions in its `README.md`. Each case has a test or group titled exactly its slug, in Vitest or Playwright as [`e2e-visual-and-auth-only`](#e2e-visual-and-auth-only) decides. Until implemented it may instead be pending in `e2e/pending-cases.ts`, never both. Version 1 is not done until every case has a passing test.
+
+`use-cases/use-cases.test.ts` checks coverage, slug titles and links. It reads Vitest's `test`, `it` and `describe` titles in test files; other tests may keep plain titles, and ordinary text may name any slug. Every e2e test outside `e2e/visual/` belongs under an auth-case slug from `use-cases/auth-cases.ts`. Tests use the mock model and a non-production database; only smoke tests use real Claude.
+
+Vitest test placement:
+- Component tests use `test/**/*.test.tsx`. Browser tests use `*.browser.test.tsx`, run by `npm test` in Chromium and WebKit.
+- Server tests use `test/**/*.server.test.ts`, run in Node against the test database by `npm run test:server` and first by `npm run test:e2e`, never by `npm test`.
+- Time-zone tests use `*.zoned.browser.test.tsx`. Each zone in `ZONES` has its own `browser-<zone>` project and browser contexts with that zone and locale. The plain browser project excludes them.
+- Touch tests use `*.touch.browser.test.tsx`, run by `browser-touch` with `hasTouch`; the plain browser project excludes them. `isMobile` stays off because it would scale Vitest's runner iframe, not the tested page. The phone checks cover `PHONE_PAGES` in `test/app/phone-pages-test-kit.tsx`.
+- Layout measurements call `installThemeFonts()` once and await `loadFonts()` before measuring, from `test/themes/theme-fonts-test-kit.ts`. Screen sizes and `MINIMUM_TARGET_PX` live in `test/viewports-test-kit.ts`.
+
+Rejected: keeping every use case in Playwright, which was too slow (#131, #341).
 
 ## `e2e-visual-and-auth-only`
 
@@ -83,7 +83,7 @@ The migration out of Playwright (#341, #342, #345–#347, #350, #351) is complet
 - **Async work ends with the test:** the setup's mock of next/server uses `after-test-kit.ts`. It starts each `after()` task immediately and keeps it; `afterTasksDone()` waits for all tasks, including ones they start. A test awaits it before reading what a reply saved, and the setup awaits it before cleanup, so no task outlives its test.
 - **One chat entry point:** `chat-test-kit.ts` sends messages through `POST /api/chat` as the signed-in user. `sendChatMessage` returns the status and whole body even on failure, after the `after()` tasks finish. `tutorReply`, `tutorPrompt`, `tutorEdits`, resend helpers and saved-reply readers build on it. The kit reads the owner from `currentUser()`; an owner argument would repeat the session. The migration's temporary chat and async kits were merged into this kit and `after-test-kit.ts`.
 - **Shared specialised helpers:** the same directory holds `spend-test-kit.ts`, `two-users-test-kit.ts`, `memory-form-test-kit.ts`, `storage-down-test-kit.ts` and `scratch-database-test-kit.ts`. Storage-down tests point `DATABASE_URL` at port 1 on the test database's host, restore the URL and reset the cached client afterwards, and use an unstored user so cleanup needs no database query during the outage. Memory-action tests mock next/cache's `refresh()`, which needs a Server Action scope.
-- **Isolation through real users:** `src/accounts/private-data*.server.test.ts` checks layers with two users, real data and sessions. Another user's id must produce exactly the answer an unknown id produces. Pages run as async Server Components under `expectNotFound`; lists render through `renderToStaticMarkup`.
+- **Isolation through real users:** `test/accounts/private-data*.server.test.ts` checks layers with two users, real data and sessions. Another user's id must produce exactly the answer an unknown id produces. Pages run as async Server Components under `expectNotFound`; lists render through `renderToStaticMarkup`.
 - **Whole-database tests own a database:** `scratchDatabase` gives each test a checked database configuration beside the test database, with a unique suffix. The test resets that database first and drops it afterwards. Full reindex and old-schema migration tests never need the shared database to themselves or last. Rejected: a whole-database project serialized after the other tests.
 - **Visual effects need visual evidence:** the unpinned chat-header test compares element screenshots one screen down, pinned and unpinned. Rejected: `elementFromPoint` alone, which cannot see the header's fade because it has `pointer-events: none`.
 - **The scope is enforced:** `use-cases/use-cases.test.ts` rejects non-auth slug titles outside `e2e/visual/` and rejects auth-list entries that aren't cases. The former storage-down web server, whole-database Playwright project and unused e2e helpers were removed.
@@ -96,9 +96,11 @@ Tests pin promised behaviour, not internals (#230, #255): what the wiki and the 
 
 ## `e2e-test-database-speed`
 
-The test database's password is hashed with one SCRAM iteration, in `compose.test-db.yml` only, because the local Neon proxy authenticates every HTTP query (about 8 ms per query instead of 76) (orchestrator, 2026-10-12). The visual projects run in parallel, and the chat screenshots are built from stored rows. Rejected: switching the tests to the websocket `Pool`, which production doesn't use; and dropping the second full run at merges, which is the flake gate.
+The local test database uses one SCRAM iteration in `compose.test-db.yml` (orchestrator, 2026-10-12). The Neon proxy authenticates every HTTP query; this reduced the measured cost from about 76 ms to 8 ms per query. Production authentication is unchanged. Visual projects run in parallel, and chat screenshots use stored rows.
 
-Local runs use 80% of the cores as workers, 8 on a 10-core laptop: a full `npm run test:e2e` took 69–70 s instead of 80–81 s with the default of half the cores, and 73 s with 10 (issue #20, 2026-10-13). CI keeps half the cores, unmeasured there. Rejected, as neither moved the full run's wall time: halving `MOCK_SLOW_DELAY_MS` to 4 s (70–72 s; the slow test isn't on the critical path, and 4 s is only twice the slowest second-tab exchange seen, 1.9 s), and polling `toPass()` every 100 ms (71 s; the summed test time stayed at about 472 s). Locator assertions such as `toHaveText` poll on a fixed schedule Playwright 1.64 doesn't let a config change.
+Local Playwright runs use 80% of the cores; CI keeps 50% (#20, 2026-10-13). On the measured 10-core machine, 8 workers gave the fastest full run (69–70 s, versus 80–81 s at half the cores and 73 s at 10).
+
+Rejected: switching tests to the websocket `Pool`, which production does not use; dropping the second full run, which is the flake gate; and shortening mock delays or polling intervals, neither of which improved the full run's wall time.
 
 ## `flakes-are-failures`
 
@@ -106,13 +108,13 @@ A flake is a failure: fix its cause or the measurement, and never rerun until it
 
 ## `web-tests-under-load`
 
-A web test waits for the event that marks async work done, where one exists, rather than for a clock (orchestrator, #355). For example, `chat-message.browser.test.tsx` awaits `loadCodeHighlighting("python")` (`test/components/code-highlighting-test-kit.ts`, which warms the very highlighter Streamdown uses, from `src/components/code-highlighting.ts`) in a `beforeAll`, and `chat-view-citations.test.tsx` awaits the chat reading the stubbed reply's body to its end. Neither wait has a clock of its own.
+Wait for the event that marks async work done rather than for a clock when an event exists (orchestrator, #355). For example, warm the code highlighter through `loadCodeHighlighting` before measuring highlighted text, and await a stubbed reply's body before checking the rendered chat.
 
-A clocked wait that remains covers only work with no event, such as Streamdown's lazy code-block chunk and one React commit. Its timeout is a top-level named constant, with a comment that gives what it covers, the worst time measured, and the load it was measured under (how the load was made and its load average), and it is set to at least 3 times that worst time. Under load (1-minute load averages of 43-83 on 10 cores), the colour poll as it was before #355 failed in both browsers at `expect.poll`'s default 1000 ms on a first run, with a cold grammar import inside it.
+A remaining clocked wait covers only work with no completion event, such as a lazy code chunk and React commit. Give its timeout a top-level named constant and a comment recording what it covers, the worst measured time and the load used for that measurement. Set it to at least three times that worst time. A cold grammar import failed within the old 1000 ms colour poll in both browsers at 1-minute load averages of 43–83 on 10 cores.
 
-The server tests (`vitest.server.config.mts`) set their own test and hook timeout, `SERVER_TEST_TIMEOUT_MS`, at 40 000 ms (#382). Their work is database round trips and `POST /api/chat` calls, plus the setup file's `afterEach` cleanup, with no event to wait on in place of a clock, so the test timeout is their one clocked wait and follows the rule above. Under Vitest's 5 000 ms default, `use_case_switch_buddy` and `use_case_project_interview` timed out at loads of 26-29 and again at 34-44. The worst test measured, with the timeout lifted, took 12 742 ms, its `afterEach` included, at 1-minute load averages of 38-50 on 10 cores (other pipeline suites running beside it, plus one busy loop per core). 40 000 ms is that time 3 times over, rounded up. The unit, browser, `browser-<zone>` and `browser-touch` projects in `vitest.config.mts` keep Vitest's defaults. `apps/web/AGENTS.md` says how to keep server tests fast, so the timeout doesn't hide the next slow test.
+Server tests set test and hook timeout `SERVER_TEST_TIMEOUT_MS` to 40 000 ms (#382). Database round trips, chat requests and cleanup exceeded Vitest's 5000 ms default under load. The worst measured test, including cleanup, took 12 742 ms at load averages of 38–50 on 10 cores, with other suites and one busy loop per core running. The timeout is three times that measurement, rounded up. Unit and browser projects keep Vitest's defaults.
 
-Rejected: raising the unit or browser projects' Vitest timeouts, or Testing Library's, which would hide the next slow wait as well; and rerunning until green (`flakes-are-failures`).
+Rejected: raising unrelated timeouts or rerunning until green ([`flakes-are-failures`](#flakes-are-failures)).
 
 ## `pipeline-tests-bounded`
 
@@ -130,16 +132,13 @@ Rejected: a pre-bundle step before the tests, which adds a command before every 
 
 ## `served-syntax-check`
 
-The browser test projects (`browser`, `browser-<zone>` and `browser-touch`) check that every JavaScript module their Vite server serves to the browser parses as an ES module (#386). The check is the Vite plugin `servedSyntaxCheck()` in `apps/web/vitest.browser-syntax.mts`, beside `vitest.browser-deps.mts`, in `BROWSER_PROJECT`'s plugins. When a served module doesn't parse, it logs an error through Vite's logger that names the module's file relative to the app, the line and column (both from 1) of the parse error in the served, transformed code, the parser's message, and the lines around it. It serves the module unchanged, so the test file still fails to import as before; the log says where.
+Browser test projects check that every JavaScript module Vite serves parses as an ES module (#386). The plugin `servedSyntaxCheck()` in `apps/web/vitest.browser-syntax.mts` logs the app-relative file, line, column, parser message and surrounding transformed code when parsing fails. It serves the module unchanged, so the test still fails normally.
 
-Why: on 2026-10-17 two runs failed to import a whole browser test file with a SyntaxError (`site-header.browser.test.tsx` in #359's verify, "Illegal return statement" in Chromium and "Unexpected token ')'. Expected a ';' following a return statement" in WebKit; `chat/chat-message.browser.test.tsx` in #350's implementer, "Illegal return statement" in Chromium). A third came the same day, after #375 had merged: `flags/hide-extras.browser.test.tsx`, "Unexpected token '('" in Chromium only, in a fresh checkout of #386's spec branch with its new test file taken out, where no config or test imported the branch's one new module. The branch's own run, with the test file, two minutes before in another checkout, had passed every browser test. All three files mock a module with `vi.mock(path, () => import("…-test-kit.ts"))`, as eight other browser test files do. The browser's error names neither the module nor a position, and neither failure reproduced, so the cause stays unproven. Ruled out, with the evidence in #386's spec:
-- #375's case. An optimizer re-run mid-run makes Vite answer the stale imports with 504 "Outdated Optimize Dep", which the browser reports as "Failed to fetch dynamically imported module", not a SyntaxError. The third failure ran with #375's fixed pre-bundle list and discovery off. So `browser-deps-prebundled` doesn't cover this.
-- A transform cache shared between runs or checkouts. Vite keeps transformed modules in memory only, in its module graph; `node_modules/.vite/vitest/<sha1 of the project's name>` holds pre-bundled dependencies, and each pipeline job checkout runs its own `npm ci`, so it has its own.
-- A race between concurrent transforms of one mocked test file, as far as it can be driven without load. Each browser imports the test file with its own `?browserv=` query, which Vitest's `vitest:browser:tests` plugin resolves to the bare file, so Chromium's and WebKit's imports are one module in Vite's graph. Vite dedupes pending transforms by URL, though, so both can transform it at once. Six concurrent transforms of each of the two files under different `?browserv=` queries gave one output, which parses. The mock hoisting (`vitest:mocks`) and the dynamic-import wrapping (`vitest:browser:esm-injector`) each parse and rewrite their input with a fresh MagicString, with no state shared between calls.
+The check sees the client environment's `transformRequest` result after every plugin and import analysis. A plugin's own `transform` hook is too early: Vitest rewrites dynamic imports afterwards.
 
-The check sees the code the browser is sent: the result of the client environment's `transformRequest`, after every plugin, Vite's import analysis included. A plugin's own `transform` hook can't, because Vitest's browser plugins (such as `vitest:browser:esm-injector`, which wraps every dynamic `import()`) run after the projects' own post hooks.
+Reason: browser test files intermittently failed to import with SyntaxErrors that named neither a module nor a position. The cause remains unproven; #386 records the investigation. Fixed dependency pre-bundling did not prevent these failures, so [`browser-deps-prebundled`](#browser-deps-prebundled) is a separate safeguard. If an import fails with a SyntaxError and the check logs nothing, the server sent code that parses; investigate what happened between the server and browser.
 
-Rejected: a Vitest reporter that parses the module graph's cached transforms when a test file fails to import, since a reporter is wired for the whole run, not for the browser projects, and its tests would need fake test modules; and a `transform` hook, for the reason above. Out of scope: as in `browser-deps-prebundled`, two runs at once in one checkout. If a run fails to import a test file with a SyntaxError and the check logs nothing, the server sent code that parses, so look at what happened to it on the way to the browser.
+Rejected: a whole-run Vitest reporter inspecting cached transforms, and a `transform` hook that cannot see the final code. Out of scope: concurrent runs in one checkout, which share Vite optimizer caches and are unsupported.
 
 ## `biome-overload-false-positive`
 
@@ -157,6 +156,10 @@ Rejected: Turborepo, because its cache would replay the flake gate's second e2e 
 
 ## `sandbox-ready-jobs`
 
-Scripts come first: each issue-pipeline stage job declares its boundary, its role (reader, writer or merger), its checkout (since #250 its own per-job checkout, `work/<slug>/jobs/issue-N-<stage>`, cloned from a bare mirror and removed on exit), the names of the environment its model sessions get and its network, so it is ready to run in a sandbox, and the sandbox comes later (orchestrator, #231, #249). `src/job/roles.ts` holds one table from stage to role and two rules for sessions: `commitsOf(agent)`, true for `issue-pipeline-writer` and `issue-pipeline-specifier`, gives a session `pipeline_commit` and its commit scope, and `heldToLimits(agent)`, true for the writer and the specifier (#335), holds it to `contextLimits` and records its context budget; every other session reads only, and no session runs as merger (#334, which replaced `sessionRoleOf`). Since #303 no session gets a token: every session's env drops gh's token variables and every role's `jobRoles.<role>.tokenEnv` variable, and only the job, with its ops, holds a token. A writer session commits through the `pipeline_commit` tool, and the job pushes for it over its control socket. `tokenEnv` now only names a variable hidden from sessions. Before #303 a writer or merger session got the token its `tokenEnv` named, as `GH_TOKEN`. The network lists are recorded, not enforced. `job.mjs --print-boundary` prints the boundary (see [Issue-Pipeline](Issue-Pipeline#job-boundaries)).
+Stage jobs declare their role (reader, writer or merger), checkout, session environment and network before sandboxing is added (orchestrator, #231, #249). Each job has its own checkout, cloned from a bare mirror and removed on exit. `job.mjs --print-boundary` prints the boundary; see [Job boundaries](Issue-Pipeline#job-boundaries). Network lists are recorded, not enforced.
 
-Rejected: a role table keyed by launch names (`StageName | "conflicts" | "ci-fix"`), because those two are launches inside sync and checks, not stages `--stage` accepts, so nothing could look them up; stage-only session roles, which would give the writer's token to the reader sessions inside fix and checks; and, in #303, keeping `GH_TOKEN` in writer sessions, because a session that can push can skip the job's commit checks and its record of pushes.
+`src/job/roles.ts` owns the stage-to-role table and the session rules. `commitsOf(agent)` gives writer and specifier sessions `pipeline_commit` and a commit scope; `heldToLimits(agent)` holds those sessions to `contextLimits` and records their context budget. Other sessions read only; no model session runs as merger.
+
+No session gets a GitHub token (#303). Its environment drops gh token variables and every configured `jobRoles.<role>.tokenEnv` variable. Only the job and its ops hold a token. Writers commit through `pipeline_commit`; the job pushes over its control socket. `tokenEnv` names a variable hidden from sessions.
+
+Rejected: roles keyed by launch names rather than actual stages; stage-only session roles, which would grant writer privileges to readers inside fix and checks; and writer-session GitHub tokens, which would let a session bypass commit checks and push records.

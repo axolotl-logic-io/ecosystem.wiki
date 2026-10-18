@@ -1,10 +1,10 @@
 # Decisions
 
-Each decision has a name, which issues and code comments use to refer to it. A decision records what was chosen and what was rejected. "Axlog" marks a decision by the project's owner; "orchestrator" marks one made by the agent that ran the build, which stands until Axlog reverses it. The rules that follow from these decisions are in the repo's `AGENTS.md` ([`agents-md-holds-the-rules`](Decisions-Code-and-tooling#agents-md-holds-the-rules)).
+Each decision has a stable slug that issues and code comments use to refer to it. Entries state the current choice, its source and the rationale or rejected alternatives that still matter. Known gaps and deferred choices stay explicit; completed rollout history does not belong here.
 
-Paths in these pages are relative to `apps/web/`, the site's folder, unless they name a root file ([`monorepo-layout`](Decisions-Code-and-tooling#monorepo-layout)).
+"Axlog" marks a decision by the project's owner; "orchestrator" marks one made by the agent running the build, which stands until Axlog reverses it. The current contribution rules live in the root `AGENTS.md`; these pages explain the decisions behind them. See [`agents-md-holds-the-rules`](Decisions-Code-and-tooling#agents-md-holds-the-rules) for the current rules and retired guidance.
 
-Each section below has its own page. Link to a decision as `[slug](Decisions-<Section>#slug)`; issues and code comments name it by slug alone.
+Paths are relative to `apps/web/` unless they name a root file ([`monorepo-layout`](Decisions-Code-and-tooling#monorepo-layout)). Link to a decision as `[slug](Decisions-<Section>#slug)`; issues and code comments may name the slug alone.
 
 ## [Product](Decisions-Product)
 
@@ -25,8 +25,8 @@ Each section below has its own page. Link to a decision as `[slug](Decisions-<Se
 - [`persona-spoof-names`](Decisions-Personas#persona-spoof-names)
 - [`personas-as-text`](Decisions-Personas#personas-as-text)
 - [`personas-and-prompts-rulings`](Decisions-Personas#personas-and-prompts-rulings)
-- [`name-placeholder`](Decisions-Personas#name-placeholder)
 - [`no-banned-lists`](Decisions-Personas#no-banned-lists)
+- [`name-placeholder`](Decisions-Personas#name-placeholder)
 - [`buddies-schema-rename`](Decisions-Personas#buddies-schema-rename)
 
 ## [Claude](Decisions-Claude)
@@ -58,6 +58,8 @@ Each section below has its own page. Link to a decision as `[slug](Decisions-<Se
 
 ## [Code and tooling](Decisions-Code-and-tooling)
 
+- [`test-code-in-test`](Decisions-Code-and-tooling#test-code-in-test)
+- [`agents-md-holds-the-rules`](Decisions-Code-and-tooling#agents-md-holds-the-rules)
 - [`practices-cover-all-code`](Decisions-Code-and-tooling#practices-cover-all-code)
 - [`aposd-and-strict-typing`](Decisions-Code-and-tooling#aposd-and-strict-typing)
 - [`biome-for-lint-and-format`](Decisions-Code-and-tooling#biome-for-lint-and-format)
