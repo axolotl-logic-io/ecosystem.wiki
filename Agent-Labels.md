@@ -40,6 +40,10 @@ The registry also recognizes `review-rounds` and `job` for compatibility with sa
 
 The caller owns restarts and must inspect the stop, saved state and recovery evidence first. Removing a label does not restore missing authority, fix checks or authorize a code push. Safe provider/read rate limits or transport failures defer rather than stop, and require backoff. An uncertain merge mutation instead requires read-only reconciliation, never blind retry.
 
+Unconfirmed saved merge attempts use [bounded read-only confirmation](Reimagined-Pipeline#bounded-merge-confirmation): by default, a 90-second elapsed window with spaced backoff. Deadline expiry preserves the attempted repository, PR, target, authorized head, any saved successful result, original authorization and merged/security evidence. It blocks publication and completion, not a later explicitly authorized bounded `merge` recovery run with unchanged authority.
+
+That later run reads saved evidence without repeating approval or the merge POST; neither lifting the stop nor rereading OPEN grants mutation authority. Never reset attempt evidence, merged truth or security state to obtain progress.
+
 Final security runs on the actual merged result. A security stop can therefore leave code already merged while wiki publication and completion remain blocked. It is not a rollback. Lifting the stop cannot reroll the same rejected revision: it re-stops without a model. Remediation may need a separate issue or operator action. Missing or stale clearance never permits completion.
 
 Preserve local refused work and recovery artifacts. [Job and shared session contract](Pipeline-Job-Contract#recovery-and-checkout-boundaries) describes the recovery boundary; the [source README](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/README.md) gives operator procedures.

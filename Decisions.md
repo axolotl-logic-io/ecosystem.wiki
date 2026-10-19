@@ -22,6 +22,7 @@ Each retained decision has a stable heading slug. Ecosystem owns the reusable pi
 - [`deterministic-merge-and-publish`](Reimagined-Pipeline#deterministic-merge-and-publish)
 - [`base-branch-may-differ-from-default`](Reimagined-Pipeline#base-branch-may-differ-from-default)
 - [`simple-target-bound-merge`](Reimagined-Pipeline#simple-target-bound-merge)
+- [`bounded-merge-confirmation`](Reimagined-Pipeline#bounded-merge-confirmation)
 - [`merge-order`](Reimagined-Pipeline#merge-order)
 - [`no-session-budgets`](Reimagined-Pipeline#no-session-budgets)
 - [`usage-telemetry-kept`](Reimagined-Pipeline#usage-telemetry-kept)

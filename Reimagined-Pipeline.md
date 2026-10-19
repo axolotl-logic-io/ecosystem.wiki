@@ -149,13 +149,51 @@ The credentialed job uses GitHub's documented [Merge a branch REST endpoint](htt
 
 This binds a destination name and source object, not an exact prechecked result. External actors can change PRs, refs, inputs, wiki, permissions or configuration during the work. Existing checks refuse observed invalid state, but do not form an atomic transaction with the merge. Concurrent base contributions may enter M, and deterministic checks on M happen **after it lands**. Caller serialization or temporary exclusive codebase authorship is not a guarantee that external actors stay out.
 
-HTTP 201 with a nonempty validated full SHA M is only a candidate own receipt. Acceptance also requires genuine same-PR MERGED metadata naming exactly M, the retained H and configured source/base identity, plus M ancestry in freshly fetched integration. The job inspects fetched immutable commit objects: a new supported result must differ from H and have exactly two ordered parents `[P,H]`. The endpoint does not establish an always-no-fast-forward guarantee, and indirect same-PR closure at M is not presumed.
+Before the POST, the job saves and rereads a merge-authored, editor-verified `mergeAttempt` checkpoint. It binds the repository, PR, literal target, source branch, authorized H, wiki and trusted-input revision, original hardening and any checked integration. Attempt evidence is not an own-merge receipt: even interruption before sending the request closes automatic repeat-POST and code-write authority. A successful HTTP 201 with a valid full SHA M is saved and reread separately before delayed PR metadata is read.
 
-Fast-forward or other unsupported graphs, missing or unreadable metadata, an OPEN or CLOSED PR, identity/result mismatch, or missing ancestry stop without publication or completion. Code may already have landed. The job does not merge again to manufacture PR metadata or roll code back. Genuine historical squash receipts remain usable only when the entire retained original-head delta equals the first-parent delivered delta; unsupported legacy graphs or unavailable head evidence stop rather than imply coverage.
+Only that durable successful response can begin a new own receipt. Acceptance also requires genuine same-PR MERGED metadata naming exactly M, the exact repository/PR URL and number, retained H and configured source/base identity, plus M ancestry in freshly fetched integration. The job inspects fetched immutable commit objects: a new supported result must differ from H and have exactly two ordered parents `[P,H]`, with unambiguous source history. Current trusted inputs and wiki must still match the original authorization. A later target tip does not replace M in the receipt, deterministic checks or security review.
 
-HTTP 204 is already-merged/no-op, not a fresh own receipt. Rejections, timeouts, lost responses, malformed success or uncertain receipt reads never trigger a blind mutation retry. The job stops for read-only reconciliation through existing exact saved-own or independently authorized external-postmerge paths. It never substitutes the current base tip, H or an OPEN PR's test merge SHA. Lifting a stop or rereading OPEN does not prove an uncertain request never landed; uncheckpointed uncertainty also requires operator reconciliation.
+[Bounded confirmation](#bounded-merge-confirmation) tolerates delayed metadata without relaxing those checks. Fast-forward or other unsupported graphs, missing or unreadable metadata, an OPEN or CLOSED PR, identity/result mismatch, or missing ancestry cannot establish an own receipt. If evidence remains insufficient at the deadline, publication and completion stay blocked, even if code has landed. The job does not merge again to manufacture metadata or roll code back. Genuine historical squash receipts remain usable only when the entire retained original-head delta equals the first-parent delivered delta; unsupported legacy graphs or unavailable head evidence stop rather than imply coverage.
 
-A failed own-result check retains merged truth and stops without a postmerge code writer or push. Refused local work remains recoverable; it is not pushed merely to preserve it. This design adds no receipt schema, compare-and-swap transaction, witness ref, ruleset or credential change. Conservative stops after landing are an accepted limitation, not completed delivery or a promise of automatic progress.
+HTTP 204 is already-merged/no-op, not a fresh own receipt. Rejections, timeouts, lost responses, malformed HTTP/JSON, HTTP 201 without a valid full SHA, or interruption before durable response evidence never trigger another merge POST. Genuine observed merged truth is retained, but metadata or target ancestry alone cannot establish that this operation produced it. The job never substitutes H, today's target tip or an OPEN PR's test-merge SHA.
+
+Continuation without an exact own receipt requires the existing independently authorized external-postmerge path, hardened against the observed merged result. The same applies when another actor merged the PR before this operation: the job sends no merge POST and opens no code writer for that landed work.
+
+A failed own-result check retains merged truth and stops without a postmerge code writer or push. Refused local work remains recoverable; it is not pushed merely to preserve it. V2 state adds optional, strictly validated attempted-merge evidence while retaining existing own/completion receipts. Older states without it remain readable, but missing historical successful-response evidence is never invented. This adds no legacy-import path, compare-and-swap transaction, witness ref, ruleset or credential change.
+
+### `bounded-merge-confirmation`
+
+Read-only reconciliation uses an elapsed-time deadline per invocation with spaced, bounded backoff, not a small immediate-pass count or lifetime-read limit. The safe default window is **90 seconds**, covering metadata lag exceeding 60 seconds. Repository configuration can set both values together:
+
+```json
+{
+  "mergeConfirmation": {
+    "deadlineSeconds": 90,
+    "backoffSeconds": [1, 2, 4, 8, 10]
+  }
+}
+```
+
+`deadlineSeconds` is an integer from 1 through 600. `backoffSeconds` is a nonempty list of at most 20 integer waits, each from 1 through 60 seconds. Omitting the entire setting uses the defaults; shortening the window intentionally reduces tolerated lag. The first evidence pass is immediate. Subsequent failed passes wait according to the schedule, repeat its final wait, and clip the final wait to the remaining window.
+
+A monotonic clock bounds each run; no new evidence pass starts at or after the deadline. In-flight commands keep their existing transport bounds and may finish beyond it; late evidence needs a later run to establish an own receipt. Exact matching evidence ends waiting immediately and durably saves the receipt before exact-result processing. Every attempted confirmation retains all identity, authorization, MERGED state, H/M, graph, fresh ancestry, trusted-input and wiki requirements. The cumulative read count is saved before each pass as audit evidence, not a lifetime allowance.
+
+Waiting writes evidence checkpoints, not code. It grants no repeated approval, merge POST, fallback merge, code push or code-writing session. Deadline expiry reports that code may already have landed and another POST or code writer is not authorized. The attempt, saved response M if available, original authorization, merged facts and security state survive; expiry invents no own receipt, security clearance or completion, and publishes no wiki. There is no background timer or unattended restart loop.
+
+#### Recover after a confirmation deadline
+
+1. Stop dispatch for this issue and retain its authoritative state comment, local recovery artifacts, attempt and response evidence, original hardening/integration, merged facts and security receipts.
+2. Diagnose the metadata or transport problem read-only. OPEN is not proof that the request never landed.
+3. With the same issue, branch, stable lane, configured target, original authorization, trusted inputs and wiki revision, lift the stop and explicitly authorize **one bounded restart at `merge`**. Follow the [README's caller invocation and recovery procedure](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/README.md#explicit-target-merge-and-result-verification).
+4. If evidence remains unavailable at that run's deadline, or identity/authorization has changed, stop for explicit reconciliation rather than restarting automatically.
+
+The later run reads the saved attempt and successful response without resubmitting approval or the merge POST. An expired earlier window or historical read count does not permanently disqualify matching evidence: the authorized run has its own finite window without resetting saved evidence. Never resend an uncertain merge manually, repeat approval, reopen a code writer, reset attempt/read evidence, clear merged truth or erase a security rejection to obtain progress. Automatic eventual progress is not promised.
+
+A confirmed own receipt resumes exact-M processing under the original authorization. Recovery independently reconfirms whole-change graph coverage and runs deterministic verification and the wiki check before missing read-only security or reuse of exact clearance. Security reads the detached M tree and complete first-parent contribution `P..M`; only exact durable clearance allows publication and completion. A saved rejection of the same revision re-stops without rerolling security.
+
+Historical stopped merges use the existing canonical stopped-Merge resume: claim records real `codeMerged`, postmerge Review precedes publish-only Merge, and independently authorized external results stay separate from own recovery. Historical recovery is separate operational work, not a legacy importer or permission to fabricate a successful response. Regression coverage in the [elapsed confirmation tests](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/test/explicit-target-elapsed.test.mjs) and [recovery tests](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/test/explicit-target-recovery.test.mjs) uses private fake GitHub, genuine local merge graphs and an injected clock rather than real-time waits.
+
+Merging this source repair does not update the installed runtime. [Safe installation](#installed-not-merged) remains a separate operator-authorized, quiescent upgrade that preserves active work and recovery evidence; an older binary does not enforce the new attempt barrier. No credential rotation, release or deployment is part of this repair, and it adds no blanket prerequisite for launching application issues.
 
 ### merge-order
 
