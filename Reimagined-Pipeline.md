@@ -44,7 +44,7 @@ The author reads the issue as the pipeline filters it, the repo's `AGENTS.md` an
 
 The author doesn't approve its own Gherkin or wait for anyone to approve it. It doesn't split issues, write tests or stubs, or add Gherkin files to the repo. The repo's use cases and [`use-cases-drive-tests`](https://github.com/axolotl-logic-io/project-buddy/wiki/Decisions-Code-and-tooling#use-cases-drive-tests) are unaffected.
 
-The implementor and the reviewer read the Gherkin from that comment. A comment counts as the Gherkin only when it carries the pipeline's marker and the pipeline's account wrote it.
+The implementor and the reviewer read the Gherkin from that comment. A comment counts as the Gherkin only when it is a complete marked comment whose current body has verified review/merge authorship and editor provenance ([`one-account-signed-comments`](#one-account-signed-comments)); copied markers and development-authored comments grant nothing.
 
 ### `trusted-inputs-revision`
 
@@ -54,7 +54,7 @@ Only trusted human input wakes the author:
 
 - A visitor's comment never changes the revision, so a visitor can't make the pipeline re-author or re-review.
 - No comment the pipeline wrote changes it: state, claim, Gherkin, review, stop and usage comments, and recognized pipeline comment markers. None of them ever counts as a person's input.
-- A comment an allowed user posts keeps counting as theirs, including an answer posted for them by their own operating session, since only the pipeline's marker makes a comment the pipeline's ([`one-account-signed-comments`](#one-account-signed-comments)).
+- A comment an allowed user posts keeps counting as theirs, including an answer posted for them by their own operating session, since only the pipeline's marker makes a comment the pipeline's. Neither pipeline account is a human input, and configured legacy machine comments stay excluded from the trusted-input revision ([`one-account-signed-comments`](#one-account-signed-comments)).
 
 The merge job checks the revision again just before it merges, so a changed input it observes holds the merge back without waiting for the caller's next dispatch. That read and the code mutation are not one transaction: an unseen concurrent input change is not atomically prevented.
 
@@ -201,7 +201,7 @@ The caller holds dependent work until its prerequisites are satisfied. Discovery
 
 Configuration names a model for each of `author`, `implementor` and `reviewer`. Explicit model IDs pass unchanged to pi's `--model`; they are not silently replaced. Set all three roles explicitly for operator cutover and verify their provider setup independently. The pipeline neither installs providers nor changes global extensions; it supplies its per-session extensions alongside inherited pi extensions.
 
-Recognized obsolete configuration fields are ignored with a warning, not rejected. Never put provider or GitHub tokens in prompts, repository files or logs.
+Recognized obsolete configuration fields are ignored with a warning, not rejected; the single-account `account` and `tokenFile` fields are the exception and are refused ([`separate-development-and-merge-accounts`](#separate-development-and-merge-accounts)). Never put provider or GitHub tokens in prompts, repository files or logs.
 
 ## Durable controls
 
@@ -209,11 +209,37 @@ Recognized obsolete configuration fields are ignored with a warning, not rejecte
 
 Code filters issue input by the configured allow-list and current collaborator status. Visitor comments and pipeline-authored comments do not change the trusted-input revision. Prompts cannot widen this boundary. Each repository must explicitly configure a nonempty `allowedUsers` list; missing or empty lists are refused, so a new repository never trusts everyone by default. Explicit issue assignment by number does not override an untrusted author.
 
-The pipeline account is implicitly included in the allow-list but must still be a collaborator; its comments still do not count as trusted human input. Comments from untrusted users are withheld from `issue.md`, with a note counting those withheld.
+Neither the development account nor the review/merge account is ever trusted human input, even if listed in `allowedUsers`. Comments from untrusted users are withheld from `issue.md`, with a note counting those withheld.
 
 ### `one-account-signed-comments`
 
-Pipeline comments carry their marker and must be authored by the pipeline account to establish authority. A quoted marker in a diagnostic comment is not a state comment. Human answers remain trusted input only under the allow-list and collaborator checks.
+Operational authority comes only from comments the review/merge account wrote, whose current content that account last edited. Role names and hidden markers are metadata, not authentication, and a quoted marker in a diagnostic comment is not a state comment. Human answers remain trusted input only under the allow-list and collaborator checks.
+
+For each review/merge-authored comment, the reader fetches the current body, author, creation and update times, `lastEditedAt` and `editor` together through GraphQL. An unedited comment needs a null edit time and editor; an edited one needs the review/merge account as editor. A development, human or unknown editor, a missing field or a failed read stops for reconciliation. The reader also checks review/merge comments whose markers were removed, so it cannot skip a tampered newest state and use an older one. These provenance semantics must be verified against live GitHub with a disposable edit, marker-removal and deletion test before the two-account configuration is relied on; unsupported provenance keeps it unused.
+
+Optional `legacyAccount` identifies an earlier single machine account's comments for history and trusted-input exclusion only; it never grants mutation authority. Legacy single-account state is display-only, and a claim over it refuses with a reconciliation error.
+
+This replaced a single pipeline account that both pushed code and signed authority. With one account, a writer's credentials could also forge state, review or security clearance; separating them means development credentials cannot.
+
+### `separate-development-and-merge-accounts`
+
+Configuration names distinct `devAccount` and `mergeAccount` GitHub accounts. They are authentication identities, not the Author, Developer and Reviewer model roles.
+
+| Operation | Account |
+|---|---|
+| Code and private issue-wiki commits; issue-branch, recovery, sync and salvage pushes | Development |
+| PR creation, edit, reopen, close, ready and draft; source-branch deletion | Development |
+| Every pipeline comment, state, claim, Gherkin, review and security result, usage record and receipt | Review/merge |
+| Labels, issue lifecycle, authority reads, CI and status observations | Review/merge |
+| The explicit-target REST branch merge and the published-wiki push | Review/merge |
+
+A PR lifecycle action that also needs a coordinator comment posts that comment as review/merge separately. PR ready/draft is metadata, not clearance. Every authenticated GitHub or git call explicitly selects one account, and the selected account's login is checked before its first use in a process. Missing, malformed or swapped credentials stop the operation; a personal `gh` login, the keyring, the other account and legacy role variables are never fallbacks. Writes stay single-attempt, and merge mechanics are unchanged.
+
+`credentialsEnvFile` is an explicit absolute path to a private regular file with no group or other permissions, outside job worktrees. Only the selected fixed variable is read from it, `ISSUE_PIPELINE_DEV_GITHUB_TOKEN` or `ISSUE_PIPELINE_MERGE_GITHUB_TOKEN`, without exporting other entries. Public and model-visible config omits the path. The old `account` and `tokenFile` fields are refused with migration instructions, and `jobRoles.*.tokenEnv` no longer selects authentication. Never source the file or pass it to a target repository's build or deploy tooling.
+
+Trusted git calls use a command-scoped, non-storing credential helper for fixed HTTPS repository and wiki destinations, with no global helper fallback and no redirects. Local mirrors and test origins get no credential. Selected credentials are redacted from failures and diagnostics.
+
+A truly new issue can receive its first claim. Surviving pipeline comments, local work, run or recovery files, source branches, private-wiki refs or historical PRs without saved authority require reconciliation instead, and so does a retained local code-branch ref; the claim refuses before any reset or remote write. Deleting every observable trace cannot be distinguished from first use.
 
 ### `state-comment-on-the-issue`
 
@@ -221,7 +247,7 @@ State lives in a hidden comment on the issue, not on the PR, because no PR exist
 
 ### `credential-isolation-limit`
 
-No model session receives a GitHub token. The job hides gh token variables and every configured role token variable. Checkout/network declarations and commit scoping do not isolate files, keyrings or the OS user. Network lists are recorded, not enforced. A shell may still reach the account's own login; do not describe these declarations as a sandbox.
+No model session receives a GitHub token. The job hides gh token variables, both pipeline account token variables and every registered legacy role token variable, and strips inherited git askpass, config-injection and debug settings. Checkout/network declarations and commit scoping do not isolate files, keyrings or the OS user. Network lists are recorded, not enforced. A shell may still reach the operating user's own login, or read either account token from the credentials file on disk; mode 0600 and a separate path do not prevent that. A stolen review/merge token defeats the account separation. Do not describe these declarations as a sandbox.
 
 Tool allowlists have a codemode exception in pi: when `--tools` names no `mcp__` tool, configured MCP-server tools remain callable through codemode. No MCP server is configured for pipeline sessions; adding one would widen every role, including read-only sessions.
 

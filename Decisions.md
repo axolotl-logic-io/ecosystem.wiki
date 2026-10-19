@@ -33,6 +33,7 @@ Each retained decision has a stable heading slug. Ecosystem owns the reusable pi
 - [`three-configurable-models`](Reimagined-Pipeline#three-configurable-models)
 - [`allow-listed-input`](Reimagined-Pipeline#allow-listed-input)
 - [`one-account-signed-comments`](Reimagined-Pipeline#one-account-signed-comments)
+- [`separate-development-and-merge-accounts`](Reimagined-Pipeline#separate-development-and-merge-accounts)
 - [`state-comment-on-the-issue`](Reimagined-Pipeline#state-comment-on-the-issue)
 - [`credential-isolation-limit`](Reimagined-Pipeline#credential-isolation-limit)
 - [`commands-leave-no-processes`](Reimagined-Pipeline#commands-leave-no-processes)
