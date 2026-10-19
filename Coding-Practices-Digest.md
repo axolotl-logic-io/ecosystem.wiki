@@ -8,7 +8,7 @@ This digest is reference material, not an assertion that the runtime automatical
 
 - Ecosystem is the home of the issue pipeline under `apps/issue-pipeline/`, with npm workspaces, one root `package-lock.json` and mise tasks in each app's `mise.toml`.
 - Before you change the issue pipeline, read its [README](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/README.md): a merge changes nothing that runs until the operator installs it.
-- Ecosystem's `AGENTS.md` sets its current rules. Site-only rules and project-buddy's historical monorepo policy are not ecosystem policy. The retired `practices-cover-all-code` decision is not revived here.
+- Ecosystem's `AGENTS.md` sets its current rules. Site-only and project-buddy target rules are not ecosystem policy.
 
 ## Design
 
@@ -42,7 +42,7 @@ The code follows John Ousterhout's *A Philosophy of Software Design*.
 
 ## Tests
 
-- **Tests pin promised behaviour, not internals** ([`tests-pin-promised-behaviour`](Decisions-Code-and-tooling#tests-pin-promised-behaviour)): what the wiki and the README promise, reply shapes, stop codes, caps and limits, GitHub-visible effects and past bugs by issue number. Copied constants, prompt or log text, call order, argv and whole-trace snapshots are not promised.
+- **Tests pin promised behaviour, not internals** ([`tests-pin-promised-behaviour`](Decisions-Code-and-tooling#tests-pin-promised-behaviour)): what the wiki and the README promise, reply shapes, stop codes, caps and limits, GitHub-visible effects and regression behavior. Copied constants, prompt or log text, call order, argv and whole-trace snapshots are not promised.
 - **A flake is a failure** ([`flakes-are-failures`](https://github.com/axolotl-logic-io/project-buddy/wiki/Decisions-Code-and-tooling#flakes-are-failures)). Fix the cause or the measurement; never rerun until it passes. No test depends on timing.
 - **Waits** follow [`web-tests-under-load`](https://github.com/axolotl-logic-io/project-buddy/wiki/Decisions-Code-and-tooling#web-tests-under-load): wait for the event that marks work done. A clocked wait that remains is a named constant, with its worst measured time and load, set to at least 3 times that time.
 - **Pipeline tests are bounded** ([`pipeline-tests-bounded`](Decisions-Code-and-tooling#pipeline-tests-bounded)): what a test starts ends with it, through `test/bounded-test-kit.mjs`, and every wait has a deadline.

@@ -1,10 +1,10 @@
-This page is the target design for the reimagined issue pipeline: a rewrite with four serialized stages and three model roles: Author, Developer and Reviewer. The Reviewer hardens the change, integrates it, then performs a final security-only review of the merged result. Actual merge and publication mutations remain deterministic. **It is not installed yet.** Until the operator installs it at cutover, the pipeline that runs is the one on [Issue pipeline](Issue-Pipeline), [Running the issue pipeline](Running-the-Issue-Pipeline), [Agent labels](Agent-Labels), [Token spend](Token-Spend) and [Pipeline roles](Pipeline-Roles). Those pages stay accurate for the installed version until the cutover rewrites them.
+The issue pipeline has four stages and three model roles: Author, Developer and Reviewer. The Reviewer hardens the change, integrates it, then performs a final security-only review of the merged result. Actual merge and publication mutations remain deterministic.
 
-The design was settled by the operating session in automatic mode on 2026-10-18, from Axlog's plan for the rewrite. It says what the pipeline must do and what it must never do. It leaves the code's structure to the implementation, except where a decision below names it.
+The caller assigns work and serializes integration turns. The [pipeline README](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/README.md) describes invocation and configuration; [Job and shared session contract](Pipeline-Job-Contract) describes session authority and commit/push behavior.
 
 ## Goal
 
-The goal is unchanged: take each allowed user's issue to a merged pull request with no human in the loop. The rewrite keeps the safety rules and drops the machinery that grew around the old roles: triage, the spec writer, review lenses, session budgets and handoffs, lanes and the escalation agent.
+The pipeline takes a caller-assigned issue through Gherkin, implementation, hardening, integration, result verification and final security. An unresolved question or failed control stops progress for an answer or recovery; it does not authorize bypassing a guard.
 
 ## Stages and roles
 
@@ -31,7 +31,7 @@ It goes back when something changes or fails:
 | `review` | The Reviewer: writable hardening | A checked, pushed hardening revision and a ready PR |
 | `merge` | The Reviewer: integration, then a fresh read-only security review, with deterministic credentialed ops | An authorized head, an explicit-target branch merge, deterministic checks on the actual result, one signed security verdict on that result, and published wiki commits |
 
-Gherkin is the plain-text `Feature`, `Scenario`, `Given`, `When`, `Then` notation for behaviour. Only three model roles exist: Author, Developer and Reviewer. Existing serialized `implement`/`implementor` names may remain for compatibility. Integration is a Reviewer state, not a fourth model role. Each stage remains plain code that runs its ops and at most its one role; the rewrite adds no state-machine framework.
+Gherkin is the plain-text `Feature`, `Scenario`, `Given`, `When`, `Then` notation for behaviour. Only three model roles exist: Author, Developer and Reviewer. Existing serialized `implement`/`implementor` names may remain for compatibility. Integration is a Reviewer state, not a fourth model role. Each stage remains plain code that runs its ops and at most its one role; the design adds no state-machine framework.
 
 ## Design
 
@@ -48,13 +48,13 @@ The implementor and the reviewer read the Gherkin from that comment. A comment c
 
 ### `trusted-inputs-revision`
 
-The Gherkin comment records the revision of the trusted inputs it was written from: the issue's title and body and the comments of allowed users who are still collaborators ([`allow-listed-input`](Issue-Pipeline#allow-listed-input)). When those inputs change, the issue goes back to the author, whatever stage it is at, and the author updates the Gherkin if the change needs it. An approval given before the change no longer holds ([`approval-is-for-one-revision`](#approval-is-for-one-revision)).
+The Gherkin comment records the revision of the trusted inputs it was written from: the issue's title and body and the comments of allowed users who are still collaborators ([`allow-listed-input`](#allow-listed-input)). When those inputs change, the issue goes back to the author, whatever stage it is at, and the author updates the Gherkin if the change needs it. An approval given before the change no longer holds ([`approval-is-for-one-revision`](#approval-is-for-one-revision)).
 
 Only trusted human input wakes the author:
 
 - A visitor's comment never changes the revision, so a visitor can't make the pipeline re-author or re-review.
-- No comment the pipeline wrote changes it: state, claim, Gherkin, review, stop and usage comments, and the comment markers of the installed version, which the rewrite still recognizes. None of them ever counts as a person's input.
-- A comment an allowed user posts keeps counting as theirs, including an answer posted for them by their own operating session, since only the pipeline's marker makes a comment the pipeline's ([`one-account-signed-comments`](Issue-Pipeline#one-account-signed-comments)).
+- No comment the pipeline wrote changes it: state, claim, Gherkin, review, stop and usage comments, and recognized pipeline comment markers. None of them ever counts as a person's input.
+- A comment an allowed user posts keeps counting as theirs, including an answer posted for them by their own operating session, since only the pipeline's marker makes a comment the pipeline's ([`one-account-signed-comments`](#one-account-signed-comments)).
 
 The merge job checks the revision again just before it merges, so a changed input it observes holds the merge back without waiting for the caller's next dispatch. That read and the code mutation are not one transaction: an unseen concurrent input change is not atomically prevented.
 
@@ -69,7 +69,7 @@ The implementor reads `AGENTS.md` and the Gherkin, then makes the change on the 
 - It does not synchronize at entry, on resume or during development. Branch synchronization is deferred to the Reviewer's final integration state.
 - Its PR stays a draft until hardening passes.
 
-It commits only through `pipeline_commit`, and the job pushes. The rules that already bound writers still apply: [`unrelated-fixes-allowed`](Issue-Pipeline#unrelated-fixes-allowed), [`writers-make-no-load`](Issue-Pipeline#writers-make-no-load) and [`conflicts-never-stop`](Issue-Pipeline#conflicts-never-stop).
+It commits only through `pipeline_commit`, and the job pushes. The [shared session contract](Pipeline-Job-Contract#shared-role-rules) bounds its work and commit authority.
 
 ### `verify-runs-repo-checks`
 
@@ -77,7 +77,7 @@ The job verifies the work, never a model's assertion that it passed. Reviewer ha
 
 After code lands, the job verifies the actual merged result and checks the wiki before security or completion. Verification or CI on the authorized head does not certify a different combined result. Own-merge recovery and done replay reestablish actual-result checks and whole-change coverage, even with a saved verification or clear security receipt. A saved exact security rejection stops before checks or another model session.
 
-The mechanical test rules go: the spec's failing tests and stubs, `fails-before-fix` and the requirement for new tests. Reviewer hardening judges whether the tests are enough for the Gherkin and fixes the design and correctness issues. The final session does not reassess them.
+Reviewer hardening judges whether the tests are enough for the Gherkin and fixes design and correctness issues. A mandatory failing-before-fix test ritual is not a substitute for that judgment. The final session does not reassess test adequacy.
 
 The pipeline's own automated tests use a fake pi and a mock model, never a real model ([`pipeline-tests-bounded`](Decisions-Code-and-tooling#pipeline-tests-bounded)).
 
@@ -95,7 +95,7 @@ For a supported branch merge, call the result M and its ordered parents `[P,H]`:
 
 This session consists entirely of security review. Hardening is trusted to do and fix the design, correctness and test-adequacy work; there is no second design or acceptance pass and no generic changes verdict. Its structured reply reports a security category and reason, or no finding. The pipeline records the outcome against the exact merged revision. A finding stops the issue with that category's label before the wiki is published or the issue is closed. The code is already in the integration branch: the stop says so, nothing rolls it back, and `main` is untouched. Lifting the stop does not re-run the review on the same rejected revision; remediation needs a new revision or a separate issue. Wiki publication and completion, including any replay of a partial completion, require a recorded approval of the exact merged revision. A wiki-only change gets the same review of its final wiki change before publication.
 
-There are no lenses, aggregator or separate acceptance session. Structured output validates the security reply, and revision guards discard a verdict if the code, wiki or trusted inputs moved while the session ran.
+Structured output validates the security reply, and revision guards discard a verdict if the code, wiki or trusted inputs moved while the session ran.
 
 ### `approval-is-for-one-revision`
 
@@ -107,7 +107,7 @@ An unchanged revision keeps its approval. Observed external code or wiki movemen
 
 Once the job knows code merged, no further code writer or code push is allowed for that issue. Wiki-only work and recovery keep genuine merge provenance and checked-publication guards. Original hardening on H, checked integration, actual M and security on M remain separate records; a merged fact alone is not approval of an external result.
 
-This supersedes the earlier target rule that every clean rebase or conflict resolution required a model re-review. It does not relax exact-head checking, merge-queue ordering or trusted-input guards.
+Rejected: a model re-review after every clean rebase or conflict resolution. Checked integration has its own receipt; exact-head checking, merge-queue ordering and trusted-input guards still apply.
 
 ### `deterministic-merge-and-publish`
 
@@ -119,7 +119,7 @@ Partial completion never repeats a code merge or code push. Exact saved-own reco
 
 Synchronization, conflict resolution and check-fix loops retain their configured bounds, including `maxSyncs`, `maxConflictFixes` and `maxCiFixes`. They remain in the Reviewer's integration state, rather than bouncing the issue to the Developer.
 
-[`credential-isolation-limit`](Issue-Pipeline#credential-isolation-limit) still applies. Sessions get no GitHub token, but a session with a shell can still use the account's own login, and the rewrite doesn't enforce keyring isolation.
+[`credential-isolation-limit`](#credential-isolation-limit) applies: token filtering is not OS or keyring isolation.
 
 ### `simple-target-bound-merge`
 
@@ -137,17 +137,19 @@ A failed own-result check retains merged truth and stops without a postmerge cod
 
 ### `no-session-budgets`
 
-The product no longer limits a session's context. These go: `contextLimits`, the soft-limit steer and the hard stop, writer handoffs and continuations, the wrap-up prompts, the watchdog's budget kills, and the heuristic steers for repeated reading and repeated tool failures.
+Session context and spend are telemetry, not stop limits. There is no session-budget steer, budget kill or writer handoff protocol.
 
-Bounds come from the configured check-fix, conflict and synchronization limits (`maxCiFixes`, `maxConflictFixes`, `maxSyncs`), the bounded restart of a dead job (`maxResumes`), and the wall-clock timeouts on commands and sessions. Each stop still gets its own `agent:stopped-<control>` label and a comment naming the control, the reason and how to resume ([`stop-labels`](Issue-Pipeline#stop-labels)).
+Configured integration bounds (`maxCiFixes`, `maxConflictFixes`, `maxSyncs`) and command/session timeouts still apply. The caller must bound its own restart policy; no caller scheduler is supplied by the executor. Each stop has an `agent:stopped-<control>` label and a comment naming its reason and recovery ([stop labels](Agent-Labels#stop-labels)).
 
 ### `usage-telemetry-kept`
 
-Removing budgets doesn't remove the records of what sessions spend. The rewrite keeps the context log (`context.jsonl`), the attribution of cost, sessions, commits and pushes to each other (session keys, commit trailers and push records), and the spend reports where they still fit the new roles. They are records, not budgets: nothing stops a session or an issue for what it spent. [Token spend](Token-Spend) describes the records as installed today.
+The pipeline records context in `context.jsonl` and attributes sessions, commits and pushes through launch keys, commit trailers and push records. These are records, not budgets: spend does not stop a session or issue. [Token spend](Token-Spend) describes the source-defined records and reporting limits.
 
 ### `caller-assigns-the-work`
 
-The pipeline doesn't sweep for issues. Its caller, an operating session or another tool, chooses the work: which issues run, how a large issue splits, prerequisites, how many run at once, which issue holds the merge turn, and when a stopped job restarts. Each invocation runs one stage of one issue on one branch, named by the required `--issue` and `--branch`. The branch must be a valid literal branch name and never the base, wiki or default branch. The issue's saved state records its branch, and a resume with a different branch is refused before anything changes. An issue the installed version was working on keeps its existing `agent/issue-N` branch.
+The caller chooses issues, splitting, prerequisites, concurrency, stage selection, integration turns and restarts. Each invocation runs one stage of one issue on the required `--issue` and `--branch`, with required `--brain-path`. The branch is a valid literal name, never the base, wiki or remote-default branch. Saved state binds the issue to its branch; a changed assignment on resume is refused before mutation.
+
+Use the same branch and stable `--lane` claimant across stages. Here `--lane` is a claim identity, not a scheduling system. Never dispatch the same issue/branch concurrently, even under the same claimant. Distinct jobs use distinct issues/branches; the caller serializes merge turns. `--merge-queue` conveys order, not permission for concurrent merges. Do not blindly loop on `unclaimed`, `wait`, `deferred` or `stop`.
 
 ### `prompts-live-in-the-wiki`
 
@@ -155,59 +157,54 @@ The roles' behavioural instructions are wiki pages, not code: [Author](Pipeline-
 
 ### `claims-without-race-wait`
 
-The caller assigns a given issue only once at a time. A claim is still a signed claim comment with a lease, and a live lease still refuses other claimants ([`claim-comments`](Issue-Pipeline#claim-comments), [`leases-and-recovery`](Issue-Pipeline#leases-and-recovery)). The random wait before a claim counts goes. Caller-owned dispatch and leases do not exclude external GitHub actors or make PR/ref/input changes atomic.
+The caller assigns a given issue only once at a time. A signed claim comment has a lease; a live lease refuses other claimants. Omitting the stable `--lane` creates a new claimant that cannot take a still-live earlier claim. Caller dispatch and leases do not exclude outside GitHub actors or make PR/ref/input changes atomic. A stage mismatch releases preserved state without running its model.
 
 ### `prerequisite-holds`
 
-The caller holds an issue whose `after` mark names an open prerequisite until that prerequisite is done. Branch stacking, which started a dependent on its prerequisite's unmerged branch ([`stacked-branches`](Issue-Pipeline#stacked-branches)), isn't part of the target and may be removed.
-
-The author never splits an issue. The deterministic close of a parent issue whose sub-issues are finished ([`orchestrator-closes-parents`](Issue-Pipeline#orchestrator-closes-parents)) isn't removed only for that reason, so issues grouped by hand keep it where it is inexpensive to keep.
+The caller holds dependent work until its prerequisites are satisfied. Discovery, splitting and prerequisite scheduling are outside the stage executor's authority: the executor never selects another issue. Branch stacking is not a prerequisite scheduler supplied by this workflow.
 
 ### `three-configurable-models`
 
-The config names a model for each role: author, implementor and reviewer. A config written for the installed version keeps working. Its model ids carry over to the new roles through an explicit mapping with documented fallbacks; the pipeline never invents a model id or silently replaces the configured choice. A config field the rewrite no longer uses is ignored with a warning, not refused.
+Configuration names a model for each of `author`, `implementor` and `reviewer`. Explicit model IDs pass unchanged to pi's `--model`; they are not silently replaced. Set all three roles explicitly for operator cutover and verify their provider setup independently. The pipeline neither installs providers nor changes global extensions; it supplies its per-session extensions alongside inherited pi extensions. Never put provider or GitHub tokens in prompts, repository files or logs.
 
-### `legacy-issues-migrate`
+## Durable controls
 
-An issue the installed version was working on keeps its branch, its PR, its wiki branch and genuine merge/security history. Supported legacy unmerged work migrates to `author` for Gherkin, then `implement`; the implementor builds on the preserved branch. Old tests or reported passes do not skip current verification or review. Unrecognized saved state or unsupported merge provenance stops for explicit reconciliation or migration, never initialization that discards history or invents approval. The old pipeline's comments stay on the issue as history.
+### `allow-listed-input`
 
-## Rules kept
+Code filters issue input by the configured allow-list and current collaborator status. Visitor comments and pipeline-authored comments do not change the trusted-input revision. Prompts cannot widen this boundary.
 
-The rewrite keeps these rules from [Issue pipeline](Issue-Pipeline) unchanged:
+### `one-account-signed-comments`
 
-- Code, not prompts, enforces the allow-list and the collaborator check ([`allow-listed-input`](Issue-Pipeline#allow-listed-input)).
-- Every pipeline comment is signed and carries the pipeline's marker ([`one-account-signed-comments`](Issue-Pipeline#one-account-signed-comments)).
-- GitHub is the durable source of authority; local caches and recovery artifacts do not grant permission ([`state-comment-on-the-issue`](Issue-Pipeline#state-comment-on-the-issue)).
-- No model session gets a GitHub token. The code mutation names the authorized immutable head and configured destination; actual-result checks follow landing ([Job boundaries](Issue-Pipeline#job-boundaries)).
-- A job preserves refused commits and uncommitted work before checkout removal, retains recovery evidence until it is safe, and never replays it automatically. Failed preservation retains the checkout rather than discarding work.
-- Writers make no artificial load, and a command leaves no process behind ([`writers-make-no-load`](Issue-Pipeline#writers-make-no-load), [`commands-leave-no-processes`](Issue-Pipeline#commands-leave-no-processes)).
-- Every loop has a limit, and a stop is a failed control with its own label ([`stop-labels`](Issue-Pipeline#stop-labels)).
-- Safe provider/read rate limits or transport failures defer the issue and the caller backs off ([`rate-limit-defers`](Issue-Pipeline#rate-limit-defers)). An uncertain merge mutation instead stops for read-only reconciliation; it is never blindly retried as a deferred write.
-- The config's setup and teardown commands run as today.
-- The pipeline runs from an installed copy, and the install refuses dirty checkouts and backs up what it replaces ([`installed-not-merged`](Issue-Pipeline#installed-not-merged)).
-- No file is off limits because of what it is, and the only content-based stops are the security categories ([Rules](Issue-Pipeline#rules)).
+Pipeline comments carry their marker and must be authored by the pipeline account to establish authority. A quoted marker in a diagnostic comment is not a state comment. Human answers remain trusted input only under the allow-list and collaborator checks.
 
-## What the rewrite removes
+### `state-comment-on-the-issue`
 
-| Removed | Replaced by |
-|---|---|
-| Triage, the spec writer, splitting, spec tests and stubs | The author's Gherkin comment |
-| Three review lenses, the aggregator, re-reviewers and separate check-fix roles | Design/correctness/test hardening, then one fresh security-only final session |
-| The acceptance and security sessions | Hardening owns acceptance; the final session reviews security only |
-| `fails-before-fix` and the required new tests | The reviewer's judgment of the tests |
-| Review skips: patch-id keeps, the security skip and the tests-only retest | `approval-is-for-one-revision` |
-| Context limits, handoffs, continuations and budget kills | Round limits, dead-job restarts and timeouts |
-| The heuristic steers for repeated reading and failing tools | Dead-job restarts and timeouts |
-| The escalation agent | Stop labels and their comments |
-| Lanes, the sweep and its schedules | The caller's assignment of one issue and branch per stage job |
-| Behavioural prompts in the code | Prompt pages in the wiki, read from `--brain-path` |
-| The reply-check framework | Schema validation of each structured reply |
-| The random claim wait | One caller assigning each issue |
+Signed GitHub state, claims, Gherkin, hardening and security records establish durable authority. Local checkouts and logs are caches and recovery evidence, not write permission. Missing or malformed critical state refuses writes; it is not permission to initialize over preserved work. A merged fact is not security clearance.
+
+### `credential-isolation-limit`
+
+No model session receives a GitHub token. The job hides gh token variables and every configured role token variable. Checkout/network declarations and commit scoping do not isolate files, keyrings or the OS user. Network lists are recorded, not enforced. A shell may still reach the account's own login; do not describe these declarations as a sandbox.
+
+### `commands-leave-no-processes`
+
+Configured commands run in owned process groups. Shutdown cleans only owned groups and saves recovery evidence. Tests must also stop what they start and put deadlines on waits; killing unrelated processes is not cleanup.
+
+### `rate-limit-defers`
+
+Safe provider/read rate limits and transport failures defer the issue; the caller backs off before restarting. An uncertain credentialed merge mutation instead stops for read-only reconciliation, never a blind deferred-write retry.
+
+### `per-repo-config-kept-local`
+
+Per-repository operator configuration lives under the pipeline root's `repos/`. Setup/teardown scripts and secrets remain operator-owned. Installation does not rewrite operator configuration, clones, work or run records.
+
+### `installed-not-merged`
+
+A merge is not installation. The operator reviews the exact code/wiki candidate, independent security clearance and install dry-run, then controls cutover. Installation builds first, backs up replaced files, records source identity and refuses dirty source unless explicitly overridden. It does not deploy `main` or undo merged code.
 
 ## Cutover
 
-Merging the rewrite changes nothing that runs, as with every pipeline change ([`installed-not-merged`](Issue-Pipeline#installed-not-merged)). The bootstrap uses a quiescent cutover, not a rolling upgrade. Intermediate source may be incompatible, but the final combined code/wiki candidate must pass its exact-source gates and fresh independent security review before installation or job launch.
+Cutover is quiescent, not a rolling upgrade. The exact combined code/wiki candidate must pass its source gates and fresh independent security review before operator-authorized installation or job launch ([`installed-not-merged`](#installed-not-merged)).
 
 Before installation the operator stops new dispatch, stops or drains only owned jobs, verifies their leases and processes are released, and snapshots the installation, configuration, signed state and recovery artifacts. Pushed commits, accurate checkpoints, refused local work and genuine merge/security provenance must survive. Unrecognized state or uncertain delivery requires explicit reconciliation, not a blind restart or reset. The operator reviews the install dry-run, installs as one unit only while no old-version job runs, then pins the approved prompts and explicitly assigns work from preserved state. Never mix installed versions under live jobs; no compatibility shim solely for such coexistence is required.
 
-The operator answers needs-info questions under delegated automode, records substantive decisions, handles genuine stops and pipeline faults, and pauses/upgrades/resumes when needed. It does not bypass failed checks, lose branch work or deploy main. At cutover the pages linked at the top of this page are rewritten for the new pipeline, and the decisions this page replaces are marked superseded there. Until then, read them as the record of the installed version.
+The operator handles questions, genuine stops and pipeline faults, and controls pause, upgrade and resume procedures. It does not bypass failed checks, lose branch work or deploy main.
