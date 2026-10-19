@@ -35,7 +35,15 @@ The Developer may fix other breakage and simplify or refactor touched code as se
 
 `prepare-review` writes `bundle.md` beside `diff.patch`. The bundle starts with that exact prepared diff, including the final wiki change, then lists changed code files in bytewise path order with their full text at the reviewed head. Wiki pages appear through the wiki diff, not as appended code-file texts.
 
-Whole-file text is included only while it fits within `REVIEW_BUNDLE_MAX_CHARS` (200,000 characters), preserving room for review context. The first file that would exceed that threshold and every subsequent file are path-only, as are deleted and binary files. The diff and path-only entries are not truncated to that threshold. Identical reviewed commits and diff produce identical bundle bytes.
+Whole-file text is included only while it fits within `REVIEW_BUNDLE_MAX_CHARS` (200,000 characters), preserving room for review context. The first text file that would exceed that threshold and every subsequent text file are path-only, as are deleted and binary files. The diff and path-only entries are not truncated to that threshold. Identical reviewed commits and diff produce identical bundle bytes. The returned `bundleText` is exactly the written `bundle.md`.
+
+A submodule gitlink (mode `160000` on either side of the range) is always path-only, with its old and new full commit identities; an absent side is labeled `absent`, not as a zero commit. A transition between a gitlink and an ordinary file identifies the ordinary side as a blob rather than a commit. Gitlinks are classified from the range's modes and object identities: they are never read as blobs, and no submodule file contents are appended. Moved gitlinks follow the existing no-renames convention: the old path is listed as removed and the new path as added. Their identities remain visible even after the text size bound is crossed. This applies both to premerge branch review and final Security review of the actual merged result's first-parent range, without changing range selection or review authority.
+
+### Operator recovery procedure
+
+A source merge does not update the installed pipeline. After the operator installs an accepted gitlink-bundling fix and records the installed identity, the caller may resume a retained publish-only Merge, including ecosystem issue #60, on its canonical repository, issue, branch and stable lane. This is a conditional recovery capability, not authorization to install or resume a live issue from a development session.
+
+Retain the original authorization and exact saved own-merge receipt. All existing trusted-input, exact-result verification and wiki guards must pass before the saved merged result and pending wiki change receive final read-only Security review. Recovery does not merge or push code again, or repeat the code merge endpoint POST. Wiki publication and issue completion still require exact Security clearance and the existing publication guards; lifting a stop supplies neither authority nor clearance. See the [pipeline README's safe-upgrade procedure](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/README.md#install-and-safe-upgrades) for operator-owned cutover and preservation of recovery evidence.
 
 ## `pipeline_commit`
 
