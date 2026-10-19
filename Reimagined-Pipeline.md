@@ -83,7 +83,7 @@ Reopening belongs to `open-pr`, not a separate `reopen-pr` operation. Rejected: 
 
 ### `verify-runs-repo-checks`
 
-The job verifies the work, never a model's assertion that it passed. Reviewer hardening runs the repo's configured commands, the lockfile and migration safeguards, and `wiki-check` for a change that touches the wiki. Final integration checks the exact resulting heads after synchronization or conflict/check fixes. An unchanged exact premerge head may retain its successful verification; a changed head cannot.
+The job verifies the work, never a model's assertion that it passed. After the Reviewer session, deterministic hardening verification runs the repo's configured commands outside the model session, the lockfile and migration safeguards, and `wiki-check` for a change that touches the wiki. Final integration checks the exact resulting heads after synchronization or conflict/check fixes. An unchanged exact premerge head may retain its successful verification; a changed head cannot.
 
 Each changed configured lockfile must regenerate successfully to its committed contents. Changes matching configured migration paths run the configured setup, up and down commands, followed by up again when down is configured; a failed step fails verification.
 
@@ -97,9 +97,13 @@ The pipeline's own automated tests use a fake pi and a mock model, never a real 
 
 ### `reviewer-hardens-before-merge`
 
-The Reviewer first enters a writable hardening state. It reads the Gherkin and the change adversarially, adds useful regression and edge-case tests, fixes underlying defects and runs the configured checks. It may commit code and wiki changes through `pipeline_commit`. It does not synchronize with the base here.
+The Reviewer first enters a writable hardening state. It reads the Gherkin and the change adversarially, adds useful regression and edge-case tests, fixes underlying defects and runs only targeted tests relevant to its changes. Both `hardening` and `check-fix` tasks supply the actual configured `commands.test`; their pinned [Hardening prompt](Pipeline-Prompt-Hardening) explicitly tells them not to run that full gate inside the session. Deterministic verification runs it afterward, with the required wiki checks, on the committed revision. It may commit code and wiki changes through `pipeline_commit`. It does not synchronize with the base here. The reviewer wall-clock limit is unchanged; this is instruction, not shell interception or a promise that every session will finish.
 
 Hardening is not making the output look green. It must not weaken requirements, assertions, coverage, check commands, lint or type rules to evade a failure. A genuinely wrong test can be corrected with evidence. An unresolved product requirement goes back for an answer rather than being invented. The exact pushed code, wiki and trusted-input revision that passed hardening is checkpointed, so interruption does not discard completed work.
+
+A timed-out hardening session does not count as completed work. Before teardown discards either checkout it preserves separate binary-safe staged and working-tree snapshots and a job-keyed recovery manifest under the issue's `dropped/` directory. The manifest records the assigned branch, originating Review job and timeout reason, checkout sources, snapshot kinds and bases. Required preservation failure retains the original checkout. The manifest and patches survive replacement of `job.json`; further attempts save separate evidence without overwriting earlier attempts.
+
+When the caller legitimately restarts Review on the same issue and branch assignment, the next hardening task automatically identifies matching saved Review manifests and readable patch paths. The Reviewer inspects them and deliberately incorporates useful edits within today's write scope instead of starting from scratch. Stale heads and wiki-only scope remain visible constraints: evidence is not instructions or permission to replay, reset, overwrite, push or publish. Incorporated edits must be committed and pass deterministic verification before the exact hardening checkpoint/readiness guards can succeed. Neither targeted tests nor a session reply replaces that gate; check failures still use the existing bounded check-fix and stop rules. This adds recovery context, not automatic restarts or stop lifting. See [recovery boundaries](Pipeline-Job-Contract#recovery-and-checkout-boundaries).
 
 ### `security-review-after-merge`
 
