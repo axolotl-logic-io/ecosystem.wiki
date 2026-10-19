@@ -127,6 +127,8 @@ An unchanged revision keeps its approval. Observed external code or wiki movemen
 
 Once the job knows code merged, no further code writer or code push is allowed for that issue. Wiki-only work and recovery keep genuine merge provenance and checked-publication guards. Original hardening on H, checked integration, actual M and security on M remain separate records; a merged fact alone is not approval of an external result.
 
+If wiki master advanced after valid postmerge hardening, publish-only Merge integrates and checks the wiki against the confirmed merge commit M. Its wiki-only push reports the retained issue code head H, which may differ from M; this is not a code push and does not require H to equal M. The integration receipt links the original hardened revision to code M, integrated wiki W and unchanged trusted inputs, preserving hardening and code-merge provenance. The retained head stays H while the verified code revision is M. A subsequent Merge invocation may resume that receipt: existing authorization, merge confirmation and exact-result checks still precede read-only Security for M/W, and only exact security clearance permits publication of W and completion. Neither integration nor completion pushes or merges code again. Branch-mode integration still requires the pushed code head to equal the verified head; a mismatch stops with both heads identified and no successful integration receipt.
+
 Rejected: a model re-review after every clean rebase or conflict resolution. Checked integration has its own receipt; exact-head checking, merge-queue ordering and trusted-input guards still apply.
 
 ### `deterministic-merge-and-publish`
