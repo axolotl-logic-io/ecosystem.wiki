@@ -1,0 +1,22 @@
+**[Home](Home)**
+
+- [Decisions](Decisions)
+  - [Product](Decisions-Product)
+  - [Personas](Decisions-Personas)
+  - [Claude](Decisions-Claude)
+  - [Accounts](Decisions-Accounts)
+  - [Site and UI](Decisions-Site-and-UI)
+  - [Code and tooling](Decisions-Code-and-tooling)
+  - [Coding practices digest](Coding-Practices-Digest)
+- [Blender AI tutor](Blender-AI-Tutor)
+  - [Site operations](Site-Operations)
+- Historical reference
+  - [Staged build](How-the-Build-Runs)
+  - [Retrospectives](Retrospectives)
+- [Issue pipeline](Issue-Pipeline)
+  - [Agent labels](Agent-Labels)
+  - [Running the issue pipeline](Running-the-Issue-Pipeline)
+  - [Token spend](Token-Spend)
+  - [Pipeline roles](Pipeline-Roles)
+  - [Reimagined pipeline (not installed)](Reimagined-Pipeline)
+- [Wiki style guide](style-guide)
