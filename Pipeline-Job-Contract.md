@@ -60,6 +60,20 @@ Code and wiki pushes target the caller-assigned issue branch using `--force-with
 
 Each job has isolated code and optional wiki checkouts under `work/<slug>/jobs/`. `job.mjs --print-boundary` describes the role, checkout access, environment variable names and configured network, without launching a model or claiming work. These are declared boundaries, not enforced filesystem/network isolation.
 
+Before starting any permitted Author, Developer or Reviewer model session, the job runs the repository's configured `commands.setup` in the code checkout at its selected HEAD. This includes hardening, integration and final read-only security sessions; setup is a deterministic operator-owned command, not model write authority. It finishes before the model starts and currently reruns for every session, including after integration selects a different HEAD. Successful setup makes its dependencies, generated files and configured test services available to role tools; it does not replace deterministic verification.
+
+Setup and configured verification commands, and every role's tool environment, receive the same non-secret identity:
+
+- `ISSUE_PIPELINE_REPO`: configured owner/repository;
+- `ISSUE_PIPELINE_ISSUE`: decimal issue number;
+- `ISSUE_PIPELINE_RUN_DIR`: absolute issue run directory, stable across stages and verification.
+
+These explicit values override inherited copies. Operator-owned setup must use this per-repository/per-issue identity for database/proxy/port isolation, not a shared default or the stage/session name. Exporting a variable inside setup does not modify the later model's environment: persist non-secret application configuration in the checkout or arrange services through the operator's setup contract. Setup and tests must leave no unmanaged processes; the existing command supervisor cleans their process groups.
+
+Each session records setup output in `setup-<stage>-<role>-<n>.log` and its exit code, success flag, HEAD and log path in the matching `.json` in the issue run directory. The session task explicitly states success or failure, the exit code and both paths. Failure does not silently count as prepared and does not introduce a new automatic stop/retry policy. Logs remain local run artifacts and must not contain secrets. No configured setup means no command, app-specific environment file or database provisioning by the pipeline; the session is told setup was not configured.
+
+Provisioning details remain repository-specific and operator-owned. For a repository that provisions `apps/web/.env.test`, setup must read exactly `HEAD:apps/web/.env.test.example`, not a dirty example, the base branch or any other `.env` file, and open the destination with `O_NOFOLLOW` and mode `0600` (tightening existing permissions too). Refuse symlinks without changing their targets. Never provide production values or `.env.local`. The pipeline itself neither copies environment files nor hard-codes project-buddy resources. Regression fixtures cover this contract with non-secret examples and isolated real SQLite databases; external project-specific services still depend on the configured setup.
+
 Checkout overrides are request-scoped configuration and affect only the named issue. Rejected: a module-level checkout setter read by `paths`, because global state leaks between in-process tests. Git operations that mutate shared clone or mirror state must take the corresponding clone or wiki lock; isolated job checkouts do not remove that shared-state requirement.
 
 Before destructive teardown, the job prepares separate binary-safe index and working-tree patches, verifies a self-contained local-code bundle and preserves private wiki commits in its mirror. Failure to preserve required evidence retains the checkout; restart refuses to overwrite it. A later mirror reconciliation failure can leave files already reset, so restore explicitly from prepared evidence. A pre-push bundle may remain after a successful push; it is recovery material, not approval. An unresolved rebase index is retained for explicit recovery rather than destructively cleaned.

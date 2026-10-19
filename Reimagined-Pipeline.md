@@ -81,6 +81,16 @@ Code and wiki are independent flows: code changes files against the configured b
 
 Reopening belongs to `open-pr`, not a separate `reopen-pr` operation. Rejected: parsing a push error to distinguish an empty change, and duplicating PR-update logic in a separate reopening operation.
 
+### Role checkout preparation
+
+Job-mode Author, Developer and Reviewer sessions run the repository's operator-owned `commands.setup` in their own selected code checkout before the model starts, rather than waiting for a later verification clone to provision it. Setup currently reruns before each session, so integration/conflict fixes and final security do not inherit a stale HEAD's preparation. This grants no additional model tools or commit authority.
+
+Setup, role tools and configured verification share explicit `ISSUE_PIPELINE_REPO`, `ISSUE_PIPELINE_ISSUE` and `ISSUE_PIPELINE_RUN_DIR` values. Setup owns database names, proxies, ports, dependencies and generated files; different issues must not share mutable test resources. A shell-local export is not inherited by the later session, so application-specific non-secret configuration must be made available through the checkout or the configured service arrangement. The [job contract](Pipeline-Job-Contract#worktrees-and-branches) specifies the context, per-session logs/results and provisioning boundary.
+
+A failed setup is explicitly reported to the role with its exit result and local log path, never described as successful preparation. It adds no mandatory stop label or retry policy. Repositories without setup start without project-specific provisioning. The reusable pipeline never copies production environment files or injects project-buddy-specific resources; safe committed-example provisioning remains the configured setup's responsibility.
+
+Source delivery alone does not change installed jobs or operator-managed setup scripts. Activating this behavior requires the separately authorized operator cutover; wiki publication and pinned-brain refresh remain separate from installation.
+
 ### `verify-runs-repo-checks`
 
 The job verifies the work, never a model's assertion that it passed. Reviewer hardening runs the repo's configured commands, the lockfile and migration safeguards, and `wiki-check` for a change that touches the wiki. Final integration checks the exact resulting heads after synchronization or conflict/check fixes. An unchanged exact premerge head may retain its successful verification; a changed head cannot.
