@@ -39,6 +39,8 @@ Before a code merge, lawd submits GitHub `APPROVE` on the exact checked H; a fai
 
 New jobs snapshot only their stage's required [behavioral pages](Reimagined-Pipeline#prompts-live-in-the-wiki), recording page/hash/wiki revision. A missing or invalid page fails explicitly without fallback. Additional references require explicit provision and revision pinning; they are not snapshotted by `--brain-path`.
 
+Every model session also uses the separately provisioned [native runtime configuration](Reimagined-Pipeline#native-runtime-configuration). Disabling ambient project/personal resources and verifying native state before the first prompt does not grant tools, widen commit scope or provide an OS sandbox. Native same-session compaction is context management, not a spending stop or a requirement to build another scheduler.
+
 ## Review bundle
 
 `prepare-review` writes `bundle.md` beside `diff.patch`. The bundle starts with that exact prepared diff, including the final wiki change, then lists changed code files in bytewise path order with their full text at the reviewed head. Wiki pages appear through the wiki diff, not as appended code-file texts. A changed gitlink is shown as a submodule pointer with its full commit SHA, never read as a text blob or used to read the separate wiki checkout. This also works when the pointed-to commit is absent from the code object store.

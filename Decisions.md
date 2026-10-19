@@ -35,6 +35,7 @@ Each retained decision has a stable heading slug. Ecosystem owns the reusable pi
 - [`claims-without-race-wait`](Reimagined-Pipeline#claims-without-race-wait)
 - [`prerequisite-holds`](Reimagined-Pipeline#prerequisite-holds)
 - [`three-configurable-models`](Reimagined-Pipeline#three-configurable-models)
+- [Native runtime configuration](Reimagined-Pipeline#native-runtime-configuration)
 - [`allow-listed-input`](Reimagined-Pipeline#allow-listed-input)
 - [`one-account-signed-comments`](Reimagined-Pipeline#one-account-signed-comments)
 - [`separate-development-and-merge-accounts`](Reimagined-Pipeline#separate-development-and-merge-accounts)

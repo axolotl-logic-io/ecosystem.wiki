@@ -41,7 +41,7 @@ Tokens include `input`, `output`, `cacheRead`, `cacheWrite`, optional `cacheWrit
 
 `cacheWrite1h` is the subset of `cacheWrite` written at the one-hour rate; five-minute writes are `cacheWrite - cacheWrite1h`. Cost sums pi's reported per-message `cost.total` in US dollars, not provider credits.
 
-`context.first`, `peak` and `atFinish` are the first, largest and final observed per-turn context. Context counts input plus cache-read plus cache-write tokens; it is not cumulative session spend. Output contributes to total tokens, not that context measure. The current writer records `window: null`; there is no claimed model window or budget threshold. The record also holds task character count, a task file map, per-tool call/output-character totals and the largest tool output's tool and size. The current writer emits an empty task file map. Unrecognized tool names are grouped as `other`.
+`context.first`, `peak` and `atFinish` are the first, largest and final observed per-turn context. Context counts input plus cache-read plus cache-write tokens; it is not cumulative session spend. Output contributes to total tokens, not that context measure. The usage writer still records `window: null`; that telemetry field does not report the separately configured and verified [native runtime window and compaction policy](Reimagined-Pipeline#native-runtime-configuration). Native compaction manages context within the same session, not spend or a stop budget. The record also holds task character count, a task file map, per-tool call/output-character totals and the largest tool output's tool and size. The current writer emits an empty task file map. Unrecognized tool names are grouped as `other`.
 
 ## Job records
 

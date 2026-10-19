@@ -422,9 +422,17 @@ The caller holds dependent work until its prerequisites are satisfied. Discovery
 
 ### `three-configurable-models`
 
-Configuration names a model for each of `author`, `implementor` and `reviewer`. Explicit model IDs pass unchanged to pi's `--model`; they are not silently replaced. Set all three roles and matching `runtime.modelContextWindows` explicitly for operator cutover and verify their provisioned provider setup independently. The pipeline neither installs providers nor changes global extensions: personal/project discovery is disabled and only the explicit provider, role and pipeline resources load. See [nonsecret runtime provisioning](#runtime-provisioning).
+Configuration names a model for each of `author`, `implementor` and `reviewer`. Explicit model IDs pass unchanged to pi's `--model`; they are not silently replaced. Set all three roles and matching `runtime.modelContextWindows` explicitly for operator cutover and verify their provisioned provider setup independently. The pipeline neither installs providers nor changes global extensions: personal/project discovery is disabled and only the explicit provider, role and pipeline resources load. See the [native runtime contract](#native-runtime-configuration) and [nonsecret runtime provisioning](#runtime-provisioning).
 
 Recognized obsolete configuration fields are ignored with a warning, not rejected; the single-account `account` and `tokenFile` fields are the exception and are refused ([`separate-development-and-merge-accounts`](#separate-development-and-merge-accounts)). Never put provider or GitHub tokens in prompts, repository files or logs.
+
+### Native runtime configuration
+
+All five session paths use the same fail-closed native runtime policy: trusted **Pi 1.2.0 + pi-cliproxyapi 0.4.3**, a separately provisioned model-child HOME and provider profile/cache, a fresh generated agent directory, and disabled project/personal resource discovery. The parent job/ops HOME and two-account credential boundary stay separate. The supported profile uses OpenAI builtin registration through a distinct proxy endpoint; unsupported versions, profiles or missing provisioning fail rather than borrow a personal configuration or fall back to another provider/model.
+
+`runtime.modelContextWindows` records reviewed expectations, not model metadata overrides. Before the first task prompt, correlated native `get_state` must match the configured provider/model/window/endpoint with automatic compaction enabled. Generated settings and provisioned profile/cache hashes are checked again. Logs record policy/version/hash provenance, not credentials. These checks isolate configuration, not the OS user, filesystem, keyring or network.
+
+Native automatic compaction targets **175000** context tokens with **30000** recent-history tokens. With the expected **272000** window, reserve is **97000**. It continues the same session with native summary/retention; it is not a spending cap, per-token hard limit, kill/restart loop or scheduler. Retention follows native turn boundaries rather than exact token slicing. The [source runtime runbook](https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/runtime/README.md) gives provisioning details and evidence limits. No live provider or installed-runtime verification is claimed here, and this policy creates no runtime-policy-first queue or delivery pause for unrelated issues.
 
 ## Durable controls
 
@@ -476,7 +484,7 @@ State lives in a hidden comment on the issue, not on the PR, because no PR exist
 
 No model session receives a GitHub token. The job hides gh token variables, both pipeline account token variables and every registered legacy role token variable, and strips inherited git askpass, config-injection and debug settings. Checkout/network declarations and commit scoping do not isolate files, keyrings or the OS user. Network lists are recorded, not enforced. A shell may still reach the operating user's own login, or read either account token from the credentials file on disk; mode 0600 and a separate path do not prevent that. A stolen review/merge token defeats the account separation. Do not describe these declarations as a sandbox.
 
-Tool allowlists have a codemode exception in pi: when `--tools` names no `mcp__` tool, configured MCP-server tools remain callable through codemode. The source assumes no MCP server is configured for pipeline sessions; this audit has not inspected operator/global MCP configuration. Adding one would widen every role, including read-only sessions. Operators must verify that assumption; the allowlist alone is not isolation.
+Tool allowlists have a codemode exception in pi: when `--tools` names no `mcp__` tool, configured MCP-server tools remain callable through codemode. Current launches disable ambient extension/resource discovery and use a fresh generated agent directory with no inherited MCP settings. Only explicitly loaded trusted extensions remain; adding an MCP-capable extension could still widen every role, including read-only sessions. The codemode exception remains a tool-boundary limit, not evidence that personal/global MCP settings are currently inherited. Operator provisioning and explicit extensions still require review; no live configuration was inspected in this audit.
 
 ### `commands-leave-no-processes`
 
