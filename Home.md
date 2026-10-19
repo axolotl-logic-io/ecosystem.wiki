@@ -25,7 +25,9 @@ This wiki describes the pipeline in the ecosystem source. It makes no assertion 
 - [Integration](Pipeline-Prompt-Integration)
 - [Security](Pipeline-Prompt-Security)
 
-The caller supplies a separately pinned wiki checkout through `--brain-path`. The job snapshots only the stage's mapped prompt pages, not Decisions or reference pages. It does not install or fetch this wiki. A brain pin does not change the configured target: project-buddy jobs use project-buddy's target wiki as writable job `docs/`. Other reference material must be supplied explicitly; it is not automatically loaded by `--brain-path`.
+The caller supplies a separately pinned wiki checkout through `--brain-path`. The job snapshots only the stage's mapped prompt pages, not Decisions or reference pages. It does not install or fetch this wiki. A brain pin does not change the configured target: project-buddy jobs use project-buddy's target wiki as writable job `docs/`.
+
+Other reference material must be supplied explicitly; any additional local pipeline-reference checkout must also be pinned explicitly. It is not automatically loaded by `--brain-path`.
 
 ## Edit and pin this wiki
 

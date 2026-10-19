@@ -13,15 +13,20 @@ Each retained decision has a stable heading slug. Ecosystem owns the reusable pi
 - [`author-maintains-gherkin`](Reimagined-Pipeline#author-maintains-gherkin)
 - [`trusted-inputs-revision`](Reimagined-Pipeline#trusted-inputs-revision)
 - [`implementor-owns-the-change`](Reimagined-Pipeline#implementor-owns-the-change)
+- [`linked-draft-prs`](Reimagined-Pipeline#linked-draft-prs)
+- [`wiki-flows`](Reimagined-Pipeline#wiki-flows)
 - [`verify-runs-repo-checks`](Reimagined-Pipeline#verify-runs-repo-checks)
 - [`reviewer-hardens-before-merge`](Reimagined-Pipeline#reviewer-hardens-before-merge)
 - [`security-review-after-merge`](Reimagined-Pipeline#security-review-after-merge)
 - [`approval-is-for-one-revision`](Reimagined-Pipeline#approval-is-for-one-revision)
 - [`deterministic-merge-and-publish`](Reimagined-Pipeline#deterministic-merge-and-publish)
+- [`base-branch-may-differ-from-default`](Reimagined-Pipeline#base-branch-may-differ-from-default)
 - [`simple-target-bound-merge`](Reimagined-Pipeline#simple-target-bound-merge)
+- [`merge-order`](Reimagined-Pipeline#merge-order)
 - [`no-session-budgets`](Reimagined-Pipeline#no-session-budgets)
 - [`usage-telemetry-kept`](Reimagined-Pipeline#usage-telemetry-kept)
 - [`caller-assigns-the-work`](Reimagined-Pipeline#caller-assigns-the-work)
+- [`stage-job-control`](Reimagined-Pipeline#stage-job-control)
 - [`prompts-live-in-the-wiki`](Reimagined-Pipeline#prompts-live-in-the-wiki)
 - [`claims-without-race-wait`](Reimagined-Pipeline#claims-without-race-wait)
 - [`prerequisite-holds`](Reimagined-Pipeline#prerequisite-holds)
@@ -34,6 +39,12 @@ Each retained decision has a stable heading slug. Ecosystem owns the reusable pi
 - [`rate-limit-defers`](Reimagined-Pipeline#rate-limit-defers)
 - [`per-repo-config-kept-local`](Reimagined-Pipeline#per-repo-config-kept-local)
 - [`installed-not-merged`](Reimagined-Pipeline#installed-not-merged)
+
+## Shared session decisions
+
+- [`worktrees-and-branches`](Pipeline-Job-Contract#worktrees-and-branches)
+- [`writers-make-no-load`](Pipeline-Job-Contract#writers-make-no-load)
+- [`unrelated-fixes-allowed`](Pipeline-Job-Contract#unrelated-fixes-allowed)
 
 ## Related target decisions
 

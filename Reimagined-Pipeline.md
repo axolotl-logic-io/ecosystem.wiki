@@ -71,9 +71,23 @@ The implementor reads `AGENTS.md` and the Gherkin, then makes the change on the 
 
 It commits only through `pipeline_commit`, and the job pushes. The [shared session contract](Pipeline-Job-Contract#shared-role-rules) bounds its work and commit authority.
 
+### linked-draft-prs
+
+Draft PR titles retain an issue reference, and their bodies retain a closing reference, so GitHub links the work to its issue. A new branch starts with an empty commit because GitHub refuses a PR with no commits. Updating the PR preserves both references; hardening still controls readiness.
+
+### wiki-flows
+
+Code and wiki are independent flows: code changes files against the configured base, while wiki work has commits the published wiki lacks. Ops report those flows rather than throwing merely because code changes no files. A wiki-only change closes its draft PR with a signed comment naming the wiki branch; it merges no code and still requires final security and checked wiki publication.
+
+Reopening belongs to `open-pr`, not a separate `reopen-pr` operation. Rejected: parsing a push error to distinguish an empty change, and duplicating PR-update logic in a separate reopening operation.
+
 ### `verify-runs-repo-checks`
 
 The job verifies the work, never a model's assertion that it passed. Reviewer hardening runs the repo's configured commands, the lockfile and migration safeguards, and `wiki-check` for a change that touches the wiki. Final integration checks the exact resulting heads after synchronization or conflict/check fixes. An unchanged exact premerge head may retain its successful verification; a changed head cannot.
+
+Each changed configured lockfile must regenerate successfully to its committed contents. Changes matching configured migration paths run the configured setup, up and down commands, followed by up again when down is configured; a failed step fails verification.
+
+`wiki-check` requires local page links in changed wiki pages to resolve to existing pages. Every new page except `Home` and underscore-prefixed pages needs an incoming link from another page, such as `_Sidebar`.
 
 After code lands, the job verifies the actual merged result and checks the wiki before security or completion. Verification or CI on the authorized head does not certify a different combined result. Own-merge recovery and done replay reestablish actual-result checks and whole-change coverage, even with a saved verification or clear security receipt. A saved exact security rejection stops before checks or another model session.
 
@@ -115,11 +129,19 @@ Actual merge, wiki publication and issue completion are deterministic ops, not m
 
 Before requesting a code merge, the job checks the approval chain, merge order, configured base, exact authorized head, draft state, trusted inputs, wiki and CI when configured. It uses the explicit-target branch merge below, confirms genuine GitHub merge provenance, then checks the actual result. Only matching security clearance permits checked wiki publication and issue completion.
 
+After exact security clearance and checked wiki publication, completion labels the issue and its recorded PR `agent:merged`, requests deletion of the assigned code branch, and closes an open issue with a comment identifying the result. Already-closed issues stay closed.
+
+Completion runs configured teardown in the issue's run directory to release resources created by setup; the job removes its own checkout on exit, subject to [recovery preservation](Pipeline-Job-Contract#recovery-and-checkout-boundaries).
+
 Partial completion never repeats a code merge or code push. Exact saved-own recovery requires the same PR, retained original head, merge SHA, original authorization, wiki and trusted inputs. It reestablishes graph coverage and actual-result checks, then runs missing security or reuses exact clearance. A separately hardened external postmerge result follows its own authorization path; neither a `codeMerged` fact nor HTTP 204 fabricates an own receipt.
 
 Synchronization, conflict resolution and check-fix loops retain their configured bounds, including `maxSyncs`, `maxConflictFixes` and `maxCiFixes`. They remain in the Reviewer's integration state, rather than bouncing the issue to the Developer.
 
 [`credential-isolation-limit`](#credential-isolation-limit) applies: token filtering is not OS or keyring isolation.
+
+### base-branch-may-differ-from-default
+
+A repository's configured base may differ from its default branch. Completion explicitly closes an open issue because GitHub's closing linkage closes it only when a PR merges into the default branch. A pipeline merge is not a production release.
 
 ### `simple-target-bound-merge`
 
@@ -135,11 +157,17 @@ HTTP 204 is already-merged/no-op, not a fresh own receipt. Rejections, timeouts,
 
 A failed own-result check retains merged truth and stops without a postmerge code writer or push. Refused local work remains recoverable; it is not pushed merely to preserve it. This design adds no receipt schema, compare-and-swap transaction, witness ref, ruleset or credential change. Conservative stops after landing are an accepted limitation, not completed delivery or a promise of automatic progress.
 
+### merge-order
+
+Merge ordering prevents slow issues from repeatedly losing merge races and spending their synchronization allowance on rechecking. A supplied `--merge-queue` takes precedence: an issue waits only for an open, unstopped issue ahead of it at `review` or `merge`. Without a supplied queue, `mergeOrder: true` waits for an older PR already at `merge`; stopped issues and expired leases do not hold that fallback order. Waiting only for earlier entries keeps the order acyclic.
+
+Rejected: raising `maxSyncs` or exempting lost-race rebases from its count, which allows repeated re-verification rather than ordering the work.
+
 ### `no-session-budgets`
 
 Session context and spend are telemetry, not stop limits. There is no session-budget steer, budget kill or writer handoff protocol.
 
-Configured integration bounds (`maxCiFixes`, `maxConflictFixes`, `maxSyncs`) and command/session timeouts still apply. The caller must bound its own restart policy; no caller scheduler is supplied by the executor. Each stop has an `agent:stopped-<control>` label and a comment naming its reason and recovery ([stop labels](Agent-Labels#stop-labels)).
+Configured integration bounds (`maxCiFixes`, `maxConflictFixes`, `maxSyncs`) and command/session timeouts still apply. The job allows `verify` 120 minutes and `ci-status` `ciWaitMinutes + 10` minutes. The caller must bound its own restart policy; no caller scheduler is supplied by the executor. Each stop has an `agent:stopped-<control>` label and a comment naming its reason and recovery ([stop labels](Agent-Labels#stop-labels)).
 
 ### `usage-telemetry-kept`
 
@@ -150,6 +178,12 @@ The pipeline records context in `context.jsonl` and attributes sessions, commits
 The caller chooses issues, splitting, prerequisites, concurrency, stage selection, integration turns and restarts. Each invocation runs one stage of one issue on the required `--issue` and `--branch`, with required `--brain-path`. The branch is a valid literal name, never the base, wiki or remote-default branch. Saved state binds the issue to its branch; a changed assignment on resume is refused before mutation.
 
 Use the same branch and stable `--lane` claimant across stages. Here `--lane` is a claim identity, not a scheduling system. Never dispatch the same issue/branch concurrently, even under the same claimant. Distinct jobs use distinct issues/branches; the caller serializes merge turns. `--merge-queue` conveys order, not permission for concurrent merges. Do not blindly loop on `unclaimed`, `wait`, `deferred` or `stop`.
+
+### stage-job-control
+
+Model sessions run as `pi --mode rpc` so the job can abort or steer them while live. Steering uses the job-owned Unix socket and returns whether pi accepted the command. SIGTERM or SIGINT aborts live sessions and saves the last checkpoint with `lease: null` through `save-state`, rather than renewing the lease through `release`.
+
+Rejected: JSON mode with the task on stdin, which cannot accept commands after launch, and FIFO steering, which gives no reply.
 
 ### `prompts-live-in-the-wiki`
 
@@ -165,13 +199,17 @@ The caller holds dependent work until its prerequisites are satisfied. Discovery
 
 ### `three-configurable-models`
 
-Configuration names a model for each of `author`, `implementor` and `reviewer`. Explicit model IDs pass unchanged to pi's `--model`; they are not silently replaced. Set all three roles explicitly for operator cutover and verify their provider setup independently. The pipeline neither installs providers nor changes global extensions; it supplies its per-session extensions alongside inherited pi extensions. Never put provider or GitHub tokens in prompts, repository files or logs.
+Configuration names a model for each of `author`, `implementor` and `reviewer`. Explicit model IDs pass unchanged to pi's `--model`; they are not silently replaced. Set all three roles explicitly for operator cutover and verify their provider setup independently. The pipeline neither installs providers nor changes global extensions; it supplies its per-session extensions alongside inherited pi extensions.
+
+Recognized obsolete configuration fields are ignored with a warning, not rejected. Never put provider or GitHub tokens in prompts, repository files or logs.
 
 ## Durable controls
 
 ### `allow-listed-input`
 
-Code filters issue input by the configured allow-list and current collaborator status. Visitor comments and pipeline-authored comments do not change the trusted-input revision. Prompts cannot widen this boundary.
+Code filters issue input by the configured allow-list and current collaborator status. Visitor comments and pipeline-authored comments do not change the trusted-input revision. Prompts cannot widen this boundary. Each repository must explicitly configure a nonempty `allowedUsers` list; missing or empty lists are refused, so a new repository never trusts everyone by default. Explicit issue assignment by number does not override an untrusted author.
+
+The pipeline account is implicitly included in the allow-list but must still be a collaborator; its comments still do not count as trusted human input. Comments from untrusted users are withheld from `issue.md`, with a note counting those withheld.
 
 ### `one-account-signed-comments`
 
@@ -179,23 +217,27 @@ Pipeline comments carry their marker and must be authored by the pipeline accoun
 
 ### `state-comment-on-the-issue`
 
-Signed GitHub state, claims, Gherkin, hardening and security records establish durable authority. Local checkouts and logs are caches and recovery evidence, not write permission. Missing or malformed critical state refuses writes; it is not permission to initialize over preserved work. A merged fact is not security clearance.
+State lives in a hidden comment on the issue, not on the PR, because no PR exists when an issue is first claimed. Signed GitHub state, claims, Gherkin, hardening and security records establish durable authority. Local checkouts and logs are caches and recovery evidence, not write permission. Missing or malformed critical state refuses writes; it is not permission to initialize over preserved work. A merged fact is not security clearance.
 
 ### `credential-isolation-limit`
 
 No model session receives a GitHub token. The job hides gh token variables and every configured role token variable. Checkout/network declarations and commit scoping do not isolate files, keyrings or the OS user. Network lists are recorded, not enforced. A shell may still reach the account's own login; do not describe these declarations as a sandbox.
 
+Tool allowlists have a codemode exception in pi: when `--tools` names no `mcp__` tool, configured MCP-server tools remain callable through codemode. No MCP server is configured for pipeline sessions; adding one would widen every role, including read-only sessions.
+
 ### `commands-leave-no-processes`
 
-Configured commands run in owned process groups. Shutdown cleans only owned groups and saves recovery evidence. Tests must also stop what they start and put deadlines on waits; killing unrelated processes is not cleanup.
+Configured commands run in owned process groups. Shutdown cleans only owned groups and saves recovery evidence. Tests must also stop what they start and put deadlines on waits; killing unrelated processes is not cleanup. The shell supervisor's kill grace must stay below the job's stop grace, so command-group cleanup finishes before the job kills the supervisor.
+
+Keep `shell` synchronous for its synchronous callers; an async `spawn` replacement would require changing them. A typed supervisor module is chosen over a `node -e` string so it remains typechecked and linted.
 
 ### `rate-limit-defers`
 
-Safe provider/read rate limits and transport failures defer the issue; the caller backs off before restarting. An uncertain credentialed merge mutation instead stops for read-only reconciliation, never a blind deferred-write retry.
+Safe provider/read rate limits and transport failures defer the issue; the caller backs off before restarting. A transient provider deferral is not a failed control and does not consume a configured fix attempt. A bare `api_error` or the pipeline's own session timeout is not by itself a transient provider failure. An uncertain credentialed merge mutation instead stops for read-only reconciliation, never a blind deferred-write retry.
 
 ### `per-repo-config-kept-local`
 
-Per-repository operator configuration lives under the pipeline root's `repos/`. Setup/teardown scripts and secrets remain operator-owned. Installation does not rewrite operator configuration, clones, work or run records.
+Per-repository operator configuration lives under the pipeline root's `repos/`. Repository configuration must provide a nonempty `commands.test`; configuration without a test command is refused. The [required allow-list](#allow-listed-input) also fails closed. Setup/teardown scripts and secrets remain operator-owned. Installation does not rewrite operator configuration, clones, work or run records.
 
 ### `installed-not-merged`
 
