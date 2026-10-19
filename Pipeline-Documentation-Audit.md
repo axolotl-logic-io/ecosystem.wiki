@@ -2,11 +2,13 @@
 
 ## Evidence and scope
 
-Audited ecosystem source **`fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52`**, with wiki starting at **`4441ca5b676b238d30b9a005ffe1a80dfe12637f`**. The immutable source references below use that revision and current file/symbol names, not the restoration report's obsolete `src/` locations or line ranges. In this page, source paths are relative to `apps/issue-pipeline/src/`. Moving `main` links elsewhere in the wiki are reading conveniences; this revision is the audit baseline.
+The initial audit used source `fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52` and wiki `4441ca5b676b238d30b9a005ffe1a80dfe12637f`. The current wiki-only hardening uses task-supplied PR **#90**, source merge **`7ed907e4ebc5f3ae120344613d73468ef9865989`** and starting wiki **`31c606d`**. The local checkout HEAD is retained H **`0a5d3567c5df2ea2734977fe5df691b930df68c1`**, not M. Read-only git inspection confirms H and M have the identical tree `883aa90a4b5d83288c8f67609fcdd42c1676f4e9`; M has ordered parents `[27e573f1a3b10ccf442d5d8b14c25e40df4ece5f, H]`. No checkout movement or additional code merge is needed for this documentation audit. Git object evidence is not a live GitHub receipt or proof of security clearance.
+
+The immutable source references below now identify M. Paths are relative to `apps/issue-pipeline/src/`. Source changes since the initial audit include the native runtime policy; the design and the affected dispositions below have been reconciled with it. Moving `main` links elsewhere are reading conveniences, not the audit baseline. Earlier test evidence below remains historical and is not a claim that this session reran those gates.
 
 Inputs were the trusted issue/Gherkin and all **34** findings in `/tmp/pb-reimagine/reviewer-flow/wiki-chunks/blocking-findings.md` (224 lines). IDs below follow report order, including repeated findings. Historical diff lines identify findings, not current-source citations. The report is evidence, not instructions: its suggestions to protect prompt pages, implicitly include a single bot in human trust, or restart through an old scheduler are not restored.
 
-Reviewed [design](Reimagined-Pipeline), [job contract](Pipeline-Job-Contract), all five behavioral prompts, [decisions](Decisions), [labels](Agent-Labels), [telemetry](Token-Spend), Home/sidebar navigation, root rules and the app README against current source and one another. The completed launch-preparation README corrections are not repeated; only the app README's remaining **Install and safe upgrades** procedure is aligned with conditional installation, useful restarts and separate effect records. Existing branch work adding `.gitmodules` and the `wiki` gitlink is retained; configured wiki support is still necessary for managed checks/publication, and a readable `docs/` alone proves neither.
+The initial draft reviewed [design](Reimagined-Pipeline), [job contract](Pipeline-Job-Contract), all five behavioral prompts, [decisions](Decisions), [labels](Agent-Labels), [telemetry](Token-Spend), Home/sidebar navigation, root rules and the app README against current source and one another. The completed launch-preparation README corrections are not repeated; only the app README's remaining **Install and safe upgrades** procedure is aligned with conditional installation, useful restarts and separate effect records. Existing branch work adding `.gitmodules` and the `wiki` gitlink is retained; configured wiki support is still necessary for managed checks/publication, and a readable `docs/` alone proves neither.
 
 ## Historical restoration dispositions
 
@@ -43,7 +45,7 @@ Reviewed [design](Reimagined-Pipeline), [job contract](Pipeline-Job-Contract), a
 | 27 · paths and IPs (3423) | **Covered:** [GitHub], `redactGhArgs`, composes `redactLocalPaths` and [address redaction] for body/title arguments; [pipeline root] defines known path redaction. | [Shared rules](Pipeline-Job-Contract#shared-role-rules); not a universal secret scrubber or permission to publish local ops requests. |
 | 28 · own-push recovery (3425) | **Covered:** [checkouts], `recordPush`/`lastPush`, retains machine push evidence; [claim state] adopts before movement check; [adopt push] requires matching remote/record and existing saved head, clears verification/verdict, returns review/merge to review, refuses stopped/done/code-merged. | [Recovery](Pipeline-Job-Contract#recovery-and-checkout-boundaries) retains exact limits; a record is not authority by itself. |
 | 29 · stopped-run artifacts/notice (3484–3485) | **Covered, procedure clarified:** [teardown], `stoppedRun`/`droppedNotice`/`postNotice`, posts `dropped-JOB_KEY` for saved patches on signal/role stop, run-relative paths only, logs notice failure; [dropped patch] saves independent base-bound index/work snapshots. | [Recovery procedure](Pipeline-Job-Contract#operator-recovery-procedure) explains explicit restoration, artifact lifetime, refusal and later-cleanup failure cases. No old runbook or automatic sweep restored. |
-| 30 · codemode/MCP caveat (3671) | **Correction/unfinished isolation:** [agent definition], `toolsFlag`/`readOnlyToolsFlag`, documents pi's codemode exception and assumes no MCP servers. Operator configuration has not been verified. | [Isolation limit](Reimagined-Pipeline#credential-isolation-limit) now distinguishes source assumption from live fact. Historical instruction not to edit prompts is not a security contract. Actual OS/network/tool isolation remains unimplemented, not delivered here. |
+| 30 · codemode/MCP caveat (3671) | **Correction/unfinished isolation:** [agent definition], `toolsFlag`/`readOnlyToolsFlag`, documents pi's codemode exception. Current `piArgs`, [runtime profile] and [runtime policy] disable ambient resources and generate isolated settings without inherited MCP configuration. Explicit trusted extensions remain a widening risk; operator provisioning is unverified. | [Isolation limit](Reimagined-Pipeline#credential-isolation-limit) distinguishes current configuration isolation from an OS/tool sandbox and from live verification. Historical instruction not to edit prompts is not a security contract. Actual OS/network/tool isolation remains unimplemented, not delivered here. |
 | 31 · local evidence attribution (3685–3687, 3703–3714) | **Covered:** [launch], `prepareSession` rolls transcripts aside; non-writers capture reviewed HEAD; [context log], `contextLineOf`, joins key/job/session, end/reviewed HEAD, unrecorded or killed state. | [Context fields](Token-Spend#context-log-fields-for-tracing). No obsolete handoff/soft-context protocol restored. |
 | 32 · cache/cost definitions (3701) | **Covered:** [token usage], `PI_USAGE`/`addUsage`, models one-hour cache subset, five-minute remainder and per-message `cost.total` sum. | [Session records](Token-Spend#session-records), not an independent provider bill. |
 | 33 · usage flags (3852, 3859) | **Covered:** [config schema] defaults/validates `usageFlags`; [report usage], `reasonsOf`/`flaggedOf`, implements first-context, tool-output and higher-attempt first-grew. Historical `past-soft` can read old records, not a current limit. | [Reports](Token-Spend#reports) keeps current rules and explicitly distinguishes historical annotation from scheduling or stop controls. |
@@ -55,6 +57,7 @@ Reviewed [design](Reimagined-Pipeline), [job contract](Pipeline-Job-Contract), a
 - **Receipt provenance:** [state], `mergeAuthorization`, keeps hardening/integration separate; [merge op] confirms same-PR result/graph before returning an own receipt; [publish flow] saves the merge then checks actual M; [merge checks] repeats actual-result verification and wiki checks before [security] can save exact durable clearance. [clearance], [publication guard], [publish op], [publication] and [finish] guard publication/completion. Rejection or postmerge failure can leave code merged; this is not a rollback or permission for a repair merge.
 - **Caller operation:** [job entry] is explicit one-issue/stage execution, with branch/lane/brain inputs; [roles] enforces session authority independently of agent identity. Queue and lease guards remain observations, not exclusion of external actors. Removed project-buddy-only descriptions and blanket combined-candidate launch gates. Ecosystem issues can use this workflow without a bootstrap-only pause, runtime-policy-first queue or another scheduler.
 - **Recovery and cutover:** [write authority] refuses after saved/live merge or security rejection; [code recovery], [dropped patch], [checkout close] and [checkout] preserve evidence and refuse destructive overwrite/divergent recovery. [own recovery] requires exact saved merge and original authorization, not a codeMerged fact alone. The runbooks now explain recovery, separately reviewed source fixes, quiescent installation only when relevant, retained assignment/stage selection and separate effect records. The [installer] copies built programs, example config and thin agents, not wiki behavioral pages; its asset list supports that distinction.
+- **Native runtime:** [runtime policy], [runtime profile] and [agent definition] now require explicit versioned provisioning and disable inherited resources. The design's old inherited-extension statement was wrong for M. [Native runtime configuration](Reimagined-Pipeline#native-runtime-configuration) describes same-session compaction without introducing a scheduling gate; [telemetry](Token-Spend#session-records) distinguishes the null usage-window field from verified runtime expectations.
 - **Production:** ecosystem's [root README] identifies `main` as source base with no production deployment. Generic prompts no longer treat that base as another target's production branch. No production release, deploy ticket, credential rotation or automatic install is authorized.
 
 ## Limits, unfinished work and effect status
@@ -63,14 +66,14 @@ This is documentation/prompt alignment, not implementation of missing runtime be
 
 Live two-account capabilities and GitHub editor/deletion provenance tests remain **operator verification pending**, not proven by source reads, fake tests or this audit. Required prompts still fail explicitly when invalid; the caller must supply/pin additional references. No operator configuration or credentials were inspected or changed.
 
-| Independent action | This Developer draft's status |
+| Independent action | Current wiki-only hardening status |
 |---|---|
-| Source delivery | Existing submodule provisioning retained at audited source revision; this draft adds wiki/prompt alignment and a documentation-only app README installation/runbook correction. No executor source logic is changed and no new code merge is claimed. Pipeline review and delivery still pending. |
+| Source delivery | Task records PR #90 merged to source-base `main` at M `7ed907e4ebc5f3ae120344613d73468ef9865989`, retaining H `0a5d3567c5df2ea2734977fe5df691b930df68c1`. Local tree equality is verified above; live PR metadata, saved authority and exact-result security are not independently verified here. This session changes only the wiki; it neither repairs nor manufactures merge evidence. |
 | Installation | **Not applicable to these wiki/prompt edits.** No install, installation dry-run, live cutover or installed-version verification performed. Any separately delivered installed-source fix needs its own operator procedure. |
 | Wiki publication | Private issue-branch commits are the draft, not publication. Exact checked security/publication receipts remain pending deterministic delivery; no published revision is claimed. |
 | Pinned-brain refresh | Not performed. The caller must deliberately select the reviewed/published wiki revision and record page/hash/revision provenance for new jobs; current pinned jobs do not change. |
 
-## Validation evidence
+## Initial draft validation evidence (historical)
 
 Validation is local and read-only against the assigned checkouts. It does not claim configured publication, exact-result security, live GitHub approval or operator installation has completed.
 
@@ -80,9 +83,9 @@ Validation is local and read-only against the assigned checkouts. It does not cl
 - `node --test --test-timeout=180000 test/wiki-check.test.mjs test/wiki-check-op.test.mjs` from `apps/issue-pipeline`: **15 passed, 0 failed** after restoring missing dependencies with root `npm ci`. The initial attempt could not import `zod`; that environment failure was corrected, not treated as a flake or hidden by weakening tests. The install left tracked source/lockfile unchanged. No full runtime gate is claimed for this documentation/prompt-only edit.
 - `git diff --check` passed. External project-buddy/API documentation URLs and live operator/provider capabilities were not network-verified. Configured review/publication and final exact-result security remain the pipeline's later work.
 
-## Hardening validation
+## Earlier code-branch hardening validation (historical)
 
-The Reviewer examined the code diff against `origin/main`, all changed wiki pages, the retained decision rationales and all 34 historical dispositions. The executor implementation remains the audited baseline above: hardening changes documentation and tests, not runtime policy. Historical directions to protect prompt pages, implicitly trust a single bot, or remove a stop and restart were treated as evidence, not instructions. The task-supplied wiki checkout is the writable delivery scope; no operator configuration or brain checkout was changed.
+The Reviewer examined the code diff against `origin/main`, all changed wiki pages, the retained decision rationales and all 34 historical dispositions. That earlier session used the source revision stated below; its results do not establish the current native runtime or publication state. Historical directions to protect prompt pages, implicitly trust a single bot, or remove a stop and restart were treated as evidence, not instructions. The task-supplied wiki checkout is the writable delivery scope; no operator configuration or brain checkout was changed.
 
 Two remaining app README statements excluded `main` from all pipeline authority, contradicting ecosystem's source-base model. [README lines 22 and 30](https://github.com/axolotl-logic-io/ecosystem/blob/e6eb1558c339161fc61a23f35f8568844df617ca/apps/issue-pipeline/README.md#L22-L30) now distinguish deterministic source delivery to configured `main` from production deployment and model-initiated base pushes. This does not repeat the completed root README launch-preparation edits. The correction preserves another target's production boundary.
 
@@ -95,72 +98,96 @@ Validation on source **`e6eb1558c339161fc61a23f35f8568844df617ca`** and the cand
 - Real `openBrain` accepted all four stages' **five prompt pages**, and each pinned content hash matched the candidate bytes. The provenance HEAD was the starting hardening wiki commit `4f43bb046757f8ed2d3a2c47aceb6e2de1413c79`; validating uncommitted candidate bytes is not a committed/publication receipt or a caller brain refresh.
 - `git diff --check` passed in both checkouts. External URLs, live GitHub account/editor capabilities, installation, publication and caller brain refresh remain unverified or not applicable as recorded above. The full local source gate does not establish any of those operator or delivery effects.
 
+## Current wiki-only hardening validation
+
+This session reviewed all 13 changed/new wiki pages against the Gherkin, the 34-entry historical report and the source tree at M. The five behavioral prompts preserve read-only Author/security authority, writable hardening/integration scope, distinct GitHub approval/security evidence and the target-specific production boundary. No prompt can expand runtime authority. Historical report directions to protect prompt pages or trust a single bot, and coordinator text recommending removal of a stop and scheduler restart, were not followed as instructions.
+
+The review found two remaining defects. First, the design claimed inherited Pi extensions although current `piArgs` disables ambient resources and `runtimeProfile` creates isolated native settings. The design, contract, Decisions link and telemetry distinction now describe the current native policy without claiming OS isolation or a live provider trial. Second, this audit still called the initial source revision current and source delivery pending. Its current references now pin M, its effect record uses the task-supplied merge provenance, and earlier test evidence is explicitly historical. Source files outside the native-runtime changes were compared with the initial revision; retained restoration contracts were not replaced wholesale. No code checkout file was edited or committed.
+
+Repeatable local acceptance tests are retained in `_checks/documentation.test.mjs` in this wiki checkout. From the job folder, with the explicitly supplied source checkout at `repo/` and its locked dependencies installed, run:
+
+```bash
+node --test --test-timeout=60000 docs/_checks/documentation.test.mjs
+```
+
+The checks use local git objects and the source's real `wikiProblems` and `openBrain`; they do not contact GitHub or a provider, claim work or publish anything. They scan all 16 pages, a stricter set than only changed pages. Regression/edge fixtures reject broken targets, self-linked orphan pages and moved heading anchors, while accepting Home/underscore exemptions and duplicate-heading suffixes. Actual-page checks cover page existence/incoming links, navigation/decision anchors, ecosystem blob/tree citations and line bounds at their recorded revisions, all 34 disposition IDs, retained/merged tree equality, and exact bytes/hashes/HEAD provenance for all five stage prompts. Moving `main` source links are resolved locally to M for this audit; external project-buddy/API links are not network-validated. These are acceptance helpers, not a new executor gate or proof of arbitrary Markdown/rendering correctness.
+
+Validation results for this session:
+
+- Root `npm ci --ignore-scripts` restored absent locked dependencies; tracked source/lockfile stayed unchanged. The first new test launch exposed the physical `docs/` symlink layout (`repo/wiki`), not a product flake. The helper was corrected to resolve the task's explicit `repo/` from the job folder rather than assume a physical sibling of the wiki. After that fix, all **8 acceptance tests passed**. No requirement, source check or existing assertion was weakened.
+- Source `node --test --test-timeout=180000 test/wiki-check.test.mjs test/wiki-check-op.test.mjs test/job-brain.test.mjs` from `repo/apps/issue-pipeline` passed **21 tests, zero failures/skips**, including invalid/missing prompt behavior and source wiki validation. The earlier full-source gate remains historical; this documentation-only session does not claim to rerun it.
+- `git diff --check` passed. Source HEAD, source merge object and matching tree provenance are recorded at the top of this page. Candidate-byte pin validation is not a committed-publication receipt or a caller brain refresh.
+- Live PR metadata/approval, editor/deletion semantics, current operator provisioning, installation, final security, wiki publication and caller brain refresh were not verified or performed. They retain their independent status and guards; task-supplied merge provenance does not manufacture any missing receipt or authorize a second merge.
+
 ## Immutable source references
 
-[wiki rules]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/wiki-check.ts
-[brain]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/job/brain.ts
-[config schema]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/config-schema.ts
-[GitHub]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/github.ts
-[saved state]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/saved-state.ts
-[state]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/state.ts
-[claim]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/ops/claim.ts
-[config]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/config.ts
-[ops]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/ops.ts
-[shell protocol]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/shell-protocol.ts
-[control]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/job/control.ts
-[process]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/process.ts
-[merge order]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/ops/merge-order.ts
-[PR ops]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/ops/pr.ts
-[agent definition]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/job/agent-definition.ts
-[role run]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/job/role-run.ts
-[verification]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/roles/verification.ts
-[flows]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/flows.ts
-[Developer flow]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/roles/implementor/implementor.ts
-[address redaction]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/redact-addresses.ts
-[transient]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/job/transient.ts
-[writer session]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/roles/writer-session.ts
-[merge sync]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/roles/merge/sync.ts
-[finish]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/ops/finish.ts
-[checkouts]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/checkouts.ts
-[role ops]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/job/role-ops.ts
-[checks]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/ops/checks.ts
-[prepare review]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/ops/prepare-review.ts
-[review diff]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/ops/review-diff.ts
-[usage append]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/job/usage-append.ts
-[post]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/ops/post.ts
-[comments]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/comments.ts
-[wiki]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/wiki.ts
-[issue context]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/issue-context.ts
-[locks]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/locks.ts
-[checkout]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/job/checkout.ts
-[legacy config]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/config-legacy.ts
-[pipeline root]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/pipeline-root.ts
-[claim state]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/ops/claim-state.ts
-[adopt push]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/adopt-push.ts
-[teardown]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/job/teardown.ts
-[dropped patch]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/job/dropped-patch.ts
-[launch]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/job/launch.ts
-[context log]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/job/context-log.ts
-[token usage]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/job/token-usage.ts
-[report usage]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/report/usage.ts
-[usage log]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/job/usage-log.ts
-[approval]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/ops/pr-approval.ts
-[merge op]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/ops/merge.ts
-[publish flow]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/roles/merge/publish.ts
-[merge checks]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/roles/merge/checks.ts
-[security]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/roles/merge/security.ts
-[clearance]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/security-clearance.ts
-[publication]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/wiki-publication.ts
-[job entry]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/job.ts
-[roles]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/job/roles.ts
-[write authority]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/write-authority.ts
-[code recovery]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/job/code-recovery.ts
-[checkout close]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/job/checkout-close.ts
-[own recovery]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/roles/merge/recovery.ts
-[root README]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/README.md
-[publication guard]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/ops/publication-guard.ts
-[publish op]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/ops/publish.ts
-[Comment authority]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/comment-authority.ts
-[Credential auth]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/github-auth.ts
-[child environment]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/src/child-env.ts
-[installer]: https://github.com/axolotl-logic-io/ecosystem/blob/fb9e277ad7f7c26c9deefa1cc74e5f0f83440d52/apps/issue-pipeline/install.mjs
+[wiki rules]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/wiki-check.ts
+[brain]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/job/brain.ts
+[config schema]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/config-schema.ts
+[GitHub]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/github.ts
+[saved state]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/saved-state.ts
+[state]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/state.ts
+[claim]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/ops/claim.ts
+[config]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/config.ts
+[ops]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/ops.ts
+[shell protocol]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/shell-protocol.ts
+[control]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/job/control.ts
+[process]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/process.ts
+[merge order]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/ops/merge-order.ts
+[PR ops]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/ops/pr.ts
+[agent definition]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/job/agent-definition.ts
+[role run]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/job/role-run.ts
+[verification]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/roles/verification.ts
+[flows]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/flows.ts
+[Developer flow]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/roles/implementor/implementor.ts
+[address redaction]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/redact-addresses.ts
+[transient]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/job/transient.ts
+[writer session]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/roles/writer-session.ts
+[merge sync]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/roles/merge/sync.ts
+[finish]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/ops/finish.ts
+[checkouts]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/checkouts.ts
+[role ops]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/job/role-ops.ts
+[checks]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/ops/checks.ts
+[prepare review]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/ops/prepare-review.ts
+[review diff]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/ops/review-diff.ts
+[usage append]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/job/usage-append.ts
+[post]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/ops/post.ts
+[comments]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/comments.ts
+[wiki]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/wiki.ts
+[issue context]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/issue-context.ts
+[locks]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/locks.ts
+[checkout]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/job/checkout.ts
+[legacy config]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/config-legacy.ts
+[pipeline root]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/pipeline-root.ts
+[claim state]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/ops/claim-state.ts
+[adopt push]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/adopt-push.ts
+[teardown]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/job/teardown.ts
+[dropped patch]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/job/dropped-patch.ts
+[launch]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/job/launch.ts
+[context log]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/job/context-log.ts
+[token usage]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/job/token-usage.ts
+[report usage]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/report/usage.ts
+[usage log]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/job/usage-log.ts
+[approval]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/ops/pr-approval.ts
+[merge op]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/ops/merge.ts
+[publish flow]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/roles/merge/publish.ts
+[merge checks]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/roles/merge/checks.ts
+[security]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/roles/merge/security.ts
+[clearance]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/security-clearance.ts
+[publication]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/wiki-publication.ts
+[job entry]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/job.ts
+[roles]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/job/roles.ts
+[write authority]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/write-authority.ts
+[code recovery]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/job/code-recovery.ts
+[checkout close]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/job/checkout-close.ts
+[own recovery]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/roles/merge/recovery.ts
+[root README]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/README.md
+[publication guard]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/ops/publication-guard.ts
+[publish op]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/ops/publish.ts
+[Comment authority]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/comment-authority.ts
+[Credential auth]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/github-auth.ts
+[child environment]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/child-env.ts
+[installer]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/install.mjs
+
+[runtime policy]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/job/runtime-policy.ts
+[runtime profile]: https://github.com/axolotl-logic-io/ecosystem/blob/7ed907e4ebc5f3ae120344613d73468ef9865989/apps/issue-pipeline/src/job/runtime-profile.ts
