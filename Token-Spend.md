@@ -45,7 +45,7 @@ Tokens include `input`, `output`, `cacheRead`, `cacheWrite`, optional `cacheWrit
 
 ## Job records
 
-A job record identifies repository, issue, job, job start and role, and holds the stages visited, outcome, duration and aggregate session tokens. Its totals summarize its sessions: adding job totals to the same session totals double-counts. A job end is not proof that its code or wiki was published.
+A job record identifies repository, issue, job, job start and role, and holds the stages visited, outcome, duration and aggregate session tokens. Its totals summarize its sessions: adding job totals to the same session totals double-counts. A job end is not proof that its code or wiki was published. Nor is usage evidence a source-merge, installation, wiki-publication or brain-refresh receipt; record those [effects independently](Reimagined-Pipeline#independent-effect-records). The development identity (hippy) and review/merge identity (lawd) are not the report's Author/Developer/Reviewer model roles.
 
 ## Commit and push attribution
 
@@ -61,13 +61,17 @@ Run the installed report program against the configured target:
 node "$ISSUE_PIPELINE_ROOT/report.mjs" usage --config /path/to/repo.json   --since 2026-01-01 --role reviewer --issue 123
 ```
 
-`--since`, `--role` and `--issue` are optional filters. The report reads account-authored issue usage records and groups sessions by role, state and model. It reports median/p90/max context and token measurements, flagged sessions and each role's tools with the most output. Flags annotate the report; nothing acts on them. Job records are not included in those session groups. These are observed records, not budget enforcement or a claim about complete provider billing.
+`--since`, `--role` and `--issue` are optional filters. The report reads review/merge-account-authored issue usage records and groups sessions by role, state and model. It reports median/p90/max context and token measurements, flagged sessions and each role's tools with the most output. Flags annotate the report; nothing acts on them. Job records are not included in those session groups. These are observed records, not budget enforcement or a claim about complete provider billing.
 
 `usageFlags` in repository configuration sets `firstContext` (a positive integer, default 40000) and `toolOutputShare` (default 0.25, greater than 0 and at most 1):
 
 - `first-context` flags first-turn context above `firstContext`.
 - `tool-output` flags the largest tool output's character count above `toolOutputShare` of peak context.
 - `first-grew` flags a higher-numbered attempt whose first-turn context exceeds the latest earlier session's at the same issue and state.
+
+`past-soft` can annotate historical records that contain a soft threshold; current jobs do not emit one or enforce a spending/context limit. Report flags do not schedule restarts.
+
+The [source audit](Pipeline-Documentation-Audit) records current-source evidence for the retained telemetry and attribution rules; no live provider billing or operator installation is verified here.
 
 ## Sources
 

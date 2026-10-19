@@ -83,6 +83,15 @@ Both intended pages and their resulting private-wiki diff must pass ordinary wik
 - [`writers-make-no-load`](Pipeline-Job-Contract#writers-make-no-load)
 - [`unrelated-fixes-allowed`](Pipeline-Job-Contract#unrelated-fixes-allowed)
 
+## Documentation evidence and operator actions
+
+- [Source audit and individual restoration dispositions](Pipeline-Documentation-Audit)
+- [Quiescent installation and useful restart](Reimagined-Pipeline#cutover)
+- [Independent source/install/publication/brain records](Reimagined-Pipeline#independent-effect-records)
+- [Explicit retained-work recovery](Pipeline-Job-Contract#operator-recovery-procedure)
+
+The historical `one-account-signed-comments` anchor is retained for incoming links; its current meaning is **merge-account authorship and editor provenance**, not a return to single-account authority. Historical recommendations do not override current source or caller-owned dispatch.
+
 ## Related target decisions
 
 Project-buddy's [decisions](https://github.com/axolotl-logic-io/project-buddy/wiki/Decisions), [code and tooling](https://github.com/axolotl-logic-io/project-buddy/wiki/Decisions-Code-and-tooling) and [release/integration policy](https://github.com/axolotl-logic-io/project-buddy/wiki/Decisions-Accounts) remain target-owned. They do not establish ecosystem site or deployment policy; ecosystem source uses `main` and has no production deployment.

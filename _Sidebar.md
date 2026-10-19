@@ -7,6 +7,9 @@
   - [Job and shared session contract](Pipeline-Job-Contract)
   - [Agent labels](Agent-Labels)
   - [Token spend](Token-Spend)
+  - [Source audit and restoration dispositions](Pipeline-Documentation-Audit)
+  - [Operator recovery](Pipeline-Job-Contract#operator-recovery-procedure)
+  - [Cutover and effect records](Reimagined-Pipeline#cutover)
 - Behavioral prompts
   - [Author](Pipeline-Prompt-Author)
   - [Developer](Pipeline-Prompt-Developer)

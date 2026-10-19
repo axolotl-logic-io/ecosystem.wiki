@@ -36,6 +36,8 @@ A failed control adds `agent:stopped-<code>` and posts a comment naming the cont
 
 The registry also recognizes `review-rounds` and `job` for compatibility with saved labels. They do **not** define a review-round limit or automatic restart scheduler for this workflow. `maxFixRounds` is warned about and ignored; the caller must bound its own restart policy. Any label beginning `agent:stopped-` is recognized as a stop even if its code is absent from the registry. This recognition is not a new control or permission to resume.
 
+`wiki-check` requires page links in changed wiki pages to resolve to existing pages. Every new page except `Home` and underscore-prefixed pages needs an incoming link from another page, such as `_Sidebar`. It checks page existence, not heading anchors or external URLs; review those separately.
+
 ## Recovery meaning
 
 A successful stop removes `agent:working`, applies the chosen stop label on issue and PR, closes live claims and clears the saved lease while preserving the resume stage and durable authority. Its merge-authored, editor-verifiable stopped state is reread before cleanup is considered complete. Stop-time login verification retries transient safe reads (four attempts, waits 2/4/6 seconds), never wrong accounts or HTTP 401, and never the requested mutation.
@@ -46,7 +48,7 @@ If a signal interrupts stop, the job preserves this evidence and does not overwr
 
 Before restart, stop dispatch, retain that evidence and all remote code/private-wiki work and saved receipts, then read actual GitHub state/editor provenance, lease, claims and issue/PR labels. Reconcile every unresolved effect and the original failure under the configured identity. The local JSON is not signed state or restart authority. Removing labels or finding pushed commits does not manufacture missing hardening; existing saved-authority and exact-head checks still apply.
 
-The caller owns restarts and must inspect the stop, saved state and recovery evidence first. Removing a label does not restore missing authority, fix checks or authorize a code push. Safe provider/read rate limits or transport failures defer rather than stop, and require backoff. An uncertain merge mutation instead requires read-only reconciliation, never blind retry.
+The caller owns restarts and must inspect the stop, saved state and recovery evidence first. Removing a label does not restore missing authority, fix checks or authorize a code push. Retain the repository/issue/branch/lane assignment; choose a restart stage from saved state and current inputs using the [operator recovery procedure](Pipeline-Job-Contract#operator-recovery-procedure), not an automatic sweep or a reset of all limits. Safe provider/read rate limits or transport failures defer rather than stop, and require backoff. An uncertain merge mutation instead requires read-only reconciliation, never blind retry.
 
 Unconfirmed saved merge attempts use [bounded read-only confirmation](Reimagined-Pipeline#bounded-merge-confirmation): by default, a 90-second elapsed window with spaced backoff. Deadline expiry preserves the attempted repository, PR, target, authorized head, any saved successful result, original authorization and merged/security evidence. It blocks publication and completion, not a later explicitly authorized bounded `merge` recovery run with unchanged authority.
 

@@ -46,7 +46,7 @@ The author reads the issue as the pipeline filters it, the repo's `AGENTS.md` an
 - writes the issue's behaviour as Gherkin in one signed comment on the issue, or updates that comment in place when the issue changed, so GitHub keeps its edit history;
 - asks its questions and labels the issue `agent:needs-info`.
 
-The author doesn't approve its own Gherkin or wait for anyone to approve it. It doesn't split issues, write tests or stubs, or add Gherkin files to the repo. The repo's use cases and [`use-cases-drive-tests`](https://github.com/axolotl-logic-io/project-buddy/wiki/Decisions-Code-and-tooling#use-cases-drive-tests) are unaffected.
+The author doesn't approve its own Gherkin or wait for anyone to approve it. It doesn't split issues, write tests or stubs, or add Gherkin files to the repo. The configured target's use cases and test rules remain authoritative; project-buddy's [`use-cases-drive-tests`](https://github.com/axolotl-logic-io/project-buddy/wiki/Decisions-Code-and-tooling#use-cases-drive-tests) applies to that target, not automatically to every repository.
 
 The implementor and the reviewer read the Gherkin from that comment. A comment counts as the Gherkin only when it is a complete marked comment whose current body has verified review/merge authorship and editor provenance ([`one-account-signed-comments`](#one-account-signed-comments)); copied markers and development-authored comments grant nothing.
 
@@ -145,7 +145,7 @@ Hardening authorizes integration, not a premerge security approval. Once the job
 
 For a supported branch merge, call the result M and its ordered parents `[P,H]`: P is the integration-side parent, and H is the immutable authorized source head. The range `P..M` includes the complete net contribution of all feature commits, not just H's final commit. It is not a cumulative review of integration changes already in P. The Reviewer reads the actual M tree to inspect interactions with that base.
 
-This session consists entirely of security review. Hardening is trusted to do and fix the design, correctness and test-adequacy work; there is no second design or acceptance pass and no generic changes verdict. Its structured reply reports a security category and reason, or no finding. The pipeline records the outcome against the exact merged revision. A finding stops the issue with that category's label before the wiki is published or the issue is closed. The code is already in the integration branch: the stop says so, nothing rolls it back, and `main` is untouched. Lifting the stop does not re-run the review on the same rejected revision; remediation needs a new revision or a separate issue. Wiki publication and completion, including any replay of a partial completion, require a recorded approval of the exact merged revision. A wiki-only change gets the same review of its final wiki change before publication.
+This session consists entirely of security review. Hardening is trusted to do and fix the design, correctness and test-adequacy work; there is no second design or acceptance pass and no generic changes verdict. Its structured reply reports a security category and reason, or no finding. The pipeline records the outcome against the exact merged revision. A finding stops the issue with that category's label before the wiki is published or the issue is closed. The code is already in the configured source base: the stop says so and nothing rolls it back. For ecosystem that base is `main`, with no production deployment. Lifting the stop does not re-run the review on the same rejected revision; remediation may need a separate issue or explicit operator reconciliation, not another code merge under this issue to manufacture evidence. Wiki publication and completion, including any replay of a partial completion, require a recorded approval of the exact merged revision. A wiki-only change gets the same review of its final wiki change before publication.
 
 Structured output validates the security reply, and revision guards discard a verdict if the code, wiki or trusted inputs moved while the session ran.
 
@@ -153,7 +153,7 @@ Structured output validates the security reply, and revision guards discard a ve
 
 The hardening checkpoint records exactly the code head, wiki head and trusted-input revision that passed hardening. That record never changes to imply that later conflict resolutions were hardened.
 
-The serialized integration window belongs to the issue at the head of the merge queue. Only here does the Reviewer synchronize the code and wiki branches. It resolves conflicts and fixes resulting check failures within the configured limits, then checks the exact resulting heads. Those own integration changes do **not** trigger another model review. Their receipt binds the hardened revision to the final integrated and checked revision; the deterministic merge guard uses that bound revision. The security review after the merge covers the result. Public summaries distinguish hardened, integrated and security-reviewed revisions. A later review from integration to main is separate.
+The caller assigns and serializes the integration window; a supplied merge queue additionally guards order, not exclusive ownership. Only here does the Reviewer synchronize the code and wiki branches. It resolves conflicts and fixes resulting check failures within the configured limits, then checks the exact resulting heads. Those own integration changes do **not** trigger another model review. Their receipt binds the hardened revision to the final integrated and checked revision; the deterministic merge guard uses that bound revision. The security review after the merge covers the result. Public summaries distinguish hardened, integrated and security-reviewed revisions. Any target-specific promotion to production is separate and outside this executor's issue-delivery authority.
 
 An unchanged revision keeps its approval. Observed external code or wiki movement is not an own integration and invalidates approval. An integration receipt cannot authorize changed trusted inputs; detecting them returns the issue to the Author. Observed external merge or security rejection closes code-write authority. The guards do not claim to prevent a write after an unseen concurrent event.
 
@@ -173,7 +173,7 @@ Rejected: a model re-review after every clean rebase or conflict resolution. Che
 
 Actual merge, wiki publication and issue completion are deterministic ops, not model commands. The Reviewer may run a bounded writer session for integration work, but its environment receives no GitHub token or merge authority; the credentialed job alone performs the mutations.
 
-Before requesting a code merge, the job checks the approval chain, merge order, configured base, exact authorized head, draft state, trusted inputs, wiki and CI when configured. It uses the explicit-target branch merge below, confirms genuine GitHub merge provenance, then checks the actual result. Only matching security clearance permits checked wiki publication and issue completion.
+Before requesting a code merge, the job checks the approval chain, merge order, configured base, exact authorized head, draft state, trusted inputs, wiki and CI when configured. Lawd then submits an actual GitHub `APPROVE` review using `commit_id=H`, where H is the exact checked PR head. The returned review must be `APPROVED`, for H and authored by the configured merge account (case-insensitive login comparison); failure, malformed output or another head/account prevents that merge. This GitHub approval is not final security clearance and does not certify eventual result M. The job uses the explicit-target branch merge below, confirms genuine GitHub merge provenance, then checks the actual result. Only matching security clearance permits checked wiki publication and issue completion.
 
 After exact security clearance and checked wiki publication, completion labels the issue and its recorded PR `agent:merged`, requests deletion of the assigned code branch, and closes an open issue with a comment identifying the result. Already-closed issues stay closed.
 
@@ -344,7 +344,7 @@ The pipeline records context in `context.jsonl` and attributes sessions, commits
 
 The caller chooses issues, splitting, prerequisites, concurrency, stage selection, integration turns and restarts. Each invocation runs one stage of one issue on the required `--issue` and `--branch`, with required `--brain-path`. The branch is a valid literal name, never the base, wiki or remote-default branch. Saved state binds the issue to its branch; a changed assignment on resume is refused before mutation.
 
-Use the same branch and stable `--lane` claimant across stages. Here `--lane` is a claim identity, not a scheduling system. Never dispatch the same issue/branch concurrently, even under the same claimant. Distinct jobs use distinct issues/branches; the caller serializes merge turns. `--merge-queue` conveys order, not permission for concurrent merges. Do not blindly loop on `unclaimed`, `wait`, `deferred` or `stop`.
+Use the same branch and stable `--lane` claimant across stages. Here `--lane` is a claim identity, not a scheduling system. Never dispatch the same issue/branch concurrently, even under the same claimant. Distinct jobs use distinct issues/branches; the caller serializes merge turns. `--merge-queue` conveys order, not permission for concurrent merges. Do not blindly loop on `unclaimed`, `wait`, `deferred` or `stop`. The caller inspects the one-line result and saved state, bounds retries/backoff and deliberately chooses the next stage. Ecosystem issues need no runtime-policy-first queue, bootstrap-only trial and mandatory pause, self-hosting deferral or additional scheduler before delivery. The retained autonomous orchestrator is not this workflow's dispatcher and must not run alongside caller-managed jobs.
 
 ### Standalone coordination protocol (#130)
 
@@ -402,7 +402,7 @@ Rejected: JSON mode with the task on stdin, which cannot accept commands after l
 
 ### `prompts-live-in-the-wiki`
 
-The roles' behavioural instructions are wiki pages, not code: [Author](Pipeline-Prompt-Author), [Developer](Pipeline-Prompt-Developer), [Hardening](Pipeline-Prompt-Hardening), [Integration](Pipeline-Prompt-Integration) and [Security](Pipeline-Prompt-Security). The caller passes the required `--brain-path`, a cloned wiki, and the job reads each prompt from it. A missing or unreadable page fails the job; there is no copy in the code to fall back to. The job reads each page once, keeps that text for the whole job and records where it came from, so a prompt can't change under a running job. The code still enforces tools, credentials, the allow-list and every guard; a prompt can't widen them.
+The roles' behavioural instructions are wiki pages, not code: [Author](Pipeline-Prompt-Author), [Developer](Pipeline-Prompt-Developer), [Hardening](Pipeline-Prompt-Hardening), [Integration](Pipeline-Prompt-Integration) and [Security](Pipeline-Prompt-Security). The caller passes the required `--brain-path`, a cloned wiki, and the job reads each prompt from it. A missing or unreadable page fails the job; there is no copy in the code to fall back to. Before mutation, the job snapshots all behavioral pages required by its stage (both integration and security for `merge`), keeps those exact bytes for the whole job and records page, path, SHA-256 and wiki HEAD in `job.json`, with session/usage provenance. Required pages must be plain, nonsymlink UTF-8 files, multiline, nonblank, NUL-free and at most 131071 bytes; invalid pages fail explicitly without bundled, installed or network fallback. A non-git folder can have null HEAD provenance; operators supply a clean revision-pinned clone for traceability. Neither publishing the wiki nor editing the brain changes prompts already pinned by a running job. Additional local reference checkouts must be supplied **and pinned explicitly**; `--brain-path` snapshots no Decisions or other reference pages. The code still enforces tools, credentials, the allow-list and every guard; a prompt can't widen them.
 
 ### `claims-without-race-wait`
 
@@ -438,7 +438,7 @@ Neither the development account nor the review/merge account is ever trusted hum
 
 Operational authority comes only from comments the review/merge account wrote, whose current content that account last edited. Role names and hidden markers are metadata, not authentication, and a quoted marker in a diagnostic comment is not a state comment. Human answers remain trusted input only under the allow-list and collaborator checks.
 
-For each review/merge-authored comment, the reader fetches the current body, author, creation and update times, `lastEditedAt` and `editor` together through GraphQL. An unedited comment needs a null edit time and editor; an edited one needs the review/merge account as editor. A development, human or unknown editor, a missing field or a failed read stops for reconciliation. The reader also checks review/merge comments whose markers were removed, so it cannot skip a tampered newest state and use an older one. These provenance semantics must be verified against live GitHub with a disposable edit, marker-removal and deletion test before the two-account configuration is relied on; unsupported provenance keeps it unused.
+For each review/merge-authored comment, the reader fetches the current body, author, creation and update times, `lastEditedAt` and `editor` together through GraphQL. An unedited comment needs a null edit time and editor; an edited one needs the review/merge account as editor. A development, human or unknown editor, a missing field or a failed read stops for reconciliation. The reader also checks review/merge comments whose markers were removed, so it cannot skip a tampered newest state and use an older one. Live operator verification of these GitHub semantics (disposable edit, marker-removal and deletion tests) remains required and is not established by this documentation audit. Unsupported provenance fails closed; delivery of source/documentation fixes is not proof of that verification.
 
 Optional `legacyAccount` identifies an earlier single machine account's comments for history and trusted-input exclusion only; it never grants mutation authority. Legacy single-account state is display-only, and a claim over it refuses with a reconciliation error.
 
@@ -446,7 +446,7 @@ This replaced a single pipeline account that both pushed code and signed authori
 
 ### `separate-development-and-merge-accounts`
 
-Configuration names distinct `devAccount` and `mergeAccount` GitHub accounts. They are authentication identities, not the Author, Developer and Reviewer model roles. For this operator, hippy is the configured development identity and lawd the distinct review/merge identity; these names are configuration, not reusable pipeline constants. Development owns PR/source/private-wiki work; review owns actual exact-head approval and merge.
+Configuration names distinct `devAccount` and `mergeAccount` GitHub accounts. They are authentication identities, not the Author, Developer and Reviewer model roles. For this operator, hippy is the configured development identity and lawd the distinct review/merge identity; these names are configuration, not reusable pipeline constants. Development owns PR/source/private-wiki work; review owns actual exact-head approval and merge. These identities do not grant per-session write authority. Author is read-only, Developer prepares a draft, Reviewer hardens and integrates, and a fresh Reviewer reads security only; none receives a GitHub token.
 
 | Operation | Account |
 |---|---|
@@ -454,9 +454,9 @@ Configuration names distinct `devAccount` and `mergeAccount` GitHub accounts. Th
 | PR creation, edit, reopen, close, ready and draft; source-branch deletion | Development |
 | Every pipeline comment, state, claim, Gherkin, review and security result, usage record and receipt | Review/merge |
 | Labels, issue lifecycle, authority reads, CI and status observations | Review/merge |
-| The explicit-target REST branch merge and the published-wiki push | Review/merge |
+| Actual exact-head GitHub `APPROVE` review, explicit-target REST branch merge and published-wiki push | Review/merge (lawd) |
 
-A PR lifecycle action that also needs a coordinator comment posts that comment as review/merge separately. PR ready/draft is metadata, not clearance. Every authenticated GitHub or git call explicitly selects one account, and the selected account's login is checked before its first use in a process. Missing, malformed or swapped credentials stop the operation; a personal `gh` login, the keyring, the other account and legacy role variables are never fallbacks. Writes stay single-attempt, and merge mechanics are unchanged.
+A PR lifecycle action that also needs a coordinator comment posts that comment as review/merge separately. PR ready/draft is metadata, not clearance. Every authenticated GitHub or git call explicitly selects one account, and the selected account's login is checked before its first use in a process. Missing, malformed or swapped credentials stop the operation; a personal `gh` login, the keyring, the other account and legacy role variables are never fallbacks. Credentialed writes stay single-attempt; actual GitHub approval is separate from signed hardening/integration/security receipts.
 
 Login verification is a **safe read**, separate from the requested operation. For either selected identity, including before credentialed git, transient network/transport failures, HTTP 5xx and secondary rate limits use the shared GitHub read bound: **four total attempts**, with waits of **2, 4 and 6 seconds**, retaining each command's **120-second** transport timeout. The requested operation starts only after the expected login is verified; retrying verification never repeats that mutation. Successful verification is cached only for the account/token pair in that process; unsuccessful verification is not cached.
 
@@ -476,7 +476,7 @@ State lives in a hidden comment on the issue, not on the PR, because no PR exist
 
 No model session receives a GitHub token. The job hides gh token variables, both pipeline account token variables and every registered legacy role token variable, and strips inherited git askpass, config-injection and debug settings. Checkout/network declarations and commit scoping do not isolate files, keyrings or the OS user. Network lists are recorded, not enforced. A shell may still reach the operating user's own login, or read either account token from the credentials file on disk; mode 0600 and a separate path do not prevent that. A stolen review/merge token defeats the account separation. Do not describe these declarations as a sandbox.
 
-Tool allowlists have a codemode exception in pi: when `--tools` names no `mcp__` tool, configured MCP-server tools remain callable through codemode. No MCP server is configured for pipeline sessions; adding one would widen every role, including read-only sessions.
+Tool allowlists have a codemode exception in pi: when `--tools` names no `mcp__` tool, configured MCP-server tools remain callable through codemode. The source assumes no MCP server is configured for pipeline sessions; this audit has not inspected operator/global MCP configuration. Adding one would widen every role, including read-only sessions. Operators must verify that assumption; the allowlist alone is not isolation.
 
 ### `commands-leave-no-processes`
 
@@ -494,7 +494,7 @@ Per-repository operator configuration lives under the pipeline root's `repos/`. 
 
 ### `installed-not-merged`
 
-A merge is not installation. The operator reviews the exact code/wiki candidate, independent security clearance and install dry-run, then controls cutover. Installation builds first, backs up replaced files, records source identity and refuses dirty source unless explicitly overridden. It does not deploy `main` or undo merged code.
+A source merge changes no installed programs. Installation is relevant only for changes to installed source or installed assets; documentation-only and wiki-prompt-only changes do not require binary installation. The operator checks the exact source candidate and install dry-run and controls a quiescent cutover. Installation builds first, backs up replaced files, records source identity in `INSTALLED.json` and refuses dirty source unless explicitly overridden. Installation is not production deployment, wiki publication, security clearance or an undo of merged code.
 
 ## Cutover
 
@@ -505,6 +505,37 @@ Before an actual installation, the operator pauses new dispatch, stops or drains
 The operator reviews the installation dry-run, which is non-mutating for the installation and operator-owned state but still builds artifacts in the source checkout. The operator separately installs the accepted version as one unit while no old-version job runs, and records its `INSTALLED.json` identity.
 
 The operator provisions reviewed runtime inputs before resuming affected jobs from preserved authority. Never mix installed versions under live jobs; no live mixed-version cutover or compatibility shim for it is authorized. Source merge, operator installation, wiki publication and pinned-brain refresh are separate facts: publication does not install a binary, and a prompt brain stays pinned until explicitly refreshed.
+
+### Source defect and useful restart
+
+When a job exposes a source defect, retain the affected issue's branch, stable lane, trusted-input revision, signed authority and exact hardening/integration/merge/security receipts, PR metadata, private wiki refs, local commits, bundles and both staged and working-tree patches. Preserve run/config/installation evidence privately; do not copy secret values into issues or reviews. Deliver the fix as tested, reviewed issue/PR work, including on ecosystem itself. Do not erase the stopped issue's evidence to make it appear new.
+
+Merging that fix into ecosystem's source-base `main` does **not** change the installed executor. If the fix affects installed source/assets, the operator:
+
+1. Stops new dispatch and drains old jobs, preferably completing an active integration turn; verifies no old job, session or owned process remains and reconciles leases rather than stealing a live claim.
+2. Preserves installation identity, operator configuration and the retained issue/recovery evidence. Unknown state and uncertain delivery require explicit reconciliation, not resets.
+3. Checks the exact candidate source HEAD with the full configured source gate (`mise //apps/issue-pipeline:check`), reviews its changes and `mise //apps/issue-pipeline:install:dry-run`. The [README](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/README.md#install-and-safe-upgrades) documents the operator-only install; these commands are not run by issue delivery.
+4. Authorizes installation as one unit while no old job is live. Old and new runtimes must not be mixed in live jobs. Configuration, clones, work and runs are not replaced by install; retain backups and recovery evidence until confirmed safe.
+5. Reconciles saved state and current trusted inputs, code/wiki heads and PR status; explicitly restores retained work as described in the [recovery contract](Pipeline-Job-Contract#operator-recovery-procedure). Restarts the **retained repository, issue, branch and stable lane**, at an appropriate stage: changed trusted input needs Author, unknown moved work needs hardening, exact saved checkpoints may resume, and already-merged code uses guarded postmerge recovery, not another code writer or merge.
+
+Replacing binaries or removing a stop label does not erase security rejection, undo merged code, supply missing authorization or prove that an ambiguous merge never landed. Read-only reconciliation comes before any further mutation. Waits and transient deferrals need deliberate bounded caller handling and backoff, not blind restart loops. No new scheduler or blanket launch queue is required.
+
+### Independent effect records
+
+Keep these records separately in review/operator evidence; no new runtime receipt schema is implied:
+
+| Action | Record completion or non-applicability |
+|---|---|
+| Source delivery | Issue/PR, configured source base, authorized H and actual merge M (or no code merge), checks and security provenance |
+| Operator installation | Needed only for installed source/assets; exact candidate SHA, full gate, reviewed dry-run, quiescence and resulting `INSTALLED.json`, or not applicable |
+| Wiki publication | Exact wiki revision and guarded publication/security evidence, or pending/not applicable; reading `docs/` is not publication |
+| Pinned-brain refresh | Caller-selected clean wiki revision and page/content hashes for new jobs, with any additional reference revisions; pending or not applicable separately |
+
+Wiki publication installs no source and changes no prompt already pinned by a live job. A new job pins its stage's required pages; publishing or merging alone does not refresh the caller's clone. Prompt-only changes can therefore take effect with a deliberate brain refresh and no binary reinstall. Prompt validation still applies to every job.
+
+### Production and authority boundary
+
+Ecosystem's configured source base is `main` and its root README states there is no production deployment. Delivery there is not permission to deploy another repository's production branch. For a target such as project-buddy, its `integration`/production-`main` boundary and human release procedures remain target-owned. This workflow does not deploy, create or label deploy tickets, rotate credentials or add an automatic release step. Models never push any base branch themselves.
 
 The operator handles questions, genuine stops and pipeline faults, and controls pause, upgrade and resume procedures. It does not bypass failed checks, lose branch work or deploy main.
 
@@ -578,3 +609,7 @@ These coverage examples assume one assigned cached query with 6000 lines, except
 The merged [paging regression tests](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/test/git-review-paging.test.mjs) exercise 6000-line delivery, byte/line caps, empty output, cache identity, failed pages and coverage gaps. The [hardening tests](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/test/git-review-hardening.test.mjs) also distinguish empty ancestry outcomes. Run Git execution checks only with isolated HOME directories, local file origins and no network; use synthetic sentinels rather than real credentials.
 
 This is not an OS/filesystem/keyring sandbox. Retained ordinary read tools can still access same-user files; no universal inability to obtain filesystem credentials is asserted. Optional macOS sandbox hardening, writer-worker isolation and credential rotation are separate work. Installation is operator-owned; source delivery does not activate the extension or deploy production.
+
+## Audit evidence
+
+The [documentation audit](Pipeline-Documentation-Audit) pins the source revision, reconciles every historical restoration finding, and records validation limits and remaining work. Source descriptions are not claims about an installed runtime or completed operator verification.
