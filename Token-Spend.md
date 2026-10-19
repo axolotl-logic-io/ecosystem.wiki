@@ -30,9 +30,7 @@ Two more places spend tokens outside stage jobs:
 
 These steps use no model: the ops (`ops.mjs`; the `issue-pipeline-ops` agent is an external command), `wiki-check` (a link check), verify and CI, merge, publish (except its conflict resolver) and cleanup. Two commits come from code, not a session: `start-pr`'s first commit, "Start work on #N" with `Pipeline-Agent: coordinator`, and the WIP commit the job makes when it stops a writer at its context limit, with `Pipeline-Agent: stage job`.
 
-The repo's other development tooling spends no tokens. The CI workflows (`.github/workflows/integration.yml` and `release.yml`) smoke-test with signed-out requests only, and no script calls a model. The web app's tests refuse to run unless `TUTOR_MODEL` is `mock` (`apps/web/scripts/test-db/test-database.ts`, `apps/web/playwright.config.ts`).
-
-At runtime, the web app spends tokens on users' buddy chats, metered per user under [`claude-spend-quota`](Decisions-Accounts#claude-spend-quota). That spend isn't commit-driven, so this page doesn't cover it.
+Site CI, tests and tutor-runtime model spend are outside this pipeline telemetry page. See [project-buddy site operations](https://github.com/axolotl-logic-io/project-buddy/wiki/Site-Operations) and its [`claude-spend-quota` decision](https://github.com/axolotl-logic-io/project-buddy/wiki/Decisions-Accounts#claude-spend-quota).
 
 ## Codemode rule
 

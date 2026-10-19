@@ -42,7 +42,7 @@ The author reads the issue as the pipeline filters it, the repo's `AGENTS.md` an
 - writes the issue's behaviour as Gherkin in one signed comment on the issue, or updates that comment in place when the issue changed, so GitHub keeps its edit history;
 - asks its questions and labels the issue `agent:needs-info`.
 
-The author doesn't approve its own Gherkin or wait for anyone to approve it. It doesn't split issues, write tests or stubs, or add Gherkin files to the repo. The repo's use cases and [`use-cases-drive-tests`](Decisions-Code-and-tooling#use-cases-drive-tests) are unaffected.
+The author doesn't approve its own Gherkin or wait for anyone to approve it. It doesn't split issues, write tests or stubs, or add Gherkin files to the repo. The repo's use cases and [`use-cases-drive-tests`](https://github.com/axolotl-logic-io/project-buddy/wiki/Decisions-Code-and-tooling#use-cases-drive-tests) are unaffected.
 
 The implementor and the reviewer read the Gherkin from that comment. A comment counts as the Gherkin only when it carries the pipeline's marker and the pipeline's account wrote it.
 
