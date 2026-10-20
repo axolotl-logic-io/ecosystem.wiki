@@ -57,6 +57,14 @@ Code and wiki pushes target the caller-assigned issue branch using `--force-with
 
 ## Recovery and checkout boundaries
 
+### Authentication and stop reconciliation
+
+Every privileged GitHub/git operation selects development or merge explicitly. Login verification uses bounded safe-read retries (four attempts, 2/4/6-second waits, 120-second per-command timeout) for transport/network failures, HTTP 5xx and secondary rate limits. Wrong-login responses and HTTP 401 take precedence and fail immediately; malformed/nontransient results stay fail-closed. Failure messages distinguish wrong account, authentication rejection and unverifiable identity, with expected account, final gh exit status and a token-redacted stderr excerpt limited to 1024 UTF-16 code units including truncation; empty stderr is explicit. No mutation is retried by verification and failed verification is never cached.
+
+A role stop is write-ahead journaled before the child launch in `runs/<slug>/issue-N/stop-recovery/<uuid>.json`. The child uses the same UUID and records confirmed effects; the parent records child failure without discarding finer progress. It saves and authoritatively rereads merge-authored, editor-verifiable stopped state while preserving durable authority/resume stage, then requires label cleanup and claim closure. State/lease, explanations, working-label removal, stop-label updates and claims are separately confirmed or unresolved; an ambiguous response is not confirmation. A failure to remove a working label or close a claim is a stop failure, not best effort (an already absent label is harmless).
+
+The local result is `signed-stop-confirmed` only after the required effects succeed; otherwise it remains `reconciliation-required`, with issue, configured repository, assigned branch, resume stage/source, intended code, original and stop failures, and operator instructions. Diagnostics redact both configured tokens before truncation (8192 code units plus marker per failure). The JSON file is private local evidence, **never a replacement for signed GitHub authority**. Do not infer hardening from checks or pushed heads. Preserve existing remote code/private-wiki commits and genuine saved receipts, stop dispatch and reconcile every unresolved effect against fresh GitHub state/provenance before an authorized restart. No automatic mutation retry or authority reset is granted. See [stop recovery](Agent-Labels#recovery-meaning).
+
 ### worktrees-and-branches
 
 Each job has isolated code and optional wiki checkouts under `work/<slug>/jobs/`. `job.mjs --print-boundary` describes the role, checkout access, environment variable names and configured network, without launching a model or claiming work. These are declared boundaries, not enforced filesystem/network isolation.
