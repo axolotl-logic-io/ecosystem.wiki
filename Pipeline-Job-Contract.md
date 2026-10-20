@@ -57,6 +57,14 @@ Code and wiki pushes target the caller-assigned issue branch using `--force-with
 
 ## Recovery and checkout boundaries
 
+### runtime-home-and-toolchain
+
+All five model-session paths use the same explicitly provisioned Pi 1.2.0 / pi-cliproxyapi 0.4.3 runtime. The native version probe, RPC Pi and ordinary tool/check descendants receive one declared non-secret `runtime.toolchainEnv`, overlaid on the already-filtered child environment. The closed map permits only absolute POSIX `PATH` entries (colon-separated, none empty/relative) and absolute `MISE_DATA_DIR`, `MISE_STATE_DIR`, `MISE_CACHE_DIR`, `MISE_CONFIG_DIR`, `MISE_GLOBAL_CONFIG_FILE` paths. There is no template/tilde expansion. `{}` leaves an already HOME-independent inherited toolchain unchanged. Operators with HOME-relative mise shims must explicitly preserve their executable order, installs, state/trust, cache, configuration and global config locations for launch **and** later tools. No workaround file, automatic trust command, install or personal Pi resource copying is part of preparation.
+
+Compare executable paths and node/npm/mise versions in the same checkout/cwd as the operator selection. A real-executable PATH remains supported; personal `.npmrc` is not promised. HOME stays dedicated and `PI_CODING_AGENT_DIR` stays private/generated. Personal/project Pi settings, packages, authentication and resource discovery remain disabled. Native pre-prompt policy verification, role tools and credential filtering are unchanged. Toolchain entries cannot be credential declarations. Parent job/deterministic-operation environments and the read-only Git subagent's separately minimal environment are untouched. HOME is configuration isolation, **not an OS or credential sandbox**.
+
+Probe failures refuse before RPC launch or any prompt/fallback. Refusals name required Pi 1.2.0 and the exit status, including 0 for mismatch, or explicitly unavailable normal status plus the available spawn/probe code, timeout or termination signal. Stderr uses a sanitized excerpt of at most 2048 UTF-8 bytes: redact known credential values before truncation, remove terminal escapes/unsafe controls, preserve UTF-8 characters and indicate truncation or empty stderr. Raw stderr and child-process Error objects are not diagnostic records. Unknown secrets are not universally detected. See [the rationale](Decisions#declared-runtime-toolchain) and [operator runtime manual](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/runtime/README.md). Source and wiki delivery do not install, activate or deploy the runtime.
+
 ### worktrees-and-branches
 
 Each job has isolated code and optional wiki checkouts under `work/<slug>/jobs/`. `job.mjs --print-boundary` describes the role, checkout access, environment variable names and configured network, without launching a model or claiming work. These are declared boundaries, not enforced filesystem/network isolation.

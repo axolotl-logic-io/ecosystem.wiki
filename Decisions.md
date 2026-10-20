@@ -36,11 +36,20 @@ Each retained decision has a stable heading slug. Ecosystem owns the reusable pi
 - [`one-account-signed-comments`](Reimagined-Pipeline#one-account-signed-comments)
 - [`separate-development-and-merge-accounts`](Reimagined-Pipeline#separate-development-and-merge-accounts)
 - [`state-comment-on-the-issue`](Reimagined-Pipeline#state-comment-on-the-issue)
+- [`declared-runtime-toolchain`](Reimagined-Pipeline#declared-runtime-toolchain)
 - [`credential-isolation-limit`](Reimagined-Pipeline#credential-isolation-limit)
 - [`commands-leave-no-processes`](Reimagined-Pipeline#commands-leave-no-processes)
 - [`rate-limit-defers`](Reimagined-Pipeline#rate-limit-defers)
 - [`per-repo-config-kept-local`](Reimagined-Pipeline#per-repo-config-kept-local)
 - [`installed-not-merged`](Reimagined-Pipeline#installed-not-merged)
+
+### declared-runtime-toolchain
+
+Use one declared **non-secret** `runtime.toolchainEnv` for the native version probe, Pi and ordinary session tool/check descendants. A probe-only real-node PATH fix leaves npm/mise/checks broken when HOME-relative shims lose their installs or trust state. Declare absolute POSIX PATH entries and HOME-independent `MISE_DATA_DIR`, `MISE_STATE_DIR`, `MISE_CACHE_DIR`, `MISE_CONFIG_DIR` and `MISE_GLOBAL_CONFIG_FILE`; the closed schema rejects other variables. Default `{}` retains an already HOME-independent inherited toolchain. Preserve selected versions and mise locations by explicit operator provisioning, not automatic HOME discovery, profile copying, installation or trust commands.
+
+The dedicated HOME and private generated agent settings still isolate model configuration. Credential filtering, explicit model credentials, disabled personal/project Pi resource discovery and pre-prompt native policy checks remain unchanged; parent job/ops environments and the read-only Git subagent's minimal environment are not modified. Runtime HOME is configuration isolation, **not an OS or credential sandbox**. Equivalence is measured in the same checkout/cwd, not by importing personal Pi resources or npm configuration. Source delivery installs, activates and deploys nothing.
+
+Probe refusals retain required Pi 1.2.0 plus exit status (or unavailable normal status and spawn/timeout/signal cause). Redact known credential values before truncation, remove terminal escapes/unsafe controls, then report at most 2048 UTF-8 bytes of stderr with explicit truncation/empty indication; never attach raw stderr or the child-process Error. This is useful bounded diagnosis, not universal unknown-secret detection. See the [runtime design](Reimagined-Pipeline#declared-runtime-toolchain) and [session contract](Pipeline-Job-Contract#runtime-home-and-toolchain).
 
 ## Shared session decisions
 
