@@ -237,6 +237,61 @@ Merge ordering prevents slow issues from repeatedly losing merge races and spend
 
 Rejected: raising `maxSyncs` or exempting lost-race rebases from its count, which allows repeated re-verification rather than ordering the work.
 
+### `pipeline-owned-native-runtime`
+
+Ecosystem owns native context policy for **every** model-session path. Using Pi's existing CLI/RPC and same-session compaction avoids a second session runner and preserves native history and lifecycle behavior. Personal/project settings cannot choose a different policy. Narrow versions and provider shapes make startup reviewable; isolated configuration and fail-closed pre-prompt verification prevent silent ambient overrides or fallback.
+
+| Session path | Authority (unchanged) | Native automatic compaction |
+|---|---|---|
+| Author | Read-only, scoped read tools | Enabled; target 175000, recent-history setting 30000 tokens |
+| Developer (`implementor`) | Writable, scoped tools/commits | Enabled; target 175000, recent-history setting 30000 tokens |
+| Hardening | Writable, scoped tools/commits | Enabled; target 175000, recent-history setting 30000 tokens |
+| Integration | Writable, scoped tools/commits | Enabled; target 175000, recent-history setting 30000 tokens |
+| Fresh merged-result Security | Read-only, no commit authority | Enabled; target 175000, recent-history setting 30000 tokens |
+
+For an explicitly expected native window of **272000**, `reserveTokens` is **97000**, so the threshold is **175000**. Another reviewed supported window derives reserve as `contextWindow - 175000`. `runtime.modelContextWindows` supplies expectations, not model registration or overrides. Missing expectations, missing/mismatched native metadata, and windows at or below 175000 refuse before the first prompt. Never rewrite native model metadata, invent a `models.json` or fabricate discovery-cache windows to satisfy an expectation. The actual native selected model matters, even when its builtin catalogue differs from the proxy's advertised window.
+
+Pi triggers compaction strictly when `contextTokens > contextWindow - reserveTokens`, at native turn/tool evaluation boundaries. It summarizes and continues in the **same native session**, retaining append-only raw history on disk. The **30000** recent-history setting follows message and turn boundaries approximately; it does not promise exact token slicing. The target is not a token/spending hard cap or a per-token watcher. There is no token-triggered kill, replacement session or model fallback. Existing wall-clock timeouts, abort and owned-process cleanup remain available; see [`no-session-budgets`](#no-session-budgets).
+
+#### Supported startup and configuration boundary
+
+The supported adapter requires separately provisioned trusted **Pi 1.2.0 + pi-cliproxyapi 0.4.3**, an explicit trusted provider extension and a dedicated model-child HOME. It supports **builtin OpenAI registration through a distinct proxy endpoint**, with a reviewed profile, applicable discovery cache and explicit model-window expectations. Arbitrary custom providers and direct-native endpoint profiles are not supported. Missing provisioning, version drift or unsupported provider/profile shapes refuse without ambient model/provider/CLI/authentication fallback; upgrades need renewed review and proof.
+
+Native CLI/RPC remains, including `--mode rpc --print --offline`. In Pi 1.2.0 explicit RPC wins over print; in CLIProxy 0.4.3 `--print` selects the headless cache-only branch, avoiding startup discovery, revalidation and background refresh. Native offline mode alone does **not** control provider discovery and neither flag forbids later authorized generation. Jobs do not discover missing inputs, generate caches or fabricate context-window metadata.
+
+Each session gets a private generated `PI_CODING_AGENT_DIR` beside its existing session JSONL. Personal/project settings and resource discovery are disabled; only explicit provider, role and pipeline resources load. No personal settings, model overrides, authentication files, packages, extensions, skills, prompt templates or themes are copied. Native history, structured output, usage and role-specific tools remain intact.
+
+Before sending the first prompt, the pipeline requires a correlated successful `get_state` verifying the configured provider, model, native context window, endpoint and enabled automatic compaction. It rechecks generated-settings, provider-profile and cache integrity at that boundary. Missing/mismatched state, a generic acknowledgement or changed files cannot authorize a prompt; steering cannot bypass verification. Reserve and recent-retention evidence is the generated settings and checked hash plus the pinned native SettingsManager contract. Native RPC does **not** expose a token-settings API for those fields. Verified diagnostics retain policy numbers, versions and hashes, not raw native model headers or credentials.
+
+This is **configuration isolation, not an OS, filesystem, keyring or network sandbox**. Trusted extensions and tools still have the service user's OS access. The parent job and credentialed operations keep their own HOME and credential boundary. No GitHub token reaches model sessions; runtime credential names do not constitute a filter for every inherited environment variable. The existing [credential-isolation limits](#credential-isolation-limit) still apply.
+
+#### Runtime source and offline evidence
+
+Historical source: [#59](https://github.com/axolotl-logic-io/ecosystem/issues/59) merged in [PR #92](https://github.com/axolotl-logic-io/ecosystem/pull/92) at `27e573f1a3b10ccf442d5d8b14c25e40df4ece5f`; its reviewed head was `1fb548fb1951248f6da457cba32619d7ff5b821e`. The retained checkpoint is `81a7208873096665897245c38ee8550f80a05e39`, as adapted in #59, not an installed policy by itself. This wiki continuation (#122) leaves those source/merge facts unchanged.
+
+Current-source reconciliation uses fetched `main` at `f4f4144c485a506bd7e3341f0c30b61af4fb8a1d`. The runtime target, provider contract and guide remain as above. Later sanitized policy-record persistence, bounded merge-confirmation configuration and paged Git review/installer additions are subsequent work, not changes attributed to #59. This source snapshot is **not** the private wiki revision or an installed-version receipt.
+
+Use the [source runtime guide](https://github.com/axolotl-logic-io/ecosystem/blob/f4f4144c485a506bd7e3341f0c30b61af4fb8a1d/apps/issue-pipeline/runtime/README.md) for the pinned native/provider API evidence appendix and detailed profile/cache schemas rather than duplicating that appendix here. Its historical “no wiki checkout” and task-specific install/provision wording describes the earlier task, not #122's configured `docs/` or a new launch prerequisite.
+
+All paths below are under `apps/issue-pipeline/` at that current-source snapshot:
+
+| Evidence | Source |
+|---|---|
+| Policy, versions, window math and state verification | [`src/job/runtime-policy.ts`](https://github.com/axolotl-logic-io/ecosystem/blob/f4f4144c485a506bd7e3341f0c30b61af4fb8a1d/apps/issue-pipeline/src/job/runtime-policy.ts) |
+| Generated settings, dedicated HOME, provisioning and file integrity | [`src/job/runtime-profile.ts`](https://github.com/axolotl-logic-io/ecosystem/blob/f4f4144c485a506bd7e3341f0c30b61af4fb8a1d/apps/issue-pipeline/src/job/runtime-profile.ts), [`src/job/runtime-provider.ts`](https://github.com/axolotl-logic-io/ecosystem/blob/f4f4144c485a506bd7e3341f0c30b61af4fb8a1d/apps/issue-pipeline/src/job/runtime-provider.ts) |
+| Launch and correlated pre-prompt RPC | [`src/job/launch.ts`](https://github.com/axolotl-logic-io/ecosystem/blob/f4f4144c485a506bd7e3341f0c30b61af4fb8a1d/apps/issue-pipeline/src/job/launch.ts), [`src/job/rpc.ts`](https://github.com/axolotl-logic-io/ecosystem/blob/f4f4144c485a506bd7e3341f0c30b61af4fb8a1d/apps/issue-pipeline/src/job/rpc.ts), [`src/job/rpc-protocol.ts`](https://github.com/axolotl-logic-io/ecosystem/blob/f4f4144c485a506bd7e3341f0c30b61af4fb8a1d/apps/issue-pipeline/src/job/rpc-protocol.ts) |
+| Explicit models and operator example | [`src/config-schema.ts`](https://github.com/axolotl-logic-io/ecosystem/blob/f4f4144c485a506bd7e3341f0c30b61af4fb8a1d/apps/issue-pipeline/src/config-schema.ts), [`repos/example.json`](https://github.com/axolotl-logic-io/ecosystem/blob/f4f4144c485a506bd7e3341f0c30b61af4fb8a1d/apps/issue-pipeline/repos/example.json) |
+| Installation, identity, dry-run and preservation | [`install.mjs`](https://github.com/axolotl-logic-io/ecosystem/blob/f4f4144c485a506bd7e3341f0c30b61af4fb8a1d/apps/issue-pipeline/install.mjs) |
+
+Bounded offline evidence is linked, not a claim of a new run:
+
+- [Policy tests](https://github.com/axolotl-logic-io/ecosystem/blob/f4f4144c485a506bd7e3341f0c30b61af4fb8a1d/apps/issue-pipeline/test/runtime-policy.test.mjs), [provider tests](https://github.com/axolotl-logic-io/ecosystem/blob/f4f4144c485a506bd7e3341f0c30b61af4fb8a1d/apps/issue-pipeline/test/runtime-provider.test.mjs) and [startup tests](https://github.com/axolotl-logic-io/ecosystem/blob/f4f4144c485a506bd7e3341f0c30b61af4fb8a1d/apps/issue-pipeline/test/runtime-startup.test.mjs) cover policy, refusals, isolation and preflight with private roots/HOME and default-deny fake execution.
+- [History tests](https://github.com/axolotl-logic-io/ecosystem/blob/f4f4144c485a506bd7e3341f0c30b61af4fb8a1d/apps/issue-pipeline/test/runtime-history.test.mjs), [fixture tests](https://github.com/axolotl-logic-io/ecosystem/blob/f4f4144c485a506bd7e3341f0c30b61af4fb8a1d/apps/issue-pipeline/test/runtime-fixtures.test.mjs) and [sanitized-policy persistence tests](https://github.com/axolotl-logic-io/ecosystem/blob/f4f4144c485a506bd7e3341f0c30b61af4fb8a1d/apps/issue-pipeline/test/runtime-policy-persistence.test.mjs) distinguish retained history, explicit fake catalogue responses and later diagnostic persistence.
+- [Opt-in native no-generation proof](https://github.com/axolotl-logic-io/ecosystem/blob/f4f4144c485a506bd7e3341f0c30b61af4fb8a1d/apps/issue-pipeline/test/runtime-native-proof.mjs) checks reviewed native packages with `get_state` only, denied network/subprocess operations and a throw-on-generation fake provider. Its same-session persistence summary is synthetic. Fake transport tests and native no-generation proof are **not a live provider smoke test**; CLIProxy cache-only behavior also relies on pinned source evidence.
+- [Installer tests](https://github.com/axolotl-logic-io/ecosystem/blob/f4f4144c485a506bd7e3341f0c30b61af4fb8a1d/apps/issue-pipeline/test/install.test.mjs) use isolated roots and fake operator-owned state. The unchanged combined gate is `mise //apps/issue-pipeline:check` ([task definition](https://github.com/axolotl-logic-io/ecosystem/blob/f4f4144c485a506bd7e3341f0c30b61af4fb8a1d/apps/issue-pipeline/mise.toml)); opt-in native proof remains separate from the default gate.
+
+Documentation validation needs no real model/provider, GitHub test mutations or production database. These links assert no new full-gate run, installation, live-provider test or wiki publication.
+
 ### `no-session-budgets`
 
 Session context and spend are telemetry, not stop limits. There is no session-budget steer, budget kill or writer handoff protocol.
@@ -313,7 +368,7 @@ remain separately operator-owned.
 
 ### stage-job-control
 
-Model sessions run as `pi --mode rpc` so the job can abort or steer them while live. Steering uses the job-owned Unix socket and returns whether pi accepted the command. SIGTERM or SIGINT aborts live sessions and saves the last checkpoint with `lease: null` through `save-state`, rather than renewing the lease through `release`.
+Model sessions retain native RPC with `pi --mode rpc --print --offline` under the [pinned startup contract](#supported-startup-and-configuration-boundary). Abort remains available before verification; steering is refused until verification succeeds. Steering uses the job-owned Unix socket and returns whether pi accepted the command. SIGTERM or SIGINT aborts live sessions and saves the last checkpoint with `lease: null` through `save-state`, rather than renewing the lease through `release`.
 
 Rejected: JSON mode with the task on stdin, which cannot accept commands after launch, and FIFO steering, which gives no reply.
 
@@ -339,7 +394,7 @@ The caller holds dependent work until its prerequisites are satisfied. Discovery
 
 ### `three-configurable-models`
 
-Configuration names a model for each of `author`, `implementor` and `reviewer`. Explicit model IDs pass unchanged to pi's `--model`; they are not silently replaced. Set all three roles explicitly for operator cutover and verify their provider setup independently. The pipeline neither installs providers nor changes global extensions; it supplies its per-session extensions alongside inherited pi extensions.
+Configuration names a model for each of `author`, `implementor` and `reviewer`. Explicit model IDs pass unchanged to pi's `--model`; they are not silently replaced. Set all three roles and matching `runtime.modelContextWindows` explicitly for operator cutover and verify their provisioned provider setup independently. The pipeline neither installs providers nor changes global extensions: personal/project discovery is disabled and only the explicit provider, role and pipeline resources load. See [nonsecret runtime provisioning](#runtime-provisioning).
 
 Recognized obsolete configuration fields are ignored with a warning, not rejected; the single-account `account` and `tokenFile` fields are the exception and are refused ([`separate-development-and-merge-accounts`](#separate-development-and-merge-accounts)). Never put provider or GitHub tokens in prompts, repository files or logs.
 
@@ -363,7 +418,7 @@ This replaced a single pipeline account that both pushed code and signed authori
 
 ### `separate-development-and-merge-accounts`
 
-Configuration names distinct `devAccount` and `mergeAccount` GitHub accounts. They are authentication identities, not the Author, Developer and Reviewer model roles.
+Configuration names distinct `devAccount` and `mergeAccount` GitHub accounts. They are authentication identities, not the Author, Developer and Reviewer model roles. For this operator, hippy is the configured development identity and lawd the distinct review/merge identity; these names are configuration, not reusable pipeline constants. Development owns PR/source/private-wiki work; review owns actual exact-head approval and merge.
 
 | Operation | Account |
 |---|---|
@@ -415,11 +470,33 @@ A merge is not installation. The operator reviews the exact code/wiki candidate,
 
 ## Cutover
 
-Cutover is quiescent, not a rolling upgrade. The exact combined code/wiki candidate must pass its source gates and fresh independent security review before operator-authorized installation or job launch ([`installed-not-merged`](#installed-not-merged)).
+Cutover is quiescent, not a rolling upgrade. For an actual runtime upgrade, the operator reviews the exact accepted candidate and its source checks/security evidence before installation ([`installed-not-merged`](#installed-not-merged)). This is not a blanket condition that every documentation issue must install a binary or block unrelated job launches.
 
-Before installation the operator stops new dispatch, stops or drains only owned jobs, verifies their leases and processes are released, and snapshots the installation, configuration, signed state and recovery artifacts. Pushed commits, accurate checkpoints, refused local work and genuine merge/security provenance must survive. Unrecognized state or uncertain delivery requires explicit reconciliation, not a blind restart or reset. The operator reviews the install dry-run, installs as one unit only while no old-version job runs, then pins the approved prompts and explicitly assigns work from preserved state. Never mix installed versions under live jobs; no compatibility shim solely for such coexistence is required.
+Before an actual installation, the operator pauses new dispatch, stops or drains only owned jobs, verifies that their leases/processes are released, and snapshots the installation and operator-owned state. Configuration, runtime HOME, retained commits (including refused local work), session histories, signed state, receipts and recovery artifacts must survive. Unrecognized state or uncertain delivery requires explicit reconciliation, not a blind restart or reset.
+
+The operator reviews the non-mutating installation dry-run, separately installs the accepted version as one unit while no old-version job runs, and records its `INSTALLED.json` identity. The operator provisions reviewed runtime inputs before resuming affected jobs from preserved authority. Never mix installed versions under live jobs; no live mixed-version cutover or compatibility shim for it is authorized. Source merge, operator installation, wiki publication and pinned-brain refresh are separate facts: publication does not install a binary, and a prompt brain stays pinned until explicitly refreshed.
 
 The operator handles questions, genuine stops and pipeline faults, and controls pause, upgrade and resume procedures. It does not bypass failed checks, lose branch work or deploy main.
+
+### Runtime provisioning
+
+Provision the [supported startup contract](#supported-startup-and-configuration-boundary) explicitly. Installation copies a nonsecret example, not a runnable provider, profile, cache or credentials. Global/personal provider setup is neither copied nor changed. The [source runtime guide](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/runtime/README.md#explicit-provisioning-existing-operator-host-or-a-new-clean-vm) provides the detailed profile/cache schema and version-review procedure.
+
+1. Separately provision trusted Pi **1.2.0** on the service's trusted PATH and pi-cliproxyapi **0.4.3** with its dependencies in an operator-controlled location. Set `runtime.providerExtension` to the absolute installed `index.ts` path; its adjacent package manifest must identify that exact provider/version. This is a trusted provisioning/version contract, not cryptographic authentication of every dependency.
+2. Provision a private dedicated model-child HOME. `runtime.home: null` selects `$ISSUE_PIPELINE_ROOT/runtime/home`; an explicit absolute (or `~/…`) override must resolve separately from the job HOME. Keep parent jobs and credentialed ops on their own HOME. Install neither creates nor migrates this runtime HOME. Provision shell/git/npm dependencies intentionally; do not copy personal profiles or provide GitHub push credentials/helpers there.
+3. Provision `.pi/agent/pi-cliproxyapi/config.json` under that HOME from the nonsecret example. Use a real reviewed HTTP(S) **distinct proxy endpoint**, enable `builtinProviders.openai` with an explicit nonempty model whitelist, leave `customProviders` empty and keep refresh interval absent/0. Supported API overrides are `openai-responses`, `openai-completions` or null. Native endpoint `api.openai.com` is deliberately unsupported: native state cannot prove proxy registration versus native fallback there. Unsupported fields/profile shapes, context-window overrides, nonempty usage keys and URLs with credentials/query/fragment refuse.
+4. Separately provision `.pi/agent/pi-cliproxyapi/discovery-cache.json` from reviewed actual catalogue data. The cache must be valid and applicable, with one unambiguous OpenAI provider and each selected model present once. Operator-owned provenance/freshness matters: a valid stale cache is not refreshed by a job. Jobs neither discover missing provider inputs nor fabricate a cache or model-window metadata. Provider catalogue access requires separate authorization; it is not a generation trial.
+5. Explicitly configure `models.author`, `models.implementor` and `models.reviewer`, plus their matching `runtime.modelContextWindows` entries keyed by `provider/model`. The example uses `openai/gpt-6.1-sol` with expected window **272000**, yielding reserve **97000** for target **175000** and recent **30000**. A thinking suffix uses the same model-window entry. Expectations never override native metadata, and all pre-prompt refusals still apply.
+6. Declare only model credential variable **names** in `runtime.credentialEnv`, for example `PIPELINE_MODEL_KEY`. In the provider config use the **reference** `$PIPELINE_MODEL_KEY`; supply the opaque **value** separately through the authorized service environment. These are three different things. Bare `PIPELINE_MODEL_KEY` is a literal in CLIProxy 0.4.3; `${PIPELINE_MODEL_KEY}` is not its supported reference syntax. The provider resolves `$NAME` before native Pi's second command/template interpretation, so resolved values beginning `!` or containing `$` are rejected. Literal/command-resolved profile keys, missing/blank credentials and pipeline-managed credential names refuse. Do not name GitHub/role-token variables. Undeclared native `OPENAI_API_KEY` fallback auth is removed; only a deliberately declared/referenced proxy credential can retain it, with the distinct-endpoint checks unchanged.
+7. Record versions, paths, model expectations and settings/profile/cache hashes without credential contents. Never copy, print, commit or put credential values or private native model headers in prompts, including diagnostics. This guidance requests no access to operator secrets and performs no credential rotation. Confirm provisioning through authorized pre-prompt verification, not a job launched to discover missing dependencies.
+
+### Wiki-only continuation and superseded restrictions
+
+The [Decisions record](Decisions#retained-native-runtime-decision) retains checkpoint `81a7208873096665897245c38ee8550f80a05e39`'s native compaction/isolation/fail-closed policy as adapted in #59. It explicitly supersedes first-controlled-issue scheduling, blanket queue-off/launch prerequisites, session-reset requirements and historical install/provision/STOP restrictions. Do not reset sessions or erase authority to cut over. Normal supported-runtime provisioning is still required for affected sessions, but this documentation is ordinary backlog work, not a prerequisite for unrelated delivery. It requires no ceremonial binary reinstall, automatic retry of #59, repeat source merge, credential rotation, production release or deployment. #73's not-yet-delivered assignment mode is neither asserted active nor required here.
+
+For #122, the authoritative repository's configured wiki remote (`.gitmodules`: `https://github.com/axolotl-logic-io/ecosystem.wiki.git`) and current wiki base determine the job's supplied `docs/` checkout on its private issue branch. Actual commits to `Decisions.md` and `Reimagined-Pipeline.md` are the work; a prompt-only brain clone, invented docs directory or source README edit is not a substitute. Missing docs is a checkout/configuration failure before model launch, not a request for a reviewer to identify a wiki. The normal supplied checkout works independently of any separate scheduler repair.
+
+Follow the ordinary [wiki-only flow](#wiki-flows): inspect both pages and their resulting diff, run configured wiki/link checks and hardening, and record the exact wiki revision separately from the [historical/current source evidence](#runtime-source-and-offline-evidence). The general flow remains Author → Implement → writable Hardening → caller-serialized writable Integration with checks and actual exact-head approval → deterministic merge → actual merged-result checks → fresh read-only Security → exact clearance → wiki publication/completion. Wiki-only work skips the code merge rather than repeating #59's merge; it still requires checks and revision-bound Security on the final wiki change. Rejection preserves already-merged truth while blocking publication/completion; restart preserves authority and receipts and cannot repeat a recorded merge. Only exact clearance permits publication of that wiki revision and completion. A private commit, a passing local check or a source merge is not a publication receipt.
 
 ## Direct paged Git evidence for delegated reviews
 
