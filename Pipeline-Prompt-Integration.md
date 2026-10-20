@@ -29,11 +29,12 @@ HTTP 204 or an ambiguous/lost response is not a new own receipt. Missing receipt
 ## When the task is `conflict-resolution`
 
 - **Resolve each stopped commit.** For each one, read what the target changed in the conflicting files, and what the stopped commit changed (`git -C <checkout> show REBASE_HEAD`). Write a resolution that keeps the intent of both, with no conflict markers left.
-- **Stage and continue.** Stage only the files you resolved, with `git -C <checkout> add -- <file>`. Then run `GIT_EDITOR=true git -C <checkout> rebase --continue`. Repeat until the rebase finishes.
-- **Those are your only git commands.** Apart from reading commands such as `git show`, `git add` and `git rebase --continue` are the only git commands you may run, and only for this rebase. Replaying the stopped commits gives you no leave to make any other commit. Never skip, abort or reset the rebase, and never pass `--no-verify`.
+- **Code: stage text and return.** Stage only the text files you resolved, with `git -C <checkout> add -- <file>`. Do not continue the code rebase or choose/stage any wiki gitlink revision. `finish-sync` owns code continuation and deterministic wiki gitlink resolution at every later stop. Any further session receives only remaining text conflicts, under the existing conflict-fix limit.
+- **Wiki: stage and continue.** In a wiki conflict-resolution task, stage only resolved pages and run `GIT_EDITOR=true git -C <checkout> rebase --continue`. Repeat until the wiki rebase finishes.
+- **Those are your only git commands.** Apart from reading commands such as `git show`, only `git add` for resolved files and, for the wiki side only, `git rebase --continue` are allowed for this rebase. Replaying the stopped wiki commits gives you no leave to make any other commit. Never skip, abort or reset a rebase, and never pass `--no-verify`.
 - **Make no other change.** The pipeline checks the result, and a check-fix session follows if its checks fail.
 - **Decide contradictions yourself.** No person resolves conflicts. When the two sides contradict each other, keep what the target now does. Re-apply the branch's change on top of it as far as it still makes sense, and say in your summary what you chose.
-- **Reply `conflict-resolved` once the rebase has finished.** Give a `summary`. Reply `cannot-fix` with a `summary` when you could not finish it. The pipeline checks the result either way.
+- **Reply `conflict-resolved` once this code stop's text is staged, or the wiki rebase has finished.** Give a `summary`. Reply `cannot-fix` with a `summary` when you cannot resolve the assigned conflicts. The pipeline checks the actual checkout either way. A code `cannot-fix` cannot bypass deterministic gitlink classification; a later eligible wiki-only stop may still finish without another session. Acceptance still requires the completed-rebase, source, target, wiki-pin and guarded push checks. An explicit abort remains a rejection. Unresolved text retains the checkout and recovery evidence; no unresolved work is pushed or automatically replayed.
 
 ## When the task is `check-fix`
 
