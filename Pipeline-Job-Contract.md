@@ -2,6 +2,10 @@
 
 This page documents the caller-assigned pipeline's session and commit contract. The authority is [`src/job/roles.ts`](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/src/job/roles.ts), the commit planner/tool, control protocol and push server. [Reimagined pipeline](Reimagined-Pipeline) explains stage progression; [Token spend](Token-Spend) explains attribution.
 
+> **Runtime fencing is unfinished.** The #130 coordination factories are a
+> standalone seam, not default job/session authority or an activation option.
+> Keep caller-owned exclusion and serialized integration; assignment mode stays disabled.
+
 ## Shared role rules
 
 - Author reads only. Developer implements. Reviewer hardens and integrates with write authority, then performs final security in a fresh read-only session. Authority belongs to the session's exact stage/phase and `commits`, not the agent's name or its prompt. A mismatched agent, missing reviewer phase or wrong commit permission is refused rather than guessed.
@@ -54,6 +58,46 @@ The code and wiki commit attempts run separately. A real git error prevents the 
 After committing, the tool asks the running job over its control socket to push. The server accepts only a recorded committing launch with its own bound scope, rereads saved authority and actual PR status, and refuses code writes after a known code merge or security rejection. Forged session environment does not supply server authority. A rebase in progress in either checkout returns `deferred`; deterministic synchronization owns that push. A refused push retains local commits and reports the refusal. A later request rechecks authority; it is not blanket retry permission.
 
 Code and wiki pushes target the caller-assigned issue branch using `--force-with-lease`. Wiki pushes run under the wiki lock.
+
+## Standalone coordination boundary (#130)
+
+`issueExecution` binds a fresh execution UUID to repository, literal base, issue,
+assigned branch and stable lane. `integrationTurn` additionally requires current
+issue-execution ownership and reconstructs repository/base pending order across
+issues and branches. Sharing a lane never lets one execution act as another.
+Neither factory is called by default runtime entry points. The internal transport
+callback remains available only for explicit composition; it is not a configuration
+switch, full runtime fencing, an alternate delivery path or a replacement for the
+existing commit/push/state/PR authority checks described above.
+
+Standalone coordination records are append-only and require merge authorship plus
+same-read body/author/editor verification. Requests, confirmations, saves, releases
+and cancellations are validated for identity, scope and protocol linkage. Immutable
+epoch refs are created only if absent, never replaced or deleted for acquisition or
+release. A request/ref alone grants no save/release authority. Only exact confirmed
+ownership read freshly for that execution and epoch permits an append; exact
+authenticated read-back is required before success. Release advances the epoch;
+cancellation removes only its own pending request, preserving unrelated order.
+Stale predecessors, heartbeat age, local expiry and empty caches grant no takeover.
+
+Before each coordinated write the standalone adapter exclusively retains exact
+intent in `coordination-uncertain.json` in the issue run directory. A lost/failed
+response triggers exact authenticated read-back, not another mutation. If unresolved,
+the journal stays and the operation holds for explicit reconciliation. Preserve both
+local uncertain intent and durable comments/epoch refs. Journals and recovery artifacts
+are evidence only, not authority; do not delete or overwrite them to make progress.
+Malformed, conflicting, unreadable or provenance-invalid required evidence cannot
+fall back to older, cached or empty permission.
+
+This is the adapted `8141c9a` protocol/test slice. Earlier #73/#116 implementations
+were comparison evidence only; their unsafe ref deletion/snapshot authority is not
+imported. The preserved runtime patch is unapplied and PR #124, `agent/issue-116`,
+preservation branches and unported recovery evidence remain untouched. Default
+caller behavior, the two-account split, trusted-input and head/CI/wiki/security gates
+are unchanged. #120 retains integration-turn composition; #118/#119/#121 retain
+handoff, withdrawal/checkpoints and full operations. No scheduler, polling, automatic
+legacy adoption, worker installation/activation or production deployment is introduced.
+A source merge activates nothing and does not establish completed runtime fencing.
 
 ## Recovery and checkout boundaries
 

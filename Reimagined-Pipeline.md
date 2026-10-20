@@ -2,6 +2,10 @@ The issue pipeline has four stages and three model roles: Author, Developer and 
 
 The caller assigns work and serializes integration turns. The [pipeline README](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/README.md) describes invocation and configuration; [Job and shared session contract](Pipeline-Job-Contract) describes session authority and commit/push behavior.
 
+> **Runtime fencing is unfinished.** #130 delivers an explicit-only authenticated
+> coordination seam, not runtime activation. Default callers still rely on caller
+> serialization and existing claims/authority checks; assignment mode remains disabled.
+
 ## Goal
 
 The pipeline takes a caller-assigned issue through Gherkin, implementation, hardening, integration, result verification and final security. An unresolved question or failed control stops progress for an answer or recovery; it does not authorize bypassing a guard.
@@ -248,6 +252,50 @@ The pipeline records context in `context.jsonl` and attributes sessions, commits
 The caller chooses issues, splitting, prerequisites, concurrency, stage selection, integration turns and restarts. Each invocation runs one stage of one issue on the required `--issue` and `--branch`, with required `--brain-path`. The branch is a valid literal name, never the base, wiki or remote-default branch. Saved state binds the issue to its branch; a changed assignment on resume is refused before mutation.
 
 Use the same branch and stable `--lane` claimant across stages. Here `--lane` is a claim identity, not a scheduling system. Never dispatch the same issue/branch concurrently, even under the same claimant. Distinct jobs use distinct issues/branches; the caller serializes merge turns. `--merge-queue` conveys order, not permission for concurrent merges. Do not blindly loop on `unclaimed`, `wait`, `deferred` or `stop`.
+
+### Standalone coordination protocol (#130)
+
+The source exports `issueExecution` and `integrationTurn` plus its existing internal
+transport hook. Neither factory is reachable from default job/ops/orchestrator/report
+entry points. This does not migrate saved state, change claims or authorize duplicate
+dispatch. Existing hippy development/push/PR and lawd hardening/approval/merge roles,
+trusted-input and head/CI/wiki/security checks remain unchanged.
+
+The standalone protocol separates a fresh execution UUID from the stable logical
+lane and binds repository, literal base, issue and branch. Issue-execution exclusion
+is issue/branch-bound; integration turns share repository/base pending order across
+issues, retaining each request's complete identity. Append-only
+request/confirmation/save/release/cancel records require merge authorship and
+same-read editor verification to reconstruct that order. Immutable create-only epoch refs arbitrate even incomplete initial
+listings. A request or ref creation alone is not ownership: the exact owner
+confirmation must be authenticated on read-back. Only the freshly authenticated
+exact owner can save or release. Releasing advances the epoch without replacing or
+deleting its ref; cancellation affects only the requester's pending request.
+Stale predecessors cannot mutate a successor or erase unrelated pending order.
+
+Elapsed time, a heartbeat, expired local locks, missing caches and shared lane names
+never grant takeover authority in this seam. Invalid required evidence holds for
+reconciliation, with no older/empty/cached fallback. Lost or failed writes are not
+proof of failure: exact authenticated read-back can establish success, but an
+unresolved write retains its exact uncertain-intent journal and is not repeated.
+Local journals, locks and recovery artifacts grant no coordination authority.
+
+The adaptation starts from preserved protocol commit `8141c9a` and its 31 bounded
+protocol tests, not the older snapshot/register or delete-on-release implementations.
+Older #73/#116 exclusion/authority/fixture ideas were compared for relevant cases,
+not installed as parallel authority protocols. PR #124, `agent/issue-116`, preservation
+branches and unported evidence remain unchanged. The preserved runtime patch is not
+applied, and its draft wiki is not presented as completed behavior. Additional tests
+cover strict identity/linkage, transition provenance, cancellation/order, uncertainty,
+adapter reconstruction and absence of default factory reachability. Current checks,
+not historical passes, establish verification; the combined gate is unchanged.
+
+**Runtime fencing remains unfinished.** #120 owns integration-turn runtime
+composition; #118, #119 and #121 retain handoff, withdrawal/checkpoints and full
+composition/operations. No scheduler, polling, handoff, automatic legacy adoption
+or alternate delivery path is added here. A source merge installs or activates no
+workers and deploys no production. Installation and any future quiescent cutover
+remain separately operator-owned.
 
 ### stage-job-control
 
