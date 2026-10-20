@@ -95,6 +95,18 @@ First-time wiki commits are new work, not historical code-merge provenance. They
 
 Reopening belongs to `open-pr`, not a separate `reopen-pr` operation. Rejected: parsing a push error to distinguish an empty change, and duplicating PR-update logic in a separate reopening operation.
 
+### wiki-gitlink-sync-target
+
+A code gitlink selects a wiki revision; it does **not** integrate wiki history. During code synchronization, only an unmerged gitlink at the configured `wiki.dir` (default `wiki`), with wiki publishing enabled and gitlink entries on both sides, is resolved automatically. The chosen pin is the one in the **exact fetched code commit being synchronized onto**. It is not a hard-coded stage-2/stage-3 choice, and never the incidental HEAD of the separate wiki checkout. Text conflicts and file/type conflicts are not this exception.
+
+This temporary-base policy fits code-before-wiki synchronization. The deterministic job stages the pointer directly in the code index, without initializing the submodule, and continues past wiki-only stops without a model session or a `maxConflictFixes` attempt. At a mixed stop the Reviewer receives only text conflicts and stages those; `finish-sync` owns code continuation, including every subsequent gitlink stop, and can return another text stop under the existing session limits. Its finish guard binds the automatic pin to the recorded synchronization source and exact target instead of requiring the old issue-side pin. Other finish checks and fresh code-write guards still apply before a push.
+
+Any other unmerged gitlink stops before a resolver session or synchronized push. The reason identifies its path and every available numbered stage with its full SHA and mode; the unresolved index and checkout remain recovery evidence. This is not a blanket ours/theirs merge policy.
+
+The separate wiki flow retains private work and integrates it onto the published wiki. Selecting the temporary code pointer neither overwrites wiki branches nor discards commits. Rebase may rewrite issue wiki SHAs; preserving both contributions and recoverable history does not promise original SHAs in final ancestry. After wiki integration, an unmerged code flow commits the **integrated wiki result** as its final gitlink before exact-head verification, CI and code-merge authorization. Every check-fix retry refreshes that pin before verification too. The merge guard rejects an exact code tree that does not pin the authorized wiki result (`wiki-pin`), routing even an otherwise-current branch through checked integration rather than silently merging a stale pointer. The temporary target pin cannot replace that result. Wiki-only or already-merged flows never gain code-write authority to update a pin. The usual actual-result checks, security receipt and guarded wiki publication remain required.
+
+Rejected: asking a model to choose a wiki revision, taking a moving local wiki HEAD during code conflict resolution, or treating a selected pointer as wiki integration. This is source behavior, not permission to install or repair/restart a retained job; runtime cutover remains operator-owned.
+
 ### `verify-runs-repo-checks`
 
 The job verifies the work, never a model's assertion that it passed. After the Reviewer session, deterministic hardening verification runs the repo's configured commands outside the model session, the lockfile and migration safeguards, and `wiki-check` for a change that touches the wiki. Final integration checks the exact resulting heads after synchronization or conflict/check fixes. An unchanged exact premerge head may retain its successful verification; a changed head cannot.

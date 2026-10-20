@@ -33,7 +33,7 @@ The Developer may fix other breakage and simplify or refactor touched code as se
 
 ## Review bundle
 
-`prepare-review` writes `bundle.md` beside `diff.patch`. The bundle starts with that exact prepared diff, including the final wiki change, then lists changed code files in bytewise path order with their full text at the reviewed head. Wiki pages appear through the wiki diff, not as appended code-file texts.
+`prepare-review` writes `bundle.md` beside `diff.patch`. The bundle starts with that exact prepared diff, including the final wiki change, then lists changed code files in bytewise path order with their full text at the reviewed head. Wiki pages appear through the wiki diff, not as appended code-file texts. A changed gitlink is shown as a submodule pointer with its full commit SHA, never read as a text blob or used to read the separate wiki checkout. This also works when the pointed-to commit is absent from the code object store.
 
 Whole-file text is included only while it fits within `REVIEW_BUNDLE_MAX_CHARS` (200,000 characters), preserving room for review context. The first file that would exceed that threshold and every subsequent file are path-only, as are deleted and binary files. The diff and path-only entries are not truncated to that threshold. Identical reviewed commits and diff produce identical bundle bytes.
 
@@ -101,6 +101,14 @@ are unchanged. #120 retains integration-turn composition; #118/#119/#121 retain
 handoff, withdrawal/checkpoints and full operations. No scheduler, polling, automatic
 legacy adoption, worker installation/activation or production deployment is introduced.
 A source merge activates nothing and does not establish completed runtime fencing.
+
+## Deterministic synchronization
+
+Code synchronization freezes its fetched target to an immutable SHA. An enabled configured wiki gitlink conflict is staged directly to that target's pin, even with an uninitialized code submodule and a separate `docs/` checkout. The job does not move either wiki branch or use `docs/` HEAD to resolve the conflict. Only genuine gitlink entries on both sides qualify; other gitlinks stop with their path and full numbered-stage evidence, while ordinary text remains a Reviewer task.
+
+`sync-base` resolves wiki-only stops without a model or conflict-fix count. For remaining text, each Reviewer session stages the current stop and replies; `finish-sync` continues the rebase, resolves further wiki gitlinks, and either returns the next text stop or checks and pushes the finished branch. Each text resolver session still consumes an existing `maxConflictFixes` attempt. Local synchronization metadata binds an automatic pin to the original source and exact target; finish accepts that pin rather than accidentally insisting on the old issue pin. No unsupported gitlink is delegated to the model. An unresolved index is retained, not reset to manufacture a clean failure.
+
+Wiki integration is separate and preserves both issues' contributions. Before integration's exact-head checks, `pin-wiki` commits the integrated wiki head into an unmerged code flow's configured gitlink, with clean-checkout and fresh write-authority guards. It runs again before verification after any check-fix session that could have changed the wiki. It does not push; only the ordinary checked integration push and merge authorization can proceed afterward. The merge operation independently returns `wiki-pin` when the exact authorized code tree does not pin the authorized wiki head; the role integrates and rechecks that result rather than treating the old authorization as permission for a new pin. It refuses wiki-only flows, recorded/observed code merges, attempted merges and rejected security. No postmerge pin write is authorized. See [the policy decision](Reimagined-Pipeline#wiki-gitlink-sync-target).
 
 ## Recovery and checkout boundaries
 
