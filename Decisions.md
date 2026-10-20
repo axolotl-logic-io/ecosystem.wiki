@@ -15,6 +15,7 @@ Each retained decision has a stable heading slug. Ecosystem owns the reusable pi
 - [`implementor-owns-the-change`](Reimagined-Pipeline#implementor-owns-the-change)
 - [`linked-draft-prs`](Reimagined-Pipeline#linked-draft-prs)
 - [`wiki-flows`](Reimagined-Pipeline#wiki-flows)
+- [`wiki-availability-after-merge`](Reimagined-Pipeline#wiki-availability-after-merge): signed pending pages require authoritative `docs/` independently of existing commits; setup holds preserve evidence and never restore code-write authority.
 - [`verify-runs-repo-checks`](Reimagined-Pipeline#verify-runs-repo-checks)
 - [`reviewer-hardens-before-merge`](Reimagined-Pipeline#reviewer-hardens-before-merge)
 - [`security-review-after-merge`](Reimagined-Pipeline#security-review-after-merge)

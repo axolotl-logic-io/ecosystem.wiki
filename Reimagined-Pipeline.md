@@ -83,6 +83,16 @@ Draft PR titles retain an issue reference, and their bodies retain a closing ref
 
 Code and wiki are independent flows: code changes files against the configured base, while wiki work has commits the published wiki lacks. Ops report those flows rather than throwing merely because code changes no files. A wiki-only change closes its draft PR with a signed comment naming the wiki branch; it merges no code and still requires final security and checked wiki publication.
 
+### wiki-availability-after-merge
+
+`flows.wiki` describes unpublished commits, not wiki availability or pending requirements. Signed Gherkin's named pages can still require updates when code has genuinely merged and no private or remote issue-wiki branch has ever existed. Authorized post-merge Review supplies the configured target wiki as `docs/`, initializing its tracked submodule and starting under the existing published-base/pin rules. Retained private work takes precedence over a fresh start; divergent private/remote history holds with both refs retained. Availability neither invents wiki progress nor permits patch replay or publication.
+
+Before a post-merge hardening writer starts, deterministic preparation confirms and detaches `repo/` at the actual merged result. Its task names the required pages and wiki-only scope. Both initial hardening and bounded wiki check-fix sessions can commit `docs/` but cannot commit `repo/`; failed merged-code checks stop without a code fixer. No code push, repeat approval or repeat merge is authorized.
+
+Disabled or incorrectly configured required wiki checkouts stop hardening deterministically before a model starts. Initialization, inaccessible-origin, missing-base or recovery-reconciliation failures report a setup failure with the signed required pages, configured target/base, underlying error and recovery instructions, retaining the failed checkout and saved authority. Initialize safely when possible; an uninitialized folder alone is not a hold. Neither a source README nor the mutable prompt-brain clone substitutes for the authoritative target. Preserve signed inputs, merged truth, receipts and recovery artifacts; explicit restart does not grant overwrite or replay permission.
+
+First-time wiki commits are new work, not historical code-merge provenance. They require exact hardening, actual-result verification, wiki checks and fresh exact clear security before publication/completion. Old wiki/input receipts cannot authorize them; exact security rejection is not erased or rerolled. A genuinely code-only issue with no pending wiki requirements gains no invented wiki edit or commit merely because a wiki is configured. These are source behavior guarantees, not a diagnosis of an older installed incident; merging does not install this change.
+
 Reopening belongs to `open-pr`, not a separate `reopen-pr` operation. Rejected: parsing a push error to distinguish an empty change, and duplicating PR-update logic in a separate reopening operation.
 
 ### `verify-runs-repo-checks`
