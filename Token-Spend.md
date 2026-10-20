@@ -10,6 +10,23 @@ Local run evidence includes `context.jsonl`, `jobs.jsonl`, `pushes.jsonl` and `j
 
 Usage logging is best effort and must not stop an issue. Serializer refusals are dropped with their reason on stderr in `job.log`; a failed append is retried once, then dropped.
 
+### Verified runtime policy per launch
+
+Each model launch in local `job.json` has a `runtimePolicy` field. Once native RPC state verification and the generated settings/provider-profile integrity checks succeed, it holds the sanitized `runtime_policy` record **before the session prompt is sent**. This applies to every stage and reviewer phase, including read-only sessions.
+
+The record contains only:
+
+- `type: "runtime_policy"`, `provider`, model `id`, `contextWindow` and the validated nonsecret `endpoint`;
+- native compaction `enabled`, `targetTokens`, `reserveTokens` and `keepRecentTokens`;
+- `settingsSha256`, `providerConfigSha256` and `providerCacheSha256`, matching the exact file bytes used by the launch's integrity checks;
+- `nativeVersion` and `providerVersion` from its runtime provenance.
+
+Read `launches[].runtimePolicy` directly from disk to confirm the policy accepted for that launch; no separate `get_state` probe or in-memory callback is needed. Each launch keeps its own record, including after later usage/tool events, session failure or final job-status writes. Native output cannot supply or replace this accepted-policy evidence.
+
+A null policy means there is no recorded accepted policy: ops launches, launches refused before verification, and older records without this field have none. A preparation failure before a child starts may have no launch entry at all. There is no historical backfill. The record is launch-time evidence, not a later runtime probe or proof of session success. Like other local status updates, persistence is best effort; a write failure is reported on stderr and does not introduce a new stop condition.
+
+The policy excludes raw native output, model headers, credentials, environment data and extra native model fields. This allowlist does **not** make the rest of `job.json` or other local logs safe to publish. Policy evidence is local to `job.json`; it is not added to public usage records, `jobs.jsonl` or session transcripts.
+
 ### Context log fields for tracing
 
 Session transcripts live under `sessions/<key>.jsonl`; another launch using that key moves the earlier transcript aside to `<key>.<stamp>.jsonl`. Appended `context.jsonl` entries record `key`, `job` and `session` (the transcript basename, or null without a launch record). `headSha` is the code checkout's HEAD at session end; `reviewedSha` is the HEAD a non-writing session read, or null for a writer. Either is null when no head is readable. Without a launch record, the session is `unrecorded`, with numeric measures zero and `firstContext` null, unless job shutdown marks it `killed`.
@@ -54,6 +71,8 @@ node "$ISSUE_PIPELINE_ROOT/report.mjs" usage --config /path/to/repo.json   --sin
 
 ## Sources
 
+- [`rpc.ts`](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/src/job/rpc.ts), [`runtime-policy.ts`](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/src/job/runtime-policy.ts) and [`runtime-profile.ts`](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/src/job/runtime-profile.ts): verified policy allowlist, endpoint and integrity provenance.
+- [`launch-record.ts`](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/src/job/launch-record.ts) and [`status.ts`](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/src/job/status.ts): per-launch policy evidence in local `job.json`.
 - [`usage-log.ts`](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/src/job/usage-log.ts): public record schemas and serialization.
 - [`usage-comment.ts`](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/src/job/usage-comment.ts): hidden blocks and rollover.
 - [`run-usage.ts`](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/src/job/run-usage.ts), [`usage-tally.ts`](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/src/job/usage-tally.ts) and [`token-usage.ts`](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/src/job/token-usage.ts): emitted fields and measurement.
