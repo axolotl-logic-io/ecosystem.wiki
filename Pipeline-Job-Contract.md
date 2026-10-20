@@ -72,11 +72,14 @@ existing commit/push/state/PR authority checks described above.
 
 Standalone coordination records are append-only and require merge authorship plus
 same-read body/author/editor verification. Requests, confirmations, saves, releases
-and cancellations are validated for identity, scope and protocol linkage. Immutable
+and cancellations are validated for identity, scope and protocol linkage before
+selecting a scope; moving a transition cannot silently hide invalid evidence. Immutable
 epoch refs are created only if absent, never replaced or deleted for acquisition or
 release. A request/ref alone grants no save/release authority. Only exact confirmed
 ownership read freshly for that execution and epoch permits an append; exact
-authenticated read-back is required before success. Release advances the epoch;
+authenticated read-back is required before success. A confirmation is bound to
+its exact request, not a boolean transferable through conflicting ref reads; a
+changed reservation holds before a confirmation is appended. Release advances the epoch;
 cancellation removes only its own pending request, preserving unrelated order.
 Stale predecessors, heartbeat age, local expiry and empty caches grant no takeover.
 

@@ -266,9 +266,13 @@ lane and binds repository, literal base, issue and branch. Issue-execution exclu
 is issue/branch-bound; integration turns share repository/base pending order across
 issues, retaining each request's complete identity. Append-only
 request/confirmation/save/release/cancel records require merge authorship and
-same-read editor verification to reconstruct that order. Immutable create-only epoch refs arbitrate even incomplete initial
+same-read editor verification to reconstruct that order. Each request's scope must
+agree with its identity, and transitions cannot hide invalid linkage by naming
+another scope. Immutable create-only epoch refs arbitrate even incomplete initial
 listings. A request or ref creation alone is not ownership: the exact owner
-confirmation must be authenticated on read-back. Only the freshly authenticated
+confirmation must be authenticated on read-back. Confirmation remains bound to
+that exact request: conflicting ref reads hold rather than transferring its
+authority or appending a new confirmation. Only the freshly authenticated
 exact owner can save or release. Releasing advances the epoch without replacing or
 deleting its ref; cancellation affects only the requester's pending request.
 Stale predecessors cannot mutate a successor or erase unrelated pending order.
