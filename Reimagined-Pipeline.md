@@ -253,6 +253,8 @@ For an explicitly expected native window of **272000**, `reserveTokens` is **970
 
 Pi triggers compaction strictly when `contextTokens > contextWindow - reserveTokens`, at native turn/tool evaluation boundaries. It summarizes and continues in the **same native session**, retaining append-only raw history on disk. The **30000** recent-history setting follows message and turn boundaries approximately; it does not promise exact token slicing. The target is not a token/spending hard cap or a per-token watcher. There is no token-triggered kill, replacement session or model fallback. Existing wall-clock timeouts, abort and owned-process cleanup remain available; see [`no-session-budgets`](#no-session-budgets).
 
+Same-session continuation describes native compaction, not job restart. When a restarted job reuses a launch key, it archives the existing session JSONL and prepares a fresh launch with a new isolated policy directory. Earlier histories remain available; this is not a token-triggered replacement session or permission to reset saved authority. The [history tests](https://github.com/axolotl-logic-io/ecosystem/blob/f4f4144c485a506bd7e3341f0c30b61af4fb8a1d/apps/issue-pipeline/test/runtime-history.test.mjs) cover this distinction.
+
 #### Supported startup and configuration boundary
 
 The supported adapter requires separately provisioned trusted **Pi 1.2.0 + pi-cliproxyapi 0.4.3**, an explicit trusted provider extension and a dedicated model-child HOME. It supports **builtin OpenAI registration through a distinct proxy endpoint**, with a reviewed profile, applicable discovery cache and explicit model-window expectations. Arbitrary custom providers and direct-native endpoint profiles are not supported. Missing provisioning, version drift or unsupported provider/profile shapes refuse without ambient model/provider/CLI/authentication fallback; upgrades need renewed review and proof.
@@ -291,6 +293,14 @@ Bounded offline evidence is linked, not a claim of a new run:
 - [Installer tests](https://github.com/axolotl-logic-io/ecosystem/blob/f4f4144c485a506bd7e3341f0c30b61af4fb8a1d/apps/issue-pipeline/test/install.test.mjs) use isolated roots and fake operator-owned state. The unchanged combined gate is `mise //apps/issue-pipeline:check` ([task definition](https://github.com/axolotl-logic-io/ecosystem/blob/f4f4144c485a506bd7e3341f0c30b61af4fb8a1d/apps/issue-pipeline/mise.toml)); opt-in native proof remains separate from the default gate.
 
 Documentation validation needs no real model/provider, GitHub test mutations or production database. These links assert no new full-gate run, installation, live-provider test or wiki publication.
+
+For bounded offline documentation regression checks, use the source project's supported Node version and a source checkout with its dependencies already prepared. Run the wiki's `.checks/runtime-docs.test.mjs` from a local wiki clone, passing the source checkout explicitly (including when the wiki path is a symlink):
+
+```bash
+node .checks/runtime-docs.test.mjs /absolute/source/checkout
+```
+
+The checks apply the existing source wiki-link rules to both intended pages, check local heading fragments and required source paths, and pin the documented policy numbers and versions. Negative fixtures prove that single-session policy drift, renamed headings and mistyped source paths are rejected. They read only local files, never fetch links or load an operator config, and do not replace the unchanged source gate or revision-bound Security/publication receipts.
 
 ### `no-session-budgets`
 
@@ -474,7 +484,9 @@ Cutover is quiescent, not a rolling upgrade. For an actual runtime upgrade, the 
 
 Before an actual installation, the operator pauses new dispatch, stops or drains only owned jobs, verifies that their leases/processes are released, and snapshots the installation and operator-owned state. Configuration, runtime HOME, retained commits (including refused local work), session histories, signed state, receipts and recovery artifacts must survive. Unrecognized state or uncertain delivery requires explicit reconciliation, not a blind restart or reset.
 
-The operator reviews the non-mutating installation dry-run, separately installs the accepted version as one unit while no old-version job runs, and records its `INSTALLED.json` identity. The operator provisions reviewed runtime inputs before resuming affected jobs from preserved authority. Never mix installed versions under live jobs; no live mixed-version cutover or compatibility shim for it is authorized. Source merge, operator installation, wiki publication and pinned-brain refresh are separate facts: publication does not install a binary, and a prompt brain stays pinned until explicitly refreshed.
+The operator reviews the installation dry-run, which is non-mutating for the installation and operator-owned state but still builds artifacts in the source checkout. The operator separately installs the accepted version as one unit while no old-version job runs, and records its `INSTALLED.json` identity.
+
+The operator provisions reviewed runtime inputs before resuming affected jobs from preserved authority. Never mix installed versions under live jobs; no live mixed-version cutover or compatibility shim for it is authorized. Source merge, operator installation, wiki publication and pinned-brain refresh are separate facts: publication does not install a binary, and a prompt brain stays pinned until explicitly refreshed.
 
 The operator handles questions, genuine stops and pipeline faults, and controls pause, upgrade and resume procedures. It does not bypass failed checks, lose branch work or deploy main.
 
