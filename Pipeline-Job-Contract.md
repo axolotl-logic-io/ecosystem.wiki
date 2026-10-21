@@ -6,6 +6,20 @@ This page documents the caller-assigned pipeline's session and commit contract. 
 > standalone seam, not default job/session authority or an activation option.
 > Keep caller-owned exclusion and serialized integration; assignment mode stays disabled.
 
+## Pinned Integration protocol
+
+Before claiming or cloning anything, a Merge job pins and validates the exact [Integration prompt](Pipeline-Prompt-Integration) bytes selected through `--brain-path`. The page must contain exactly one declaration on its own line:
+
+```text
+Code-Resolver-Protocol: stage-text-and-return/v1
+```
+
+This explicit version agrees with the deterministic code resolver task: stage only the assigned resolved text and return `conflict-resolved`, even while the code rebase remains in progress. Do not continue the code rebase or choose/stage a wiki gitlink. `finish-sync` continues that same rebase and owns eligible gitlinks. `cannot-fix` remains permitted for unresolvable assigned text and remains a rejection when unresolved text survives deterministic classification. Wiki resolver tasks still stage resolved pages and continue their wiki rebase until finished. Versioning does not relax finish, source/target/wiki-pin, explicit-abort or guarded branch-push checks.
+
+Missing, older incompatible, unknown, empty or duplicate declarations fail closed; prose and historical page hashes are not compatibility evidence. The refusal identifies the required protocol, offending declaration (or its absence), page, absolute pinned path, SHA-256 and optional wiki HEAD. It occurs before any resolver or synchronization, consumes no conflict-fix attempt and does not continue, abort, reset or push a rebase as a workaround. The job never substitutes a bundled prompt or silently rewrites the pinned page.
+
+**Operator-owned recovery:** refresh or select the compatible **published** Integration page in the wiki clone passed through `--brain-path`, then explicitly authorize one new Merge run under the existing guards. Selecting a newer brain does not change an existing job's pinned bytes/provenance, automatically restart it or alter retained recovery state. Preserve the saved cumulative count, original checkout and recovery evidence; do not bypass `cannot-fix` rejection, saved-state, trusted-input or write-authority checks. Wiki publication, local brain selection and runtime installation are separate actions; installing the runtime does not refresh the brain. For the reported #93 incident, selection of the already-published corrected page and one authorized Merge restart belong to the operator; this change does not modify #93's retained checkout/state or PR #97.
+
 ## Shared role rules
 
 - Author reads only. Developer implements. Reviewer hardens and integrates with write authority, then performs final security in a fresh read-only session. Authority belongs to the session's exact stage/phase and `commits`, not the agent's name or its prompt. A mismatched agent, missing reviewer phase or wrong commit permission is refused rather than guessed.

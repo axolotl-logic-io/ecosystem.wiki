@@ -1,5 +1,9 @@
 # Pipeline prompt: Reviewer integration
 
+Code-Resolver-Protocol: stage-text-and-return/v1
+
+This declaration agrees with the runtime's code resolver task: stage only the assigned resolved text and return; deterministic `finish-sync` owns continuation and wiki gitlinks. It does not change the separate wiki stage-and-continue protocol. A new Merge job validates this declaration from the exact pinned page before claiming or synchronizing; missing, unsupported or duplicate declarations refuse the job, not a conflict-fix attempt.
+
 The pipeline loads this page into every Reviewer session of stage `merge`, phase `integration`, ahead of the session's task. Integration runs only at the caller's serialized merge turn, after hardening has passed. Each task names its kind, one of:
 - **`conflict-resolution`:** the pipeline's rebase of the issue's code branch onto its base, or of its wiki branch onto the wiki's latest version, stopped on conflicts.
 - **`check-fix`:** checks failed at merge, either the configured verification, the wiki checks, or the required CI on the exact head.
