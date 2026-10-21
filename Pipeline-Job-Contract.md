@@ -138,6 +138,42 @@ A signal interrupting that child leaves the journal and any signed stop intact: 
 
 The local result is `signed-stop-confirmed` only after the required effects succeed; otherwise it remains `reconciliation-required`, with issue, configured repository, assigned branch, resume stage/source, intended code, original and stop failures, and operator instructions. Diagnostics redact both configured tokens before truncation (8192 code units plus marker per failure). The JSON file is private local evidence, **never a replacement for signed GitHub authority**. Do not infer hardening from checks or pushed heads. Preserve existing remote code/private-wiki commits and genuine saved receipts, stop dispatch and reconcile every unresolved effect against fresh GitHub state/provenance before an authorized restart. No automatic mutation retry or authority reset is granted. See [stop recovery](Agent-Labels#recovery-meaning).
 
+### Explicit wiki reconciliation
+
+Wiki sync's durable format lives at `runs/<slug>/issue-N/wiki-sync/UUID/`, independently of `job.json` and the checkout:
+
+- `preparation.json`: identity (repository, canonical configured wiki remote, base/wiki branches, issue/assigned branch, lane and originating job), original saved authorization, old full commit ID, exact fetched target and expected remote issue tip.
+- `before.bundle` / `after.bundle`: independently verified, self-contained old/target and new histories, fsynced before push, with dedicated `refs/pipeline/wiki-sync/UUID/…` refs imported into the mirror during reconciliation. Retain both bundles and the original checkout even after selecting a start.
+- `intent.json`: exact new full ID, durably installed before the issue-ref `--force-with-lease` push. A failed preservation means no push. An unfinished preparation or intent prevents subsequent ordinary wiki pushes too.
+- `completion.json`: exact new ID plus `response: acknowledged` after a successful push, or `response: lost` confirmed by exact remote read-back after explicit reconciliation. Intent remains unchanged. Reconciliation never resends the push.
+- `selection.json`: an explicit local checkout-start decision, not approval or a saved GitHub receipt. Pre-checkpoint decisions additionally preserve `operator.json` with rationale and original job evidence/hash; they have **no** historical intent or completion file.
+
+Use the separately installed, accepted runtime's credentialed `ops.mjs` from the operator context, not a role/model tool. Supply framed JSON stdin and examine its one-line JSON reply (`ok: false` is a hold, even if the process exits zero). Do not add queued `comments` or a `checkout` override. These operations do not claim an issue, launch a job/model or need a replacement `job.json`.
+
+Checkpointed sync, using the literal assigned branch, stable lane, checkpoint UUID and **absolute relocated wiki checkout**:
+
+```text
+BEGIN_OPS_REQUEST
+{"op":"reconcile-wiki-sync","config":"/absolute/repo-config.json","number":108,"branch":"agent/issue-108","lane":"ORIGINAL-STABLE-LANE","retained":"/absolute/preserved-job/docs","id":"CHECKPOINT-UUID"}
+END_OPS_REQUEST
+```
+
+Send that frame to `node "$ISSUE_PIPELINE_ROOT/ops.mjs"`. It makes one bounded read/reconciliation pass: at most 100 records, individual evidence files at most 1 MiB, local/remote Git commands limited to 30 seconds each, existing bounded authenticated GitHub reads, and immediate refusal of a held wiki lock. It validates fresh authority/editor provenance, current inputs and claims, exact remote identity and issue ref, immutable preparation/intent/completion consistency, both bundles and retained work. It never polls, pushes, publishes, deletes the private issue ref or changes saved merge/security receipts. A matching remote ref **alone** is insufficient. Old/different/unreadable refs, missing/malformed/conflicting evidence or extra work need explicit operator reconciliation. Repeat with identical evidence only; do not rewrite a record to make it match.
+
+For an incident predating checkpoints, first follow the [stop/preserve/investigate procedure](Reimagined-Pipeline#operator-procedure-including-pre-checkpoint-incidents). After corroborating the originating successful Merge `wiki-sync-N` ops launch against the histories and saved authority, supply full 40-character commit IDs (never the abbreviations below):
+
+```text
+BEGIN_OPS_REQUEST
+{"op":"select-wiki-recovery","config":"/absolute/repo-config.json","number":108,"branch":"agent/issue-108","lane":"ORIGINAL-STABLE-LANE","retained":"/absolute/preserved-job/docs","old":"FULL-OLD-COMMIT-ID","next":"FULL-SYNCED-COMMIT-ID","target":"FULL-EXACT-FETCHED-TARGET-ID","jobEvidence":"/absolute/preserved-original-job.json","rationale":"Record the independently checked attribution, corroborating evidence paths and why no unique work is bypassed; time, patch similarity and a local code pin do not suffice."}
+END_OPS_REQUEST
+```
+
+This is deliberately non-automatic and requires **no existing wiki-sync records**, exact original authorized/private old history, exact current remote new history, original saved authority/current inputs and matching job/issue/lane evidence. Its durable operator decision preserves the original job bytes and hash, plus both histories; it asserts neither a historical pre-push intent nor an acknowledged response. Existing/incomplete sync records cannot be erased to use this path. Insufficient evidence leaves the incident stopped. Rationale is the operator's explicit attribution decision, not an automated patch-equivalence judgment.
+
+Selection is consulted only to explain otherwise-refused exact divergence before choosing the wiki checkout start. Ordinary ancestor/private-only rules remain. Recovered Merge candidates must earn fresh exact deterministic verification and wiki checks before an integration receipt linked to original hardening; CI, actual-result checks, saved security rejection and exact final security/publication gates remain. Code merge-attempt/response/receipt barriers are unchanged. Neither operation sends a code merge POST or makes it safe to repeat an uncertain one.
+
+Delivering this source does not install it or restart an incident. Accepted-runtime installation and **one** same-issue/branch/lane Merge invocation require separate explicit operator authorization, preserved-checkout relocation and fresh saved-authority/claim/lease reconciliation. Do not run a native child during investigation, reset receipts, manually publish a wiki, deploy, push the base or create a restart loop.
+
 ### worktrees-and-branches
 
 Each job has isolated code and optional wiki checkouts under `work/<slug>/jobs/`. `job.mjs --print-boundary` describes the role, checkout access, environment variable names and configured network, without launching a model or claiming work. These are declared boundaries, not enforced filesystem/network isolation.
