@@ -35,7 +35,7 @@ Session transcripts live under `sessions/<key>.jsonl`; another launch using that
 
 A session record identifies repository, issue, job, job start, launch key, stage, state/phase, role, agent, model and attempt. It records `ended` as `reply`, `error` or `aborted`, a constrained reply name, seconds and turns.
 
-The model identifier may have one provider prefix, such as `anthropic/claude-opus-5-5`. Reviewer phases distinguish hardening, integration and final security. Prompt provenance records the page name, SHA-256 of its pinned bytes and the brain checkout HEAD (null if unavailable).
+The model identifier may have one provider prefix, such as `anthropic/claude-opus-5-5`. Reviewer phases distinguish hardening, integration and final security. Prompt provenance records the page name, SHA-256 of its pinned bytes and the brain checkout HEAD. The HEAD is a full lowercase 40-hex SHA-1 commit ID only when the brain directory is the root of its own Git checkout. A nested folder does not inherit its containing checkout's HEAD. A directory outside a checkout, an uncommitted checkout, a failed Git read, or empty/malformed HEAD output records null, never an empty or invalid commit. Root and HEAD are queried separately for consistent behavior across supported Linux and macOS Git versions. Missing HEAD provenance does not prevent valid prompt pages from being pinned; their names and byte hashes remain recorded.
 
 Tokens include `input`, `output`, `cacheRead`, `cacheWrite`, optional `cacheWrite1h` and optional `cost` in US dollars. Missing cost is not zero provider spend. The tally reads usage from assistant records; absent usage is not an independently measured provider bill.
 
