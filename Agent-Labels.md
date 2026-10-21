@@ -36,6 +36,16 @@ A failed control adds `agent:stopped-<code>` and posts a comment naming the cont
 
 The registry also recognizes `review-rounds` and `job` for compatibility with saved labels. They do **not** define a review-round limit or automatic restart scheduler for this workflow. `maxFixRounds` is warned about and ignored; the caller must bound its own restart policy. Any label beginning `agent:stopped-` is recognized as a stop even if its code is absent from the registry. This recognition is not a new control or permission to resume.
 
+## Invocation-wiring status (#131)
+
+The #131 draft did not complete its authenticated claim/state/job fixture
+migration and is not active runtime code. The [preserved evidence and blockers](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/preserved/issue-131/README.md)
+are inspectable; they do not add labels or change the registry or existing
+stop/resume behavior described below. In particular, no label proves protocol
+owner confirmation or release. Do not infer that partial draft tests delivered
+sequential ownership, safe legacy adoption or expiry takeover. Caller exclusion
+and explicit recovery of unresolved effects remain necessary.
+
 ## Recovery meaning
 
 A successful stop removes `agent:working`, applies the chosen stop label on issue and PR, closes live claims and clears the saved lease while preserving the resume stage and durable authority. Its merge-authored, editor-verifiable stopped state is reread before cleanup is considered complete. Stop-time login verification retries transient safe reads (four attempts, waits 2/4/6 seconds), never wrong accounts or HTTP 401, and never the requested mutation.

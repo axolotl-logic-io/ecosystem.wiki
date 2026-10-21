@@ -6,6 +6,16 @@ The caller assigns work and serializes integration turns. The [pipeline README](
 > coordination seam, not runtime activation. Default callers still rely on caller
 > serialization and existing claims/authority checks; assignment mode remains disabled.
 
+## Invocation-wiring status (#131)
+
+The bounded #131 adaptation stopped incomplete. Its source/test draft was
+preserved and removed from active source; see the [preservation record](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/preserved/issue-131/README.md)
+for recovered #116 evidence, actual partial measurements and remaining work.
+Do not treat it as delivered invocation ownership, a passing combined gate or
+an operator cutover. #130 remains the active standalone seam. Caller exclusion,
+serialized integration, existing authority controls and disabled assignment
+mode are unchanged. No worker installation or activation is authorized.
+
 ## Goal
 
 The pipeline takes a caller-assigned issue through Gherkin, implementation, hardening, integration, result verification and final security. An unresolved question or failed control stops progress for an answer or recovery; it does not authorize bypassing a guard.

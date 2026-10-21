@@ -6,6 +6,17 @@ This page documents the caller-assigned pipeline's session and commit contract. 
 > standalone seam, not default job/session authority or an activation option.
 > Keep caller-owned exclusion and serialized integration; assignment mode stays disabled.
 
+## Invocation follow-up is not active (#131)
+
+The #131 runtime/fixture attempt is preserved as an incomplete patch, not applied
+to active source. The [source preservation record](https://github.com/axolotl-logic-io/ecosystem/blob/main/apps/issue-pipeline/preserved/issue-131/README.md)
+records failed checks and unported job fencing/recovery cases. Partial adapter
+tests do not establish writer-launch fencing or safe sequential relinquishment.
+This page's standalone/runtime distinction therefore remains unchanged. A caller
+must not use that draft, a shared lane or a successful isolated protocol test as
+permission to dispatch duplicate jobs. Installation and any future cutover remain
+separately operator-owned; source preservation activates nothing.
+
 ## Shared role rules
 
 - Author reads only. Developer implements. Reviewer hardens and integrates with write authority, then performs final security in a fresh read-only session. Authority belongs to the session's exact stage/phase and `commits`, not the agent's name or its prompt. A mismatched agent, missing reviewer phase or wrong commit permission is refused rather than guessed.
